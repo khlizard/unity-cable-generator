@@ -23,7 +23,7 @@ VRC Light Volumes や Mochie のシェーダーが入っていれば、それら
 
 | 方法 | 手順 |
 |---|---|
-| VCC（VRChat Creator Companion、ALCOM） | 一覧 `https://khlizard.github.io/unity-cable-generator/index.json` を追加し、プロジェクトの管理画面で「Procedural Cable Generator」を追加する |
+| VCC（VRChat Creator Companion、ALCOM） | 一覧 `https://khlizard.github.io/vpm/index.json` を追加し、プロジェクトの管理画面で「Procedural Cable Generator」を追加する |
 | unitypackage | [Releases](https://github.com/khlizard/unity-cable-generator/releases) から `.unitypackage` を取り、Unity のウィンドウにドラッグする |
 | Unity の Package Manager | 「Add package from git URL」に `https://github.com/khlizard/unity-cable-generator.git?path=/Packages/works.tokage.cable-generator` を入れる |
 
@@ -68,7 +68,7 @@ Unity.exe -batchmode -projectPath . -runTests -testPlatform EditMode -testResult
 
 マニュアルの「最初の画面」の写真は、`Unity.exe -projectPath . -executeMethod TokageWorks.ManualShots.Run` で撮ります（`recordings/manual-shots/win_home.png` にでき、Unity は自動で閉じます）。
 
-リリースは、`package.json` の `version` と `CHANGELOG.md` を更新し、`v1.0.0` の形のタグを push すると作られます。
+リリースは、`package.json` の `version` と `CHANGELOG.md` を更新し、`v1.0.0` の形のタグを push すると作られます。VCC の一覧は [khlizard/vpm](https://github.com/khlizard/vpm) が 1 日 1 回作り直します。すぐ載せるときは `gh workflow run build-listing.yml -R khlizard/vpm` を実行します。
 
 ## ライセンス
 

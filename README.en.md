@@ -25,7 +25,7 @@ Use any one of these. Each of them installs the tool to `Packages/works.tokage.c
 
 | Method | Steps |
 |---|---|
-| VCC (VRChat Creator Companion, ALCOM) | Add the listing `https://khlizard.github.io/unity-cable-generator/index.json`, then add "Procedural Cable Generator" on the project's manage screen |
+| VCC (VRChat Creator Companion, ALCOM) | Add the listing `https://khlizard.github.io/vpm/index.json`, then add "Procedural Cable Generator" on the project's manage screen |
 | unitypackage | Download the `.unitypackage` from [Releases](https://github.com/khlizard/unity-cable-generator/releases) and drag it into the Unity window |
 | Unity Package Manager | Enter `https://github.com/khlizard/unity-cable-generator.git?path=/Packages/works.tokage.cable-generator` in "Add package from git URL" |
 
@@ -75,7 +75,7 @@ The demo video is recorded with `pwsh tools/record-demo.ps1 -Cut 4` (`-All` for 
 
 The "first screen" picture in the manual is taken with `Unity.exe -projectPath . -executeMethod TokageWorks.ManualShots.Run` (it writes `recordings/manual-shots/win_home.png` and closes Unity by itself).
 
-To make a release, update `version` in `package.json` and `CHANGELOG.md`, then push a tag in the form `v1.0.0`.
+To make a release, update `version` in `package.json` and `CHANGELOG.md`, then push a tag in the form `v1.0.0`. The VCC listing is rebuilt once a day by [khlizard/vpm](https://github.com/khlizard/vpm); to list a new release right away, run `gh workflow run build-listing.yml -R khlizard/vpm`.
 
 ## License
 

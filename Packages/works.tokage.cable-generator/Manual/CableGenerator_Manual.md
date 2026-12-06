@@ -41,7 +41,7 @@
 
 | 方法 | 手順 |
 |---|---|
-| VCC（VRChat Creator Companion、ALCOM） | 一覧 `https://khlizard.github.io/unity-cable-generator/index.json` を VCC に追加し、プロジェクトの管理画面で「Procedural Cable Generator」を追加する |
+| VCC（VRChat Creator Companion、ALCOM） | 一覧 `https://khlizard.github.io/vpm/index.json` を VCC に追加し、プロジェクトの管理画面で「Procedural Cable Generator」を追加する |
 | unitypackage | Booth か [GitHub の Releases](https://github.com/khlizard/unity-cable-generator/releases) から `.unitypackage` を取り、Unity のウィンドウにドラッグする |
 | Unity の Package Manager | 「Add package from git URL」に `https://github.com/khlizard/unity-cable-generator.git?path=/Packages/works.tokage.cable-generator` を入れる |
 
