@@ -1,0 +1,46 @@
+# Unity が作るフォルダ
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+
+# ツールが作るもの（試しに保存したケーブル、作られたマテリアル、テストの一時フォルダ）
+/Assets/GeneratedCables/
+/Assets/GeneratedCables.meta
+/Assets/CableGenerator/
+/Assets/CableGenerator.meta
+/Assets/__CableGeneratorTestTemp/
+/Assets/__CableGeneratorTestTemp.meta
+
+# IDE
+.vs/
+.idea/
+.vscode/
+*.csproj
+*.sln
+*.suo
+*.user
+*.userprefs
+*.pidb
+*.pdb
+*.mdb
+
+# Unity が落ちたときの記録
+sysinfo.txt
+
+# 配布物（Release に付ける。リポジトリには入れない）
+*.unitypackage
+*.zip
+
+# 紹介動画の録画（tools/record-demo.ps1 が作る）
+/recordings/
+
+# 手元だけのメモ
+*.local.md
+
+# Booth の商品画像の候補（録画やワールドから取り出したもの）
+/booth-images/

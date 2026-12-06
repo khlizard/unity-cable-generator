@@ -1,0 +1,31 @@
+# Procedural Cable Generator
+
+床や机に沿って自然にたるむケーブルを、Unity エディター上で作るツールです。両端をクリックして置き、重力と衝突でなじませて、メッシュとして保存します。
+
+保存したあとシーンに残るのは MeshFilter と MeshRenderer だけです。独自のコンポーネントやスクリプトは残らないので、VRChat のワールドにもそのまま使えます。
+
+## 動作環境
+
+- Unity 2022.3
+- Built-in Render Pipeline（同梱のマテリアルは Standard シェーダー）
+- ほかのパッケージは要りません
+- VRC Light Volumes や Mochie のシェーダーが入っていれば、それらを使ったマテリアルも選べます（ウィンドウの最初の画面の「マテリアル」）
+
+## 使い方
+
+1. Unity のメニューから `Tools > TokageWorks > Cable Generator` を開く
+2. 「＋ 新しいケーブルを作る」を押し、ケーブルの種類を選ぶ
+3. Scene ビューで始点と終点をクリックする
+4. 「なじませる」を押し、形が落ち着いたら「保存」を押す
+
+メッシュは `Assets/GeneratedCables` に保存されます。
+
+照明スタンドの支柱のような棒には、「巻きつけ」でケーブルを巻きつけられます。
+
+電源タップ（6 口）、家庭用の電源タップ、ケーブルリールのモデルも入っています。ウィンドウの最初の画面の「小物を置く」で置くと、差し込み口をケーブルのつなぐ先に使えます。
+
+くわしい説明は [マニュアル](Manual/CableGenerator_Manual.md) にあります。同じ内容の `Manual/CableGenerator_Manual.html` は、ブラウザで開けます。
+
+## ライセンス
+
+[MIT License](LICENSE.md)

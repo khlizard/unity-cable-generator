@@ -1,0 +1,709 @@
+#if UNITY_EDITOR
+using System.Collections.Generic;
+using UnityEditor;
+using UnityEngine;
+
+namespace TokageWorks
+{
+    /// <summary>
+    /// ケーブル生成ウィンドウ。表示と操作の受け付けだけを行い、
+    /// 形状生成・シミュレーション・メッシュ化・保存はそれぞれのクラスに任せる。
+    /// このファイルはライフサイクルと操作、画面の描画は CableGeneratorWindow.Gui.cs。
+    /// </summary>
+    public partial class CableGeneratorWindow : EditorWindow
+    {
+        private const string MENU_PATH = "Tools/TokageWorks/Cable Generator";
+
+        /// <summary>ウィンドウの状態。待機中はホーム画面を出し、Scene ビューにも何も出さない</summary>
+        private enum Stage
+        {
+            // 何も編集していない
+            Idle,
+            // 新しいケーブルを作っている
+            New,
+            // 保存済みのケーブルを編集している
+            Edit,
+        }
+        private const string PREF_DETAILED = "TokageWorks.CableGenerator.Detailed";
+
+        // 作業中のケーブル（シーンにもアセットにも保存しない。Undo とドメインリロードには耐える）
+        [SerializeField] private CableData working;
+        // 再編集中の保存済みアセットと、そのオブジェクト
+        [SerializeField] private CableData editingAsset;
+        [SerializeField] private GameObject editingObject;
+        // つなぐ先（指定した端は、位置・向き・回転がこれに従う）。保存するときは階層パスにして CableData に書く
+        [SerializeField] private Transform startTerminal;
+        [SerializeField] private Transform endTerminal;
+        [SerializeField] private string bakeFolder = CableAssetBaker.DEFAULT_FOLDER;
+        [SerializeField] private string bakeName = CableAssetBaker.DEFAULT_NAME;
+        [SerializeField] private bool autoGenerate = true;
+        // 「種類」の選択。0 はカスタム、1 以上は CablePresets.TYPES の番号 + 1
+        // 初めは「電源ケーブル（標準）」（CableSettings の既定値と同じ中身）
+        [SerializeField] private int typeIndex = 1;
+        // 読み込んだケーブルの端がつなぐ先とずれていたら true。どちらへ合わせるか決めるまで、その端は自動で合わせない
+        [SerializeField] private bool holdStart;
+        [SerializeField] private bool holdEnd;
+        [SerializeField] private Stage stage;
+        // 新規・読み込みのあとに何か変えたら true（やめるときに確かめるため）
+        [SerializeField] private bool changed;
+        [SerializeField] private Vector2 scroll;
+        [SerializeField] private bool showPhysics;
+        [SerializeField] private bool showMesh;
+
+        private SerializedObject serializedWorking;
+        private readonly CableSceneHandles handles = new CableSceneHandles();
+        private readonly CableSimulationRunner runner = new CableSimulationRunner();
+
+        private bool detailed;
+        private GameObject previewObject;
+        private Mesh previewMesh;
+        private CableMeshStats stats;
+        private string message;
+        private MessageType messageType = MessageType.None;
+        private string simulationStatus;
+        private bool hidEditingObject;
+
+        [MenuItem(MENU_PATH)]
+        public static void Open()
+        {
+            var window = GetWindow<CableGeneratorWindow>();
+            window.titleContent = new GUIContent("Cable Generator");
+            window.minSize = new Vector2(360f, 480f);
+            window.Show();
+        }
+
+        // ---------- ライフサイクル ----------
+
+        // 開いているウィンドウ（Scene ビューの表示が、編集中のケーブルの今の形を知るため）
+        private static CableGeneratorWindow active;
+
+        /// <summary>
+        /// cable をこのウィンドウで編集中なら、作業中の形の端（ワールド座標）を返す。
+        /// 編集中は、保存済みの形ではなく作業中の形がつなぐ先に付いていくので、ずれの表示はこちらと比べる。
+        /// 端とつなぐ先がずれていて、どちらへ合わせるか決めていない端は false（保存済みの形と比べる）。
+        /// </summary>
+        public static bool TryGetEditingEnd(GameObject cable, bool isStart, out Vector3 end)
+        {
+            end = Vector3.zero;
+            CableGeneratorWindow w = active;
+            if (w == null || cable == null || w.editingObject != cable || w.working == null || !w.working.HasShape) return false;
+            if (isStart ? w.holdStart : w.holdEnd) return false;
+            Vector3[] positions = w.working.positions;
+            end = isStart ? positions[0] : positions[positions.Length - 1];
+            return true;
+        }
+
+        private void OnEnable()
+        {
+            active = this;
+            detailed = EditorPrefs.GetBool(PREF_DETAILED, false);
+            EnsureWorking();
+            SceneView.duringSceneGui += OnSceneGUI;
+            Undo.undoRedoPerformed += OnUndoRedo;
+            handles.ControlPointsChanged += OnControlPointsChanged;
+            handles.ShapeEdited += OnShapeEdited;
+            handles.StateChanged += Repaint;
+            handles.TerminalFound += OnTerminalFound;
+            runner.Updated += OnSimulationUpdated;
+            runner.Finished += OnSimulationFinished;
+            CableBackup.Restored += OnBackupRestored;
+            EditorApplication.hierarchyChanged += MarkHomeDirty;
+            // 編集していたケーブルが無くなっていたら（シーンを開き直した、など）、待機に戻す
+            if (stage == Stage.Idle || (stage == Stage.Edit && (editingObject == null || editingAsset == null))) ExitToIdle();
+            else UpdatePreview();
+        }
+
+        private void OnFocus()
+        {
+            // ほかで機材を動かしてきたかもしれないので、一覧を測り直す
+            homeDirty = true;
+        }
+
+        private void OnDisable()
+        {
+            if (active == this) active = null;
+            runner.Stop();
+            SceneView.duringSceneGui -= OnSceneGUI;
+            Undo.undoRedoPerformed -= OnUndoRedo;
+            handles.ControlPointsChanged -= OnControlPointsChanged;
+            handles.ShapeEdited -= OnShapeEdited;
+            handles.StateChanged -= Repaint;
+            handles.TerminalFound -= OnTerminalFound;
+            runner.Updated -= OnSimulationUpdated;
+            runner.Finished -= OnSimulationFinished;
+            CableBackup.Restored -= OnBackupRestored;
+            EditorApplication.hierarchyChanged -= MarkHomeDirty;
+            DestroyPreview();
+        }
+
+        private void EnsureWorking()
+        {
+            if (working == null)
+            {
+                working = CreateInstance<CableData>();
+                working.hideFlags = HideFlags.DontSave;
+                working.name = "CableWorking";
+                working.autoLength = true;
+            }
+            if (working.material == null) working.material = CableAssetBaker.GetDefaultMaterial();
+            if (serializedWorking == null || serializedWorking.targetObject != working)
+            {
+                serializedWorking = new SerializedObject(working);
+            }
+        }
+
+        private void OnSceneGUI(SceneView view)
+        {
+            if (working == null || stage == Stage.Idle) return;
+            handles.startLocked = startTerminal != null;
+            handles.endLocked = endTerminal != null;
+            handles.startTerminal = holdStart ? null : startTerminal;
+            handles.endTerminal = holdEnd ? null : endTerminal;
+            handles.OnSceneGUI(view, working);
+        }
+
+        private void OnUndoRedo()
+        {
+            if (working == null) return;
+            homeDirty = true;
+            if (stage == Stage.Idle)
+            {
+                HidePreview();
+                Repaint();
+                return;
+            }
+            runner.Stop();
+            ResolveTerminals();
+            UpdatePreview();
+            Repaint();
+        }
+
+        private void OnSelectionChange()
+        {
+            Repaint();
+        }
+
+        /// <summary>つなぐ先が動いたら、形を作り直す（1 秒に 10 回ほど呼ばれる）</summary>
+        private void OnInspectorUpdate()
+        {
+            if (stage == Stage.Idle) return;
+            EnsureEditingObjectHidden();
+            if (working == null || runner.IsRunning) return;
+            if (startTerminal == null && endTerminal == null) return;
+            // 保留していた端が、端子を動かすなどして一致したら、保留を解く
+            if (holdStart && CableAutoRouter.MeasureEnd(working, true, startTerminal).Matches) { holdStart = false; Repaint(); }
+            if (holdEnd && CableAutoRouter.MeasureEnd(working, false, endTerminal).Matches) { holdEnd = false; Repaint(); }
+            if (SyncTerminals())
+            {
+                changed = true;
+                RefreshShape();
+            }
+        }
+
+        /// <summary>控えから戻されたら、再編集中のケーブルを読み直す（古い内容のまま上書きしないように）</summary>
+        private void OnBackupRestored()
+        {
+            if (stage == Stage.Edit && editingObject != null) LoadSelected(editingObject);
+            MarkHomeDirty();
+        }
+
+        /// <summary>
+        /// ずれていた端を、どちらかへ合わせる。
+        /// moveTerminal が true ならつなぐ先をケーブルの端へ移す（ケーブルは変えない）。
+        /// false ならケーブルをつなぐ先へ合わせる（ずれが小さければ形を残して端だけ寄せ、大きければ形を作り直す）。
+        /// </summary>
+        private void ResolveHeldEnd(bool isStart, bool moveTerminal)
+        {
+            Transform terminal = isStart ? startTerminal : endTerminal;
+            if (terminal == null) return;
+            runner.Stop();
+            Undo.RecordObjects(new Object[] { this, working }, "Align Cable End");
+            changed = true;
+            if (isStart) holdStart = false;
+            else holdEnd = false;
+            if (moveTerminal)
+            {
+                CableAutoRouter.MoveTerminalToEnd(working, isStart, terminal);
+                // 端子の上（+Y）から決まる回転など、残りを合わせる
+                CableAutoRouter.ApplyTerminal(working, isStart, terminal);
+                serializedWorking.Update();
+                UpdatePreview();
+                return;
+            }
+            CableAutoRouter.EndOffset offset = CableAutoRouter.MeasureEnd(working, isStart, terminal);
+            if (working.HasShape && offset.distance <= CableAutoRouter.NUDGE_DISTANCE && offset.angle <= CableAutoRouter.NUDGE_ANGLE)
+            {
+                CableAutoRouter.NudgeEnd(working, isStart, terminal);
+                serializedWorking.Update();
+                UpdatePreview();
+            }
+            else
+            {
+                SyncTerminals();
+                RefreshShape();
+            }
+        }
+
+        /// <summary>
+        /// 保存してよいか。端の位置は端子の 1 か所だけで決めるので、ずれたままでは保存しない。
+        /// </summary>
+        private bool CheckEndsBeforeBake()
+        {
+            if ((holdStart && startTerminal != null) || (holdEnd && endTerminal != null))
+            {
+                ShowMessage("端がつなぐ先と離れています。「2 両端と経路」で、どちらを寄せるか選んでから保存してください。", MessageType.Warning);
+                return false;
+            }
+            // 端子が動いた直後で、まだ形に反映されていないとき
+            if (SyncTerminals())
+            {
+                RefreshShape();
+                ShowMessage("つなぐ先が動いていたので、形を合わせ直しました。確かめてから、もう一度保存してください。", MessageType.Warning);
+                return false;
+            }
+            return true;
+        }
+
+        // ---------- つなぐ先 ----------
+
+        /// <summary>つなぐ先を指定する（null で外す）</summary>
+        private void SetTerminal(bool isStart, Transform terminal)
+        {
+            if (terminal != null && !terminal.gameObject.scene.IsValid())
+            {
+                ShowMessage("つなぐ先には、シーンの中のオブジェクトを指定してください。", MessageType.Warning);
+                return;
+            }
+            runner.Stop();
+            Undo.RecordObjects(new Object[] { this, working }, "Set Cable Terminal");
+            changed = true;
+            string path = terminal != null ? CableAutoRouter.GetPath(terminal) : null;
+            if (isStart)
+            {
+                startTerminal = terminal;
+                working.fromPath = path;
+                holdStart = false;
+            }
+            else
+            {
+                endTerminal = terminal;
+                working.toPath = path;
+                holdEnd = false;
+            }
+            if (terminal != null)
+            {
+                EnsureTerminalPoints();
+                var cps = working.controlPoints;
+                // つなぐ先は向きも決めるので、指定した時点で向き指定を ON にする
+                if (isStart && cps.Count >= 1) cps[0].useDirection = true;
+                if (!isStart && cps.Count >= 2) cps[cps.Count - 1].useDirection = true;
+                SyncTerminals();
+                if (handles.mode == CableSceneHandles.Mode.PlaceStart || handles.mode == CableSceneHandles.Mode.PlaceEnd)
+                {
+                    handles.SetMode(CableSceneHandles.Mode.None);
+                }
+            }
+            serializedWorking.Update();
+            // 外しただけなら、形は今のまま残す
+            if (terminal != null) RefreshShape();
+            else Repaint();
+        }
+
+        /// <summary>クリックして置いた端のすぐ近くに目印があった。その端をつなぐ先に従わせる</summary>
+        private void OnTerminalFound(bool isStart, Transform terminal)
+        {
+            if (terminal == null || (isStart ? startTerminal : endTerminal) != null) return;
+            // SetTerminal は置くモードを終わらせる。始点のあと続けて終点を置けるよう、モードは戻す
+            CableSceneHandles.Mode modeBefore = handles.mode;
+            SetTerminal(isStart, terminal);
+            if ((isStart ? startTerminal : endTerminal) != terminal) return;
+            if (modeBefore == CableSceneHandles.Mode.PlaceEnd && endTerminal == null) handles.SetMode(modeBefore);
+            // 形を作り直したときの知らせ（長さの注意など）が出ていれば、その前に足す
+            string note = $"{(isStart ? "始点" : "終点")}を「{terminal.name}」につなぎました。機材を動かしても、最初の画面で合わせ直せます（つながないときは「外す」）。";
+            bool hasMessage = !string.IsNullOrEmpty(message);
+            ShowMessage(hasMessage ? note + "\n" + message : note, hasMessage && messageType == MessageType.Warning ? MessageType.Warning : MessageType.Info);
+        }
+
+        /// <summary>つなぐ先を指定した端に、まだ制御点がなければ作る（終点は、始点ができてから）</summary>
+        private void EnsureTerminalPoints()
+        {
+            var cps = working.controlPoints;
+            if (cps.Count == 0 && startTerminal != null)
+            {
+                cps.Add(new CableControlPoint { position = startTerminal.position, pinned = true, useDirection = true });
+            }
+            if (cps.Count == 1 && endTerminal != null)
+            {
+                cps.Add(new CableControlPoint { position = endTerminal.position, pinned = true, useDirection = true });
+            }
+        }
+
+        /// <summary>端点をつなぐ先に合わせる。値が変わったら true</summary>
+        private bool SyncTerminals()
+        {
+            int before = working.controlPoints.Count;
+            EnsureTerminalPoints();
+            bool changed = working.controlPoints.Count != before;
+            if (startTerminal != null && !holdStart) changed |= CableAutoRouter.ApplyTerminal(working, true, startTerminal);
+            if (endTerminal != null && !holdEnd) changed |= CableAutoRouter.ApplyTerminal(working, false, endTerminal);
+            if (changed && serializedWorking != null) serializedWorking.Update();
+            return changed;
+        }
+
+        /// <summary>記録した階層パスから、つなぐ先を探し直す（読み込みと Undo のあと）</summary>
+        private void ResolveTerminals()
+        {
+            startTerminal = CableAutoRouter.FindByPath(working.fromPath);
+            endTerminal = CableAutoRouter.FindByPath(working.toPath);
+        }
+
+        // ---------- 操作 ----------
+
+        private void ShowMessage(string text, MessageType type)
+        {
+            message = text;
+            messageType = type;
+        }
+
+        /// <summary>working を直接書き換える操作をまとめる（Undo に記録し、SerializedObject を読み直す）</summary>
+        private void Edit(string undoName, System.Action action)
+        {
+            Undo.RecordObject(working, undoName);
+            action();
+            changed = true;
+            serializedWorking.Update();
+        }
+
+        /// <summary>編集をやめて待機に戻る。作業中の点と形は捨てる（保存済みのケーブルは変えない）</summary>
+        private void ExitToIdle()
+        {
+            runner.Stop();
+            HidePreview();
+            if (working != null)
+            {
+                working.controlPoints.Clear();
+                working.ClearShape();
+                working.fromPath = null;
+                working.toPath = null;
+                working.autoRouted = false;
+                working.routeJson = null;
+            }
+            startTerminal = null;
+            endTerminal = null;
+            holdStart = false;
+            holdEnd = false;
+            editingAsset = null;
+            editingObject = null;
+            handles.selectedPoint = -1;
+            handles.SetMode(CableSceneHandles.Mode.None);
+            simulationStatus = null;
+            stage = Stage.Idle;
+            changed = false;
+            homeDirty = true;
+            if (serializedWorking != null) serializedWorking.Update();
+            Repaint();
+        }
+
+        /// <summary>「やめる」。変えたものがあれば、捨ててよいか確かめる</summary>
+        private void Cancel()
+        {
+            if (changed && !EditorUtility.DisplayDialog("やめる", "保存していない変更を捨てます。", "捨てる", "戻る")) return;
+            ShowMessage(null, MessageType.None);
+            ExitToIdle();
+        }
+
+        private void StartNew()
+        {
+            runner.Stop();
+            RestoreEditingObject();
+            Undo.RecordObjects(new Object[] { this, working }, "New Cable");
+            working.controlPoints.Clear();
+            working.ClearShape();
+            working.fromPath = null;
+            working.toPath = null;
+            working.autoRouted = false;
+            working.routeJson = null;
+            working.autoLength = true;
+            startTerminal = null;
+            endTerminal = null;
+            holdStart = false;
+            holdEnd = false;
+            editingAsset = null;
+            editingObject = null;
+            bakeName = CableAssetBaker.DEFAULT_NAME;
+            // 前のケーブルから残っているツールのマテリアルは、いま選んでいる種類のものに取り替える（独自のマテリアルは残す）
+            if (working.material == null || CableMaterialLibrary.IsToolMaterial(working.material)) working.material = CableAssetBaker.GetDefaultMaterial();
+            if (CableMaterialLibrary.IsToolMaterial(working.connectorMaterial)) working.connectorMaterial = null;
+            handles.selectedPoint = -1;
+            handles.SetMode(CableSceneHandles.Mode.PlaceStart);
+            simulationStatus = null;
+            stage = Stage.New;
+            changed = false;
+            ShowMessage(null, MessageType.None);
+            serializedWorking.Update();
+            UpdatePreview();
+        }
+
+        private void LoadSelected(GameObject selected)
+        {
+            CableData asset;
+            if (!CableAssetBaker.TryFindAsset(selected, out asset)) return;
+            runner.Stop();
+            RestoreEditingObject();
+            Undo.RecordObjects(new Object[] { this, working }, "Load Cable");
+            CableAssetBaker.LoadToWorking(asset, selected, working);
+            ResolveTerminals();
+            editingAsset = asset;
+            editingObject = selected;
+            typeIndex = 0;
+            bakeName = asset.name;
+            string folder = System.IO.Path.GetDirectoryName(AssetDatabase.GetAssetPath(asset));
+            if (!string.IsNullOrEmpty(folder)) bakeFolder = folder.Replace('\\', '/');
+            handles.selectedPoint = -1;
+            handles.SetMode(CableSceneHandles.Mode.None);
+            simulationStatus = null;
+            // 保存した端がつなぐ先とずれていたら、黙って合わせない。どちらへ合わせるかは人が決める
+            holdStart = !CableAutoRouter.MeasureEnd(working, true, startTerminal).Matches;
+            holdEnd = !CableAutoRouter.MeasureEnd(working, false, endTerminal).Matches;
+            stage = Stage.Edit;
+            changed = false;
+            if (holdStart || holdEnd)
+            {
+                ShowMessage("端がつなぐ先と離れています。「2 両端と経路」で、どちらを寄せるか選んでください。", MessageType.Warning);
+            }
+            else
+            {
+                ShowMessage(null, MessageType.None);
+            }
+            serializedWorking.Update();
+            UpdatePreview();
+        }
+
+        private void OnControlPointsChanged()
+        {
+            changed = true;
+            RefreshShape();
+            Repaint();
+        }
+
+        private void OnShapeEdited()
+        {
+            // つまんで直した印。作り直しの前に「手で直した形が消える」と知らせるために残す
+            working.shapeEdited = true;
+            changed = true;
+            UpdatePreview();
+        }
+
+        /// <summary>設定や制御点が変わったあとの更新。長さの自動を当てて、形を作り直す（自動で作り直さない設定なら表示だけ）</summary>
+        private void RefreshShape()
+        {
+            if (working.ApplyAutoLength()) serializedWorking.Update();
+            if (autoGenerate) Generate(false);
+            else UpdatePreview();
+        }
+
+        private void Generate(bool recordUndo)
+        {
+            runner.Stop();
+            simulationStatus = null;
+            if (recordUndo) Undo.RecordObject(working, "Generate Cable");
+            if (working.ApplyAutoLength()) serializedWorking.Update();
+            string error;
+            if (!CableShapeInitializer.Validate(working.settings, working.controlPoints, out error))
+            {
+                working.ClearShape();
+                UpdatePreview();
+                return;
+            }
+            // つなぐ先に従う端は、必ずつなぐ先の向きに出す。全長が足りなければ延ばす（足りないままだと、つなぐ先を回しても形が変わらない）
+            float lengthBefore = 0f;
+            bool lengthened = ((startTerminal != null && !holdStart) || (endTerminal != null && !holdEnd)) &&
+                              CableAutoRouter.EnsureLengthForTerminals(working, out lengthBefore);
+            if (lengthened) serializedWorking.Update();
+            string warning;
+            bool isNote;
+            CablePipeline.Generate(working, out warning, out isNote);
+            if (lengthened)
+            {
+                string note = $"全長を {lengthBefore:0.00} m から {working.settings.cableLength:0.00} m に延ばしました（つなぐ先の向きに出すため）。";
+                ShowMessage(string.IsNullOrEmpty(warning) ? note : note + "\n" + warning, string.IsNullOrEmpty(warning) || isNote ? MessageType.Info : MessageType.Warning);
+            }
+            else
+            {
+                ShowMessage(warning, isNote ? MessageType.Info : MessageType.Warning);
+            }
+            handles.grabbedParticle = -1;
+            UpdatePreview();
+        }
+
+        private void Randomize()
+        {
+            Edit("Randomize Cable", () => working.settings.seed = new System.Random().Next(1, 1000000));
+            Generate(false);
+        }
+
+        private void ResetShape()
+        {
+            runner.Stop();
+            Undo.RecordObject(working, "Reset Cable");
+            CablePipeline.ResetShape(working);
+            simulationStatus = null;
+            UpdatePreview();
+        }
+
+        private void StartSimulation()
+        {
+            if (!working.HasShape) Generate(true);
+            if (!working.HasShape) return;
+            Undo.RecordObject(working, "Simulate Cable");
+            changed = true;
+            CableSimulationSolver solver = CablePipeline.CreateSolver(working);
+            if (solver == null) return;
+            // 初期形状についての警告は、なじませ始めたら当てはまらなくなるので消す
+            ShowMessage(null, MessageType.None);
+            runner.Start(solver);
+        }
+
+        private void OnSimulationUpdated()
+        {
+            CableSimulationSolver solver = runner.Solver;
+            if (solver == null || working == null || !working.HasShape) return;
+            if (working.positions.Length == solver.Count) System.Array.Copy(solver.Pos, working.positions, solver.Count);
+            simulationStatus = $"{solver.StepCount} / {solver.MaxSteps} ステップ、最大の速さ {solver.MaxSpeed * 1000f:0.0} mm/s";
+            UpdatePreview();
+            Repaint();
+        }
+
+        private void OnSimulationFinished()
+        {
+            CableSimulationSolver solver = runner.Solver;
+            if (solver != null)
+            {
+                simulationStatus = (solver.Converged ? "落ち着きました" : "停止") + $"（{solver.StepCount} ステップ）";
+            }
+            EditorUtility.SetDirty(working);
+            Repaint();
+        }
+
+        /// <summary>
+        /// 保存の前に、つなぐ先の記録を今の状態に合わせる。
+        /// ウィンドウから保存したケーブルは、以後ウィンドウの設定で作り直すので、スクリプトの接続指定は消す。
+        /// </summary>
+        private void PrepareRecord()
+        {
+            Edit("Bake Cable", () =>
+            {
+                // 見つからなかった記録（Transform が空でパスだけ残っている）は、そのまま残す
+                if (startTerminal != null) working.fromPath = CableAutoRouter.GetPath(startTerminal);
+                if (endTerminal != null) working.toPath = CableAutoRouter.GetPath(endTerminal);
+                working.autoRouted = false;
+                working.routeJson = null;
+            });
+        }
+
+        private void BakeNew()
+        {
+            if (!CheckEndsBeforeBake()) return;
+            RestoreEditingObject();
+            PrepareRecord();
+            CableData asset;
+            GameObject go = CableAssetBaker.BakeNew(working, bakeFolder, bakeName, out asset);
+            if (go == null)
+            {
+                ShowMessage("保存できませんでした。保存先フォルダ（Assets 以下）を確かめてください。", MessageType.Error);
+                return;
+            }
+            ExitToIdle();
+            ShowMessage($"「{go.name}」を保存しました。", MessageType.Info);
+            Selection.activeGameObject = go;
+        }
+
+        private void BakeUpdate()
+        {
+            if (!CheckEndsBeforeBake()) return;
+            if (!EditorUtility.DisplayDialog("上書き保存", $"「{editingAsset.name}」を上書きします。", "上書きする", "やめる"))
+            {
+                return;
+            }
+            RestoreEditingObject();
+            PrepareRecord();
+            // 上書きはすぐディスクに保存するので、先にファイルを控える
+            CableBackup.Begin("上書き保存: " + editingAsset.name);
+            CableBackup.Add(editingAsset);
+            GameObject saved = editingObject;
+            if (CableAssetBaker.BakeUpdate(working, editingAsset, editingObject))
+            {
+                string savedName = editingAsset.name;
+                ExitToIdle();
+                ShowMessage($"「{savedName}」を上書き保存しました。", MessageType.Info);
+                Selection.activeGameObject = saved;
+            }
+            else
+            {
+                ShowMessage("保存できませんでした。", MessageType.Error);
+            }
+        }
+
+        // ---------- プレビュー ----------
+
+        private void UpdatePreview()
+        {
+            if (working == null || !working.HasShape)
+            {
+                stats = new CableMeshStats();
+                HidePreview();
+                return;
+            }
+            if (previewObject == null)
+            {
+                previewObject = EditorUtility.CreateGameObjectWithHideFlags("__CablePreview", HideFlags.HideAndDontSave,
+                    typeof(MeshFilter), typeof(MeshRenderer));
+            }
+            previewMesh = CablePipeline.BuildMesh(working, previewMesh, false, out stats);
+            if (previewMesh != null) previewMesh.hideFlags = HideFlags.HideAndDontSave;
+            previewObject.GetComponent<MeshFilter>().sharedMesh = previewMesh;
+            previewObject.GetComponent<MeshRenderer>().sharedMaterials = CablePipeline.GetMaterials(working, previewMesh);
+            previewObject.SetActive(true);
+
+            // 再編集中は、元のオブジェクトを Scene ビュー上だけ隠して二重に見えないようにする（シーンは変更しない）
+            EnsureEditingObjectHidden();
+            SceneView.RepaintAll();
+        }
+
+        /// <summary>
+        /// 再編集中の元のオブジェクトを Scene ビューで隠す。シーンを開き直すと隠した状態が外れることがあるので、
+        /// 覚えているフラグではなく、実際に隠れているかを見る（外れたままだと、元のケーブルとプレビューが二重に見える）。
+        /// </summary>
+        private void EnsureEditingObjectHidden()
+        {
+            if (editingObject == null || previewObject == null || !previewObject.activeSelf) return;
+            if (SceneVisibilityManager.instance.IsHidden(editingObject)) return;
+            SceneVisibilityManager.instance.Hide(editingObject, false);
+            hidEditingObject = true;
+            SceneView.RepaintAll();
+        }
+
+        private void HidePreview()
+        {
+            if (previewObject != null) previewObject.SetActive(false);
+            RestoreEditingObject();
+            SceneView.RepaintAll();
+        }
+
+        private void RestoreEditingObject()
+        {
+            if (hidEditingObject && editingObject != null) SceneVisibilityManager.instance.Show(editingObject, false);
+            hidEditingObject = false;
+        }
+
+        private void DestroyPreview()
+        {
+            RestoreEditingObject();
+            if (previewObject != null) DestroyImmediate(previewObject);
+            if (previewMesh != null) DestroyImmediate(previewMesh);
+            previewObject = null;
+            previewMesh = null;
+        }
+    }
+}
+#endif

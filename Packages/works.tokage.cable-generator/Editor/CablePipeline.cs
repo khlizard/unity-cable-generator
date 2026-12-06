@@ -1,0 +1,154 @@
+#if UNITY_EDITOR
+using System;
+using System.Diagnostics;
+using UnityEditor;
+using UnityEngine;
+
+namespace TokageWorks
+{
+    /// <summary>
+    /// 生成 → シミュレーション → メッシュ化をまとめて呼ぶ窓口。
+    /// ウィンドウ・テスト・スクリプトのどこからでも同じ手順で使えるようにしている。
+    /// </summary>
+    public static class CablePipeline
+    {
+        /// <summary>初期形状を作って data に入れる。作れなければ false（message に理由）。</summary>
+        public static bool Generate(CableData data, out string message)
+        {
+            bool isNote;
+            return Generate(data, out message, out isNote);
+        }
+
+        /// <param name="isNote">message が、対処の要らない案内のとき true</param>
+        public static bool Generate(CableData data, out string message, out bool isNote)
+        {
+            data.settings.Validate();
+            var ground = CableCollisionSolver.CreateGroundSampler(data.settings);
+            var result = CableShapeInitializer.Generate(data.settings, data.controlPoints, ground);
+            message = result.warning;
+            isNote = result.warningIsNote;
+            if (result.positions == null)
+            {
+                data.ClearShape();
+                return false;
+            }
+            data.initialPositions = result.positions;
+            data.positions = (Vector3[])result.positions.Clone();
+            data.anchorPinned = result.pinned;
+            data.userPinned = new bool[result.positions.Length];
+            data.shapeEdited = false;
+            return true;
+        }
+
+        /// <summary>初期形状へ戻す</summary>
+        public static void ResetShape(CableData data)
+        {
+            if (data.initialPositions == null) return;
+            data.positions = (Vector3[])data.initialPositions.Clone();
+        }
+
+        /// <summary>今の形状から解き始めるソルバーを作る（使い終わったら Dispose する）</summary>
+        public static CableSimulationSolver CreateSolver(CableData data)
+        {
+            if (!data.HasShape) return null;
+            int n = data.positions.Length;
+            var pinned = new bool[n];
+            for (int i = 0; i < n; i++) pinned[i] = data.IsPinned(i);
+            return new CableSimulationSolver(data.settings, data.positions, pinned, data.initialPositions);
+        }
+
+        /// <summary>止まるまで一気に解く（テストやスクリプト用）。戻り値は進めたステップ数。</summary>
+        public static int SimulateBlocking(CableData data, int maxSteps = -1)
+        {
+            var solver = CreateSolver(data);
+            if (solver == null) return 0;
+            try
+            {
+                int limit = maxSteps > 0 ? maxSteps : data.settings.maxSteps;
+                while (!solver.Finished && solver.StepCount < limit) solver.Step();
+                data.positions = (Vector3[])solver.Pos.Clone();
+                return solver.StepCount;
+            }
+            finally
+            {
+                solver.Dispose();
+            }
+        }
+
+        /// <summary>今の形状からメッシュを作る（座標は data.positions のまま）</summary>
+        public static Mesh BuildMesh(CableData data, Mesh reuse, bool forBake, out CableMeshStats stats)
+        {
+            stats = new CableMeshStats();
+            if (!data.HasShape) return reuse;
+            CableMeshOptions options = data.settings.ToMeshOptions();
+            options.generateUv2 = forBake && data.settings.generateLightmapUv;
+            return CableMeshBuilder.Build(data.positions, data.positions.Length, options, reuse, out stats);
+        }
+
+        /// <summary>
+        /// メッシュに合わせたマテリアルの並び。端子のサブメッシュがあれば [ケーブル, 端子]、なければ [ケーブル]。
+        /// </summary>
+        public static Material[] GetMaterials(CableData data, Mesh mesh)
+        {
+            Material cable = data.material != null ? data.material : CableAssetBaker.GetDefaultMaterial();
+            if (mesh == null || mesh.subMeshCount < 2) return new[] { cable };
+            Material connector = data.connectorMaterial;
+            if (connector == null) connector = CableConnectorTextures.GetMaterial(data.settings.connectorColor);
+            return new[] { cable, connector != null ? connector : cable };
+        }
+    }
+
+    /// <summary>
+    /// シミュレーションを EditorApplication.update で少しずつ進める。
+    /// 1 回の更新で使う時間を区切るので、エディターが固まらない。
+    /// </summary>
+    public class CableSimulationRunner
+    {
+        // 1 回の更新で使う時間 (ms)
+        private const long BUDGET_MS = 12;
+
+        public bool IsRunning { get; private set; }
+        public CableSimulationSolver Solver { get; private set; }
+        // 形が進むたびに呼ぶ
+        public event Action Updated;
+        // 止まったとき（収束・打ち切り・手動停止）に呼ぶ
+        public event Action Finished;
+
+        private readonly Stopwatch stopwatch = new Stopwatch();
+
+        public void Start(CableSimulationSolver solver)
+        {
+            Stop();
+            if (solver == null) return;
+            Solver = solver;
+            IsRunning = true;
+            EditorApplication.update += OnUpdate;
+        }
+
+        public void Stop()
+        {
+            if (!IsRunning) return;
+            IsRunning = false;
+            EditorApplication.update -= OnUpdate;
+            if (Updated != null) Updated();
+            if (Finished != null) Finished();
+            if (Solver != null) Solver.Dispose();
+            Solver = null;
+        }
+
+        private void OnUpdate()
+        {
+            if (!IsRunning || Solver == null) return;
+            stopwatch.Restart();
+            do
+            {
+                Solver.Step();
+            }
+            while (!Solver.Finished && stopwatch.ElapsedMilliseconds < BUDGET_MS);
+
+            if (Solver.Finished) Stop();
+            else if (Updated != null) Updated();
+        }
+    }
+}
+#endif

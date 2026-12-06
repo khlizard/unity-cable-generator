@@ -1,0 +1,18 @@
+{
+    "name": "TokageWorks.CableGenerator.Demo.Editor",
+    "rootNamespace": "TokageWorks",
+    "references": [
+        "TokageWorks.CableGenerator.Editor"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -1,0 +1,2180 @@
+#if UNITY_EDITOR
+using System.Collections.Generic;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+
+namespace TokageWorks
+{
+    /// <summary>
+    /// Procedural Cable Generator の EditMode テスト。シーンの Collider には頼らず、仮の床だけで確かめる。
+    /// </summary>
+    public class CableGeneratorTests
+    {
+        private const string TEMP_FOLDER = "Assets/__CableGeneratorTestTemp";
+
+        private static CableData CreateData(Vector3 start, Vector3 end, float length, int seed)
+        {
+            var data = ScriptableObject.CreateInstance<CableData>();
+            data.settings.cableLength = length;
+            data.settings.seed = seed;
+            data.settings.environmentCollision = false;
+            data.settings.useFloorPlane = true;
+            data.settings.floorHeight = 0f;
+            float r = data.settings.Radius;
+            data.EnsureEndpoints(start + Vector3.up * r, end + Vector3.up * r);
+            return data;
+        }
+
+        // ---------- 数学 ----------
+
+        [Test]
+        public void SegmentSegment_Crossing_IsZero()
+        {
+            float s, t;
+            Vector3 c1, c2;
+            float d2 = CableMath.ClosestPointsSegmentSegment(
+                new Vector3(-1, 0, 0), new Vector3(1, 0, 0), new Vector3(0, 0, -1), new Vector3(0, 0, 1),
+                out s, out t, out c1, out c2);
+            Assert.AreEqual(0f, d2, 1e-6f);
+            Assert.AreEqual(0.5f, s, 1e-4f);
+            Assert.AreEqual(0.5f, t, 1e-4f);
+        }
+
+        [Test]
+        public void SegmentSegment_Parallel_ReturnsGap()
+        {
+            float s, t;
+            Vector3 c1, c2;
+            float d2 = CableMath.ClosestPointsSegmentSegment(
+                new Vector3(0, 0, 0), new Vector3(1, 0, 0), new Vector3(0, 0.3f, 0), new Vector3(1, 0.3f, 0),
+                out s, out t, out c1, out c2);
+            Assert.AreEqual(0.09f, d2, 1e-5f);
+        }
+
+        [Test]
+        public void SegmentSegment_Point_Works()
+        {
+            float s, t;
+            Vector3 c1, c2;
+            float d2 = CableMath.ClosestPointsSegmentSegment(
+                new Vector3(0.5f, 0.2f, 0), new Vector3(0.5f, 0.2f, 0), new Vector3(0, 0, 0), new Vector3(1, 0, 0),
+                out s, out t, out c1, out c2);
+            Assert.AreEqual(0.04f, d2, 1e-5f);
+            Assert.AreEqual(0.5f, t, 1e-4f);
+        }
+
+        [Test]
+        public void ResampleUniform_KeepsEndsAndSpacing()
+        {
+            var pts = new List<Vector3> { Vector3.zero, new Vector3(1, 0, 0), new Vector3(1, 0, 2) };
+            Vector3[] r = CableMath.ResampleUniform(pts, 31);
+            Assert.AreEqual(31, r.Length);
+            Assert.AreEqual(pts[0], r[0]);
+            Assert.That(Vector3.Distance(pts[2], r[30]), Is.LessThan(1e-5f));
+            Assert.AreEqual(3f, CableMath.PolylineLength(r, r.Length), 0.02f);
+        }
+
+        [Test]
+        public void Noise_IsDeterministicAndContinuous()
+        {
+            Assert.AreEqual(CableNoise.Noise1D(3.37f, 5), CableNoise.Noise1D(3.37f, 5));
+            Assert.AreNotEqual(CableNoise.Noise1D(3.37f, 5), CableNoise.Noise1D(3.37f, 6));
+            float max = 0f;
+            for (float x = -20f; x < 20f; x += 0.001f)
+            {
+                float v = CableNoise.Noise1D(x, 9);
+                Assert.That(Mathf.Abs(v), Is.LessThanOrEqualTo(1.01f));
+                max = Mathf.Max(max, Mathf.Abs(v - CableNoise.Noise1D(x + 0.001f, 9)));
+            }
+            Assert.That(max, Is.LessThan(0.02f));
+        }
+
+        // ---------- メッシュ ----------
+
+        [Test]
+        public void Mesh_StraightLine_HasExpectedCounts()
+        {
+            var options = new CableMeshOptions { radius = 0.004f, radialSegments = 8, sampleSpacing = 0f, simplifyTolerance = 0f, capRings = 0 };
+            CableMeshStats stats;
+            Mesh mesh = CableMeshBuilder.Build(new[] { Vector3.zero, new Vector3(1, 0, 0) }, 2, options, null, out stats);
+            try
+            {
+                Assert.AreEqual(32, stats.triangleCount);
+                Assert.AreEqual(38, stats.vertexCount);
+                Assert.AreEqual(mesh.vertexCount, stats.vertexCount);
+                Assert.AreEqual(1f, stats.length, 1e-4f);
+            }
+            finally
+            {
+                Object.DestroyImmediate(mesh);
+            }
+        }
+
+        [Test]
+        public void Mesh_Helix_FacesOutwardAndKeepsThickness()
+        {
+            var pts = new Vector3[200];
+            for (int i = 0; i < pts.Length; i++)
+            {
+                float a = i * 0.08f;
+                pts[i] = new Vector3(Mathf.Cos(a) * 0.1f, i * 0.002f, Mathf.Sin(a) * 0.1f);
+            }
+            var options = new CableMeshOptions { radius = 0.004f, radialSegments = 8, sampleSpacing = 0.005f, simplifyTolerance = 0f, capRings = 2, capHeight = 0.5f };
+            CableMeshStats stats;
+            Mesh mesh = CableMeshBuilder.Build(pts, pts.Length, options, null, out stats);
+            try
+            {
+                Vector3[] v = mesh.vertices;
+                Vector3[] n = mesh.normals;
+                int[] tri = mesh.triangles;
+                Assert.AreEqual(v.Length, n.Length);
+                Assert.AreEqual(v.Length, mesh.tangents.Length);
+                Assert.AreEqual(v.Length, mesh.uv.Length);
+                int bad = 0;
+                for (int i = 0; i < tri.Length; i += 3)
+                {
+                    Vector3 face = Vector3.Cross(v[tri[i + 1]] - v[tri[i]], v[tri[i + 2]] - v[tri[i]]);
+                    Vector3 avg = n[tri[i]] + n[tri[i + 1]] + n[tri[i + 2]];
+                    if (face.sqrMagnitude < 1e-16f) continue;
+                    if (Vector3.Dot(face, avg) <= 0f) bad++;
+                }
+                Assert.AreEqual(0, bad, "裏返った三角形がある");
+
+                // 側面の頂点は中心線から半径ぶんだけ離れている
+                List<Vector3> center = CableMeshBuilder.BuildCenterline(pts, pts.Length, options);
+                float worst = 0f;
+                foreach (Vector3 p in v)
+                {
+                    float best = float.PositiveInfinity;
+                    for (int k = 0; k < center.Count - 1; k++)
+                    {
+                        float t;
+                        Vector3 c = CableMath.ClosestPointOnSegment(p, center[k], center[k + 1], out t);
+                        best = Mathf.Min(best, Vector3.Distance(p, c));
+                    }
+                    worst = Mathf.Max(worst, Mathf.Abs(best - options.radius));
+                }
+                // キャップの頂点は半径より内側にあるので、外へはみ出していないことだけ確かめる
+                Assert.That(worst, Is.LessThan(options.radius * 1.01f));
+                float maxOut = 0f;
+                foreach (Vector3 p in v)
+                {
+                    float best = float.PositiveInfinity;
+                    for (int k = 0; k < center.Count - 1; k++)
+                    {
+                        float t;
+                        Vector3 c = CableMath.ClosestPointOnSegment(p, center[k], center[k + 1], out t);
+                        best = Mathf.Min(best, Vector3.Distance(p, c));
+                    }
+                    maxOut = Mathf.Max(maxOut, best);
+                }
+                Assert.That(maxOut, Is.LessThan(options.radius * 1.05f));
+            }
+            finally
+            {
+                Object.DestroyImmediate(mesh);
+            }
+        }
+
+        [Test]
+        public void Mesh_Simplify_ReducesVerticesOnStraightParts()
+        {
+            var pts = new Vector3[101];
+            for (int i = 0; i < pts.Length; i++) pts[i] = new Vector3(i * 0.02f, 0, 0);
+            var dense = new CableMeshOptions { radius = 0.004f, radialSegments = 8, sampleSpacing = 0.01f, simplifyTolerance = 0f, capRings = 0 };
+            var sparse = dense;
+            sparse.simplifyTolerance = 0.0005f;
+            CableMeshStats a, b;
+            Mesh m1 = CableMeshBuilder.Build(pts, pts.Length, dense, null, out a);
+            Mesh m2 = CableMeshBuilder.Build(pts, pts.Length, sparse, null, out b);
+            Object.DestroyImmediate(m1);
+            Object.DestroyImmediate(m2);
+            Assert.That(b.vertexCount, Is.LessThan(a.vertexCount / 10));
+            Assert.AreEqual(2f, b.length, 1e-3f);
+        }
+
+        // ---------- 初期形状 ----------
+
+        [Test]
+        public void Generate_CaseA_KeepsLengthAndEndpoints()
+        {
+            CableData data = CreateData(Vector3.zero, new Vector3(3, 0, 0), 5f, 1);
+            string message;
+            Assert.IsTrue(CablePipeline.Generate(data, out message), message);
+            Vector3[] p = data.positions;
+            Assert.AreEqual(data.settings.SegmentCount + 1, p.Length);
+            Assert.That(Vector3.Distance(p[0], data.controlPoints[0].position), Is.LessThan(1e-4f));
+            Assert.That(Vector3.Distance(p[p.Length - 1], data.controlPoints[1].position), Is.LessThan(1e-4f));
+            Assert.AreEqual(5f, CableMath.PolylineLength(p, p.Length), 0.1f);
+            Assert.IsTrue(data.anchorPinned[0] && data.anchorPinned[p.Length - 1]);
+            Object.DestroyImmediate(data);
+        }
+
+        [Test]
+        public void Generate_SameSeed_SameShape()
+        {
+            CableData a = CreateData(Vector3.zero, new Vector3(3, 0, 0), 5f, 42);
+            CableData b = CreateData(Vector3.zero, new Vector3(3, 0, 0), 5f, 42);
+            CableData c = CreateData(Vector3.zero, new Vector3(3, 0, 0), 5f, 43);
+            string message;
+            CablePipeline.Generate(a, out message);
+            CablePipeline.Generate(b, out message);
+            CablePipeline.Generate(c, out message);
+            float same = 0f, diff = 0f;
+            for (int i = 0; i < a.positions.Length; i++)
+            {
+                same = Mathf.Max(same, Vector3.Distance(a.positions[i], b.positions[i]));
+                diff = Mathf.Max(diff, Vector3.Distance(a.positions[i], c.positions[i]));
+            }
+            Assert.AreEqual(0f, same, 1e-6f);
+            Assert.That(diff, Is.GreaterThan(0.05f));
+            Object.DestroyImmediate(a);
+            Object.DestroyImmediate(b);
+            Object.DestroyImmediate(c);
+        }
+
+        [Test]
+        public void Generate_CaseE_TooShort_Fails()
+        {
+            CableData data = CreateData(Vector3.zero, new Vector3(3, 0, 0), 2f, 1);
+            string error;
+            Assert.IsFalse(CableShapeInitializer.Validate(data.settings, data.controlPoints, out error));
+            Assert.IsNotEmpty(error);
+            string message;
+            Assert.IsFalse(CablePipeline.Generate(data, out message));
+            Assert.IsFalse(data.HasShape);
+            Assert.AreEqual(0, CablePipeline.SimulateBlocking(data));
+            Object.DestroyImmediate(data);
+        }
+
+        // ---------- シミュレーション ----------
+
+        [Test]
+        public void Simulate_CaseA_KeepsLengthAndStaysOnFloor()
+        {
+            CableData data = CreateData(Vector3.zero, new Vector3(3, 0, 0), 5f, 7);
+            string message;
+            Assert.IsTrue(CablePipeline.Generate(data, out message), message);
+            int steps = CablePipeline.SimulateBlocking(data);
+            Assert.That(steps, Is.GreaterThan(0));
+            Vector3[] p = data.positions;
+            float r = data.settings.Radius;
+            float length = CableMath.PolylineLength(p, p.Length);
+            Assert.AreEqual(5f, length, 0.05f, "全長が 1% を超えて変わった");
+            float minY = float.PositiveInfinity, maxY = float.NegativeInfinity;
+            foreach (Vector3 q in p)
+            {
+                Assert.IsFalse(float.IsNaN(q.x) || float.IsNaN(q.y) || float.IsNaN(q.z));
+                minY = Mathf.Min(minY, q.y);
+                maxY = Mathf.Max(maxY, q.y);
+            }
+            Assert.That(minY, Is.GreaterThan(r - 0.0015f), "床にめり込んでいる");
+            Assert.That(maxY, Is.LessThan(r + data.settings.diameter * 3.5f), "床から浮いている");
+            Object.DestroyImmediate(data);
+        }
+
+        [Test]
+        public void Simulate_CaseB_Loops_DoNotPenetrate()
+        {
+            CableData data = CreateData(Vector3.zero, new Vector3(1, 0, 0), 5f, 3);
+            string message;
+            Assert.IsTrue(CablePipeline.Generate(data, out message), message);
+            CablePipeline.SimulateBlocking(data);
+            Vector3[] p = data.positions;
+            float segLen = data.settings.cableLength / (p.Length - 1);
+            int skip = Mathf.Max(2, Mathf.CeilToInt(2.5f * data.settings.diameter / segLen));
+            float min = CableSelfCollision.MinSegmentDistance(p, p.Length, skip);
+            Assert.That(min, Is.GreaterThan(data.settings.diameter * 0.9f), "ケーブル同士が貫通している");
+            Assert.AreEqual(5f, CableMath.PolylineLength(p, p.Length), 0.05f);
+
+            // 上から見て交差していて、そこで上下に重なっていること
+            int crossings = 0;
+            for (int j = skip + 1; j < p.Length - 1; j++)
+            {
+                for (int i = 0; i < j - skip; i++)
+                {
+                    float ta, tb;
+                    if (CableMath.SegmentsIntersectXZ(p[i], p[i + 1], p[j], p[j + 1], out ta, out tb)) crossings++;
+                }
+            }
+            Assert.That(crossings, Is.GreaterThan(0), "ループによる交差ができていない");
+            Object.DestroyImmediate(data);
+        }
+
+        [Test]
+        public void SelfCollision_PinnedParticlesDoNotMove()
+        {
+            // 十字に重なった 2 本を 1 列の粒子として並べる（間は遠回りでつなぐ）
+            var list = new List<Vector3>();
+            for (int i = 0; i <= 10; i++) list.Add(new Vector3(-0.1f + i * 0.02f, 0, 0));
+            for (int i = 1; i <= 10; i++) list.Add(new Vector3(0.1f, 0, i * 0.02f));
+            for (int i = 1; i <= 5; i++) list.Add(new Vector3(0.1f - i * 0.02f, 0, 0.2f));
+            for (int i = 1; i <= 20; i++) list.Add(new Vector3(0f, 0, 0.2f - i * 0.02f));
+            Vector3[] pos = list.ToArray();
+            Vector3[] prev = (Vector3[])pos.Clone();
+            var invMass = new float[pos.Length];
+            for (int i = 0; i < invMass.Length; i++) invMass[i] = i <= 10 ? 0f : 1f;
+            var self = new CableSelfCollision();
+            float radius = 0.004f;
+            for (int it = 0; it < 60; it++) self.Solve(pos, prev, invMass, pos.Length, radius, 2, 0f);
+            for (int i = 0; i <= 10; i++) Assert.AreEqual(prev[i], pos[i]);
+            Assert.That(CableSelfCollision.MinSegmentDistance(pos, pos.Length, 2), Is.GreaterThan(2f * radius * 0.95f));
+        }
+
+        // ---------- 太さと硬さ ----------
+
+        /// <summary>根元を水平に固定して宙に突き出した 0.6m のケーブルの、落ち着いたあとの先端の位置</summary>
+        private static Vector3 CantileverTip(float diameter, float stiffness, float segmentLength)
+        {
+            var settings = new CableSettings
+            {
+                cableLength = 0.6f, diameter = diameter, segmentLength = segmentLength, bendStiffness = stiffness, shapeMemory = 0f,
+                selfCollision = false, environmentCollision = false, useFloorPlane = false, maxSteps = 3000,
+            };
+            int n = settings.SegmentCount;
+            float step = settings.cableLength / n;
+            var positions = new Vector3[n + 1];
+            var pinned = new bool[n + 1];
+            for (int i = 0; i <= n; i++) positions[i] = new Vector3(i * step, 0, 0);
+            pinned[0] = true;
+            pinned[1] = true;
+            using (var solver = new CableSimulationSolver(settings, positions, pinned, null))
+            {
+                while (!solver.Finished) solver.Step();
+                Assert.AreEqual(0.6f, solver.CurrentLength, 0.012f, "長さが変わった");
+                return solver.Pos[n];
+            }
+        }
+
+        [Test]
+        public void Stiffness_ThickerAndHarderCable_DroopsLess()
+        {
+            Vector3 thin = CantileverTip(0.004f, 0.25f, 0.02f);
+            Vector3 medium = CantileverTip(0.008f, 0.5f, 0.02f);
+            Vector3 hard = CantileverTip(0.008f, 0.9f, 0.02f);
+            Vector3 trunk = CantileverTip(0.018f, 0.9f, 0.02f);
+            // 細くて柔らかいケーブルは根元からほぼ真下に垂れ、太くて硬いケーブルは先まで張り出す
+            Assert.That(thin.x, Is.LessThan(0.08f));
+            Assert.That(medium.x, Is.GreaterThan(thin.x + 0.03f));
+            Assert.That(hard.x, Is.GreaterThan(medium.x + 0.1f), "同じ太さなら、硬いほうが張り出す");
+            Assert.That(trunk.x, Is.GreaterThan(hard.x + 0.1f), "同じ硬さなら、太いほうが張り出す");
+            Assert.That(trunk.y, Is.GreaterThan(-0.3f));
+        }
+
+        [Test]
+        public void Stiffness_DoesNotDependOnSegmentLength()
+        {
+            Vector3 fine = CantileverTip(0.008f, 0.9f, 0.01f);
+            Vector3 coarse = CantileverTip(0.008f, 0.9f, 0.04f);
+            Assert.That(Vector3.Distance(fine, coarse), Is.LessThan(0.04f));
+        }
+
+        [Test]
+        public void Stiffness_DerivedValues_GrowWithDiameterAndStiffness()
+        {
+            var thin = new CableSettings { diameter = 0.004f, bendStiffness = 0.25f, loopRadius = 0.06f, meanderWavelength = 0.45f };
+            var trunk = new CableSettings { diameter = 0.018f, bendStiffness = 0.9f, loopRadius = 0.06f, meanderWavelength = 0.45f };
+            Assert.That(thin.SelfSupportLength, Is.InRange(0.03f, 0.08f));
+            Assert.That(trunk.SelfSupportLength, Is.InRange(0.3f, 0.5f));
+            Assert.That(trunk.MinBendRadius, Is.GreaterThan(thin.MinBendRadius * 3f));
+            // 細いケーブルは設定どおり、太く硬いケーブルは下限で大きくなる
+            Assert.AreEqual(0.06f, thin.EffectiveLoopRadius, 1e-6f);
+            Assert.AreEqual(0.45f, thin.EffectiveMeanderWavelength, 1e-6f);
+            Assert.That(trunk.EffectiveLoopRadius, Is.GreaterThan(0.3f));
+            Assert.That(trunk.EffectiveMeanderWavelength, Is.GreaterThan(2f));
+        }
+
+        /// <summary>高さ 0.4m の台（x が 0.3 まで）から床へ降りるケーブルの初期形状</summary>
+        private static Vector3[] DropShape(float diameter, float stiffness)
+        {
+            var settings = new CableSettings
+            {
+                cableLength = 2f, diameter = diameter, segmentLength = 0.02f, bendStiffness = stiffness,
+                meanderStrength = 0f, loopAmount = 0f, curlStrength = 0f, selfCollision = false,
+            };
+            float r = settings.Radius;
+            var points = new List<CableControlPoint>
+            {
+                new CableControlPoint { position = new Vector3(0, 0.4f + r, 0), pinned = true },
+                new CableControlPoint { position = new Vector3(1.5f, r, 0), pinned = true },
+            };
+            CableShapeInitializer.GroundSampler ground = (Vector3 position, float fromY, out float groundY) =>
+            {
+                groundY = position.x < 0.3f && fromY >= 0.4f ? 0.4f : 0f;
+                return true;
+            };
+            var result = CableShapeInitializer.Generate(settings, points, ground);
+            Assert.IsNotNull(result.positions, result.warning);
+            return result.positions;
+        }
+
+        /// <summary>いちばん急な区間の傾き（度）。真下に落ちていれば 90</summary>
+        private static float SteepestSlope(Vector3[] p)
+        {
+            float steepest = 0f;
+            for (int i = 1; i < p.Length; i++)
+            {
+                Vector3 d = p[i] - p[i - 1];
+                float horizontal = new Vector2(d.x, d.z).magnitude;
+                steepest = Mathf.Max(steepest, Mathf.Atan2(Mathf.Abs(d.y), horizontal) * Mathf.Rad2Deg);
+            }
+            return steepest;
+        }
+
+        [Test]
+        public void Generate_Drop_StiffCableArcsDown_SoftCableFallsStraight()
+        {
+            Vector3[] soft = DropShape(0.004f, 0.25f);
+            Vector3[] stiff = DropShape(0.018f, 0.9f);
+            Assert.That(SteepestSlope(soft), Is.GreaterThan(85f), "細いケーブルは縁のすぐ先で真下に落ちる");
+            Assert.That(SteepestSlope(stiff), Is.LessThan(80f), "太いケーブルは弧を描いて降りる");
+            // 太いケーブルは、縁から 15cm 先でもまだ宙にある
+            bool inAir = false;
+            foreach (Vector3 q in stiff)
+            {
+                if (q.x > 0.45f && q.x < 0.55f && q.y > 0.1f) inAir = true;
+                Assert.That(q.y, Is.GreaterThan(0.009f - 1e-4f), "床より下がった");
+            }
+            Assert.IsTrue(inAir);
+        }
+
+        [Test]
+        public void Generate_FloorToDesk_ClimbsAtEdgeInsteadOfPassingThroughTop()
+        {
+            // 机：天板の上面は 0.74m、奥行きは z が 0.35 まで。下は空いている（低い所から見下ろすと床が見える）
+            var settings = new CableSettings
+            {
+                cableLength = 1.6f, diameter = 0.007f, segmentLength = 0.02f, bendStiffness = 0.5f,
+                meanderStrength = 0f, loopAmount = 0f, curlStrength = 0f, selfCollision = false,
+            };
+            float r = settings.Radius;
+            var points = new List<CableControlPoint>
+            {
+                new CableControlPoint { position = new Vector3(0f, r, 0.95f), pinned = true },
+                new CableControlPoint { position = new Vector3(0f, 0.785f, 0.13f), pinned = true },
+            };
+            CableShapeInitializer.GroundSampler ground = (Vector3 position, float fromY, out float groundY) =>
+            {
+                groundY = position.z < 0.35f && fromY >= 0.74f ? 0.74f : 0f;
+                return true;
+            };
+            var result = CableShapeInitializer.Generate(settings, points, ground);
+            Assert.IsNotNull(result.positions, result.warning);
+            foreach (Vector3 q in result.positions)
+            {
+                // 机の下（縁より 2cm 以上奥）に、天板より低い点があれば、天板を下から突き抜けている
+                if (q.z < 0.33f) Assert.That(q.y, Is.GreaterThan(0.74f - 1e-3f), "机の下へ潜り込んだ (z=" + q.z + ")");
+            }
+        }
+
+        // ---------- 端子 ----------
+
+        private static CableMeshOptions ConnectorOptions(CableConnectorType start, CableConnectorType end)
+        {
+            return new CableMeshOptions
+            {
+                radius = 0.0025f, radialSegments = 8, sampleSpacing = 0f, simplifyTolerance = 0f, capRings = 0,
+                startConnector = start, endConnector = end, connectorScale = 1f,
+            };
+        }
+
+        [Test]
+        public void Connector_BothEnds_AddsSecondSubmeshFacingOutward()
+        {
+            CableMeshOptions options = ConnectorOptions(CableConnectorType.Rca, CableConnectorType.Rca);
+            var points = new[] { Vector3.zero, new Vector3(0.25f, 0, 0), new Vector3(0.5f, 0, 0) };
+            CableMeshStats stats;
+            Mesh mesh = CableMeshBuilder.Build(points, points.Length, options, null, out stats);
+            try
+            {
+                Assert.AreEqual(2, mesh.subMeshCount);
+                Assert.AreEqual(2, stats.connectorCount);
+                float trim = CableConnectorBuilder.GetTrimLength(CableConnectorType.Rca, 1f, options.radius);
+                Assert.That(trim, Is.GreaterThan(0.02f));
+                Assert.AreEqual(0.5f - 2f * trim, stats.length, 1e-4f);
+
+                // 端点はつばの面。ピンはそこから先へ出る（端点より外側へ 1〜2cm）
+                Assert.That(mesh.bounds.min.x, Is.InRange(-0.02f, -0.01f));
+                Assert.That(mesh.bounds.max.x, Is.InRange(0.51f, 0.52f));
+
+                // 端子の面はどれも表向き（面の向きと頂点法線が同じ側）。筒の内側も含む
+                Vector3[] vertices = mesh.vertices;
+                Vector3[] normals = mesh.normals;
+                int[] triangles = mesh.GetTriangles(1);
+                Assert.That(triangles.Length, Is.GreaterThan(0));
+                int checkedCount = 0;
+                for (int i = 0; i < triangles.Length; i += 3)
+                {
+                    Vector3 a = vertices[triangles[i]];
+                    Vector3 b = vertices[triangles[i + 1]];
+                    Vector3 c = vertices[triangles[i + 2]];
+                    Vector3 face = Vector3.Cross(b - a, c - a);
+                    // 面積が小さいので normalized は使わない（1e-5 未満はゼロにされる）
+                    if (face.magnitude < 1e-12f) continue; // 先端の中心など、つぶれた三角形
+                    Vector3 average = normals[triangles[i]] + normals[triangles[i + 1]] + normals[triangles[i + 2]];
+                    Assert.That(Vector3.Dot(face / face.magnitude, average.normalized), Is.GreaterThan(0.9f), "裏返った面がある: " + i / 3);
+                    checkedCount++;
+                }
+                Assert.That(checkedCount, Is.GreaterThan(100));
+
+                // UV の v はテクスチャの範囲に収まる
+                Vector2[] uvs = mesh.uv;
+                foreach (int index in triangles)
+                {
+                    Assert.That(uvs[index].y, Is.InRange(0f, 1f));
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(mesh);
+            }
+        }
+
+        [Test]
+        public void Connector_EveryType_FacesOutwardAndFitsCable()
+        {
+            foreach (CableConnectorType type in System.Enum.GetValues(typeof(CableConnectorType)))
+            {
+                if (type == CableConnectorType.None) continue;
+                // 細いケーブルと、入口に通らない太いケーブルの両方で確かめる
+                foreach (float radius in new[] { 0.002f, 0.012f })
+                {
+                    CableMeshOptions options = ConnectorOptions(type, CableConnectorType.None);
+                    options.radius = radius;
+                    options.startConnectorRoll = 30f;
+                    var points = new[] { Vector3.zero, new Vector3(0.5f, 0.1f, 0), new Vector3(1f, 0, 0.2f) };
+                    CableMeshStats stats;
+                    Mesh mesh = CableMeshBuilder.Build(points, points.Length, options, null, out stats);
+                    try
+                    {
+                        string label = type + " r=" + radius;
+                        Assert.AreEqual(2, mesh.subMeshCount, label);
+                        Assert.AreEqual(1, stats.connectorCount, label);
+                        float scale = CableConnectorBuilder.GetEffectiveScale(type, 1f, radius);
+                        Assert.That(scale, radius > 0.011f ? Is.GreaterThan(1f) : Is.EqualTo(1f), label);
+                        Assert.That(CableConnectorBuilder.GetTrimLength(type, 1f, radius), Is.GreaterThan(0.02f), label);
+
+                        Vector3[] vertices = mesh.vertices;
+                        Vector3[] normals = mesh.normals;
+                        Vector2[] uvs = mesh.uv;
+                        int[] triangles = mesh.GetTriangles(1);
+                        Assert.That(triangles.Length, Is.GreaterThan(300), label);
+                        for (int i = 0; i < triangles.Length; i += 3)
+                        {
+                            Vector3 a = vertices[triangles[i]];
+                            Vector3 b = vertices[triangles[i + 1]];
+                            Vector3 c = vertices[triangles[i + 2]];
+                            Vector3 face = Vector3.Cross(b - a, c - a);
+                            Assert.That(face.magnitude, Is.GreaterThan(1e-14f), label + " つぶれた三角形: " + i / 3);
+                            Vector3 average = normals[triangles[i]] + normals[triangles[i + 1]] + normals[triangles[i + 2]];
+                            Assert.That(Vector3.Dot(face / face.magnitude, average.normalized), Is.GreaterThan(0.5f),
+                                label + " 裏返った面: " + i / 3);
+                        }
+                        foreach (int index in triangles)
+                        {
+                            Assert.That(normals[index].magnitude, Is.InRange(0.99f, 1.01f), label);
+                            Assert.That(uvs[index].x, Is.InRange(0f, 1f), label);
+                            Assert.That(uvs[index].y, Is.InRange(0f, 1f), label);
+                        }
+                    }
+                    finally
+                    {
+                        Object.DestroyImmediate(mesh);
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void Connector_DifferentTypesAtEachEnd_ShareOneSubmesh()
+        {
+            CableMeshOptions options = ConnectorOptions(CableConnectorType.UsbA, CableConnectorType.UsbB);
+            CableMeshStats stats;
+            Mesh mesh = CableMeshBuilder.Build(new[] { Vector3.zero, new Vector3(0.5f, 0, 0) }, 2, options, null, out stats);
+            try
+            {
+                Assert.AreEqual(2, mesh.subMeshCount);
+                Assert.AreEqual(2, stats.connectorCount);
+            }
+            finally
+            {
+                Object.DestroyImmediate(mesh);
+            }
+        }
+
+        [Test]
+        public void Connector_None_KeepsSingleSubmesh()
+        {
+            CableMeshOptions options = ConnectorOptions(CableConnectorType.None, CableConnectorType.None);
+            CableMeshStats stats;
+            Mesh mesh = CableMeshBuilder.Build(new[] { Vector3.zero, new Vector3(0.5f, 0, 0) }, 2, options, null, out stats);
+            try
+            {
+                Assert.AreEqual(1, mesh.subMeshCount);
+                Assert.AreEqual(0, stats.connectorCount);
+                Assert.AreEqual(32, stats.triangleCount);
+                Assert.AreEqual(0.5f, stats.length, 1e-5f);
+            }
+            finally
+            {
+                Object.DestroyImmediate(mesh);
+            }
+        }
+
+        [Test]
+        public void Connector_CableShorterThanConnectors_IsSkipped()
+        {
+            CableMeshOptions options = ConnectorOptions(CableConnectorType.Rca, CableConnectorType.Rca);
+            CableMeshStats stats;
+            Mesh mesh = CableMeshBuilder.Build(new[] { Vector3.zero, new Vector3(0.05f, 0, 0) }, 2, options, null, out stats);
+            try
+            {
+                Assert.AreEqual(1, mesh.subMeshCount);
+                Assert.AreEqual(0, stats.connectorCount);
+                Assert.AreEqual(0.05f, stats.length, 1e-5f);
+            }
+            finally
+            {
+                Object.DestroyImmediate(mesh);
+            }
+        }
+
+        [Test]
+        public void Connector_ThickCable_ScalesUpToFit()
+        {
+            // 半径 4mm のケーブルは倍率 1 の入口に通らないので、端子が自動で大きくなる
+            float scale = CableConnectorBuilder.GetEffectiveScale(CableConnectorType.Rca, 1f, 0.004f);
+            Assert.That(scale, Is.GreaterThan(1.1f));
+            Assert.AreEqual(1f, CableConnectorBuilder.GetEffectiveScale(CableConnectorType.Rca, 1f, 0.0025f), 1e-6f);
+            Assert.AreEqual(0f, CableConnectorBuilder.GetTrimLength(CableConnectorType.None, 1f, 0.004f));
+        }
+
+        // ---------- マテリアルの種類 ----------
+
+        [Test]
+        public void MaterialKind_Standard_ReturnsBundledMaterials()
+        {
+            Material cable = CableMaterialLibrary.GetCable(CableMaterialKind.Standard);
+            Assert.IsNotNull(cable);
+            Assert.AreEqual("Standard", cable.shader.name);
+            Assert.AreSame(CableAssetBaker.GetStandardMaterial(), cable);
+            Material connector = CableMaterialLibrary.GetConnector(CableMaterialKind.Standard, CableConnectorColor.Red);
+            Assert.AreSame(CableConnectorTextures.GetStandardMaterial(CableConnectorColor.Red), connector);
+            Assert.IsTrue(CableMaterialLibrary.IsToolMaterial(cable));
+            Assert.IsTrue(CableMaterialLibrary.IsToolMaterial(connector));
+        }
+
+        [Test]
+        public void MaterialKind_Resolve_FallsBackToStandardWhenShaderIsMissing()
+        {
+            foreach (CableMaterialKind kind in new[] { CableMaterialKind.LightVolumes, CableMaterialKind.Mochie })
+            {
+                CableMaterialKind expected = CableMaterialLibrary.IsAvailable(kind) ? kind : CableMaterialKind.Standard;
+                Assert.AreEqual(expected, CableMaterialLibrary.Resolve(kind));
+            }
+            // 自動は、必ず使える種類になる
+            Assert.IsTrue(CableMaterialLibrary.IsAvailable(CableMaterialLibrary.Resolve(CableMaterialKind.Auto)));
+            Assert.AreNotEqual(CableMaterialKind.Auto, CableMaterialLibrary.Resolve(CableMaterialKind.Auto));
+        }
+
+        [Test]
+        public void MaterialKind_Variants_UseTheirShader_AndKeepTextures()
+        {
+            Material standard = CableConnectorTextures.GetStandardMaterial(CableConnectorColor.Red);
+            foreach (CableMaterialKind kind in new[] { CableMaterialKind.LightVolumes, CableMaterialKind.Mochie })
+            {
+                if (!CableMaterialLibrary.IsAvailable(kind)) continue;
+                string shaderName = kind == CableMaterialKind.Mochie ? CableMaterialLibrary.MOCHIE_SHADER : CableMaterialLibrary.LIGHT_VOLUMES_SHADER;
+                Material cable = CableMaterialLibrary.GetCable(kind);
+                Assert.AreEqual(shaderName, cable.shader.name);
+                Assert.AreNotSame(CableAssetBaker.GetStandardMaterial(), cable);
+                Material connector = CableMaterialLibrary.GetConnector(kind, CableConnectorColor.Red);
+                Assert.AreEqual(shaderName, connector.shader.name);
+                Assert.AreSame(standard.GetTexture("_MainTex"), connector.GetTexture("_MainTex"));
+                // 2 回目は同じアセットを返す（作り直さない）
+                Assert.AreSame(connector, CableMaterialLibrary.GetConnector(kind, CableConnectorColor.Red));
+                Assert.IsTrue(CableMaterialLibrary.IsToolMaterial(connector));
+            }
+        }
+
+        [Test]
+        public void MaterialKind_SwitchCables_LeavesCustomMaterialAlone()
+        {
+            var custom = new Material(Shader.Find("Standard"));
+            var go = new GameObject("CustomCable", typeof(MeshFilter), typeof(MeshRenderer));
+            try
+            {
+                go.GetComponent<MeshRenderer>().sharedMaterials = new[] { custom };
+                Assert.IsFalse(CableMaterialLibrary.IsToolMaterial(custom));
+                foreach (CableMaterialKind kind in new[] { CableMaterialKind.Standard, CableMaterialKind.LightVolumes, CableMaterialKind.Mochie })
+                {
+                    Assert.AreEqual(0, CableMaterialLibrary.CountSwitchable(new[] { go }, kind));
+                    CableMaterialLibrary.SwitchCables(new[] { go }, kind);
+                    Assert.AreSame(custom, go.GetComponent<MeshRenderer>().sharedMaterial);
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+                Object.DestroyImmediate(custom);
+            }
+        }
+
+        [Test]
+        public void MaterialKind_SwitchCables_ReplacesToolMaterials_AndBack()
+        {
+            var go = new GameObject("ToolCable", typeof(MeshFilter), typeof(MeshRenderer));
+            try
+            {
+                var renderer = go.GetComponent<MeshRenderer>();
+                Material cable = CableAssetBaker.GetStandardMaterial();
+                Material connector = CableConnectorTextures.GetStandardMaterial(CableConnectorColor.White);
+                renderer.sharedMaterials = new[] { cable, connector };
+                Assert.AreEqual(0, CableMaterialLibrary.CountSwitchable(new[] { go }, CableMaterialKind.Standard));
+                foreach (CableMaterialKind kind in new[] { CableMaterialKind.LightVolumes, CableMaterialKind.Mochie })
+                {
+                    if (!CableMaterialLibrary.IsAvailable(kind)) continue;
+                    Assert.AreEqual(1, CableMaterialLibrary.CountSwitchable(new[] { go }, kind));
+                    CableMaterialLibrary.SwitchCables(new[] { go }, kind);
+                    Assert.AreSame(CableMaterialLibrary.GetCable(kind), renderer.sharedMaterials[0]);
+                    Assert.AreSame(CableMaterialLibrary.GetConnector(kind, CableConnectorColor.White), renderer.sharedMaterials[1]);
+                    CableMaterialLibrary.SwitchCables(new[] { go }, CableMaterialKind.Standard);
+                    Assert.AreSame(cable, renderer.sharedMaterials[0]);
+                    Assert.AreSame(connector, renderer.sharedMaterials[1]);
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void Bake_WithConnector_UsesTwoMaterials_AndUpdateFollowsSetting()
+        {
+            CableData data = CreateData(new Vector3(2, 0, 3), new Vector3(3, 0, 3), 1.5f, 5);
+            data.settings.diameter = 0.005f;
+            data.settings.startConnector = CableConnectorType.Rca;
+            data.settings.endConnector = CableConnectorType.Rca;
+            string message;
+            Assert.IsTrue(CablePipeline.Generate(data, out message), message);
+            GameObject go = null;
+            try
+            {
+                CableData asset;
+                go = CableAssetBaker.BakeNew(data, TEMP_FOLDER, "TestConnector", out asset);
+                Assert.IsNotNull(go);
+                Assert.AreEqual(3, go.GetComponents<Component>().Length);
+                var renderer = go.GetComponent<MeshRenderer>();
+                Assert.AreEqual(2, go.GetComponent<MeshFilter>().sharedMesh.subMeshCount);
+                Assert.AreEqual(2, renderer.sharedMaterials.Length);
+                Assert.IsNotNull(renderer.sharedMaterials[1]);
+                Assert.AreNotSame(renderer.sharedMaterials[0], renderer.sharedMaterials[1]);
+
+                // 読み込み直しても端子の設定が残り、端子を外して上書きするとマテリアルは 1 個に戻る
+                var loaded = ScriptableObject.CreateInstance<CableData>();
+                CableAssetBaker.LoadToWorking(asset, go, loaded);
+                Assert.AreEqual(CableConnectorType.Rca, loaded.settings.startConnector);
+                loaded.settings.startConnector = CableConnectorType.None;
+                loaded.settings.endConnector = CableConnectorType.None;
+                Assert.IsTrue(CableAssetBaker.BakeUpdate(loaded, asset, go));
+                Assert.AreEqual(1, go.GetComponent<MeshFilter>().sharedMesh.subMeshCount);
+                Assert.AreEqual(1, renderer.sharedMaterials.Length);
+                Object.DestroyImmediate(loaded);
+            }
+            finally
+            {
+                if (go != null) Object.DestroyImmediate(go);
+                AssetDatabase.DeleteAsset(TEMP_FOLDER);
+                Object.DestroyImmediate(data);
+            }
+        }
+
+        // ---------- 折れの上限 ----------
+
+        private static float MaxTurn(List<Vector3> line)
+        {
+            float max = 0f;
+            for (int i = 1; i < line.Count - 1; i++)
+            {
+                max = Mathf.Max(max, Vector3.Angle(line[i] - line[i - 1], line[i + 1] - line[i]));
+            }
+            return max;
+        }
+
+        [Test]
+        public void Mesh_MaxBendAngle_SplitsTightBends()
+        {
+            // 半径 2cm の半円。ずれだけで間引くと数点しか残らず、1 か所で大きく折れる
+            var points = new Vector3[181];
+            for (int i = 0; i <= 180; i++)
+            {
+                float a = i * Mathf.Deg2Rad;
+                points[i] = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * 0.02f;
+            }
+            var options = new CableMeshOptions { radius = 0.002f, radialSegments = 8, sampleSpacing = 0f, simplifyTolerance = 0.001f };
+            List<Vector3> coarse = CableMeshBuilder.BuildCenterline(points, points.Length, options);
+            options.maxBendAngle = 8f;
+            List<Vector3> smooth = CableMeshBuilder.BuildCenterline(points, points.Length, options);
+            Assert.That(MaxTurn(coarse), Is.GreaterThan(20f));
+            Assert.That(MaxTurn(smooth), Is.LessThan(10f));
+            Assert.That(smooth.Count, Is.GreaterThan(coarse.Count));
+            Assert.That(smooth.Count, Is.LessThan(40), "必要以上に細かくしない");
+
+            // まっすぐな所は増えない
+            var straight = new Vector3[101];
+            for (int i = 0; i <= 100; i++) straight[i] = new Vector3(i * 0.01f, 0, 0);
+            Assert.AreEqual(2, CableMeshBuilder.BuildCenterline(straight, straight.Length, options).Count);
+        }
+
+        // ---------- 保存 ----------
+
+        [Test]
+        public void Bake_CreatesPlainObject_AndNeverOverwrites()
+        {
+            CableData data = CreateData(new Vector3(2, 0, 1), new Vector3(4, 0, 1), 3f, 11);
+            string message;
+            Assert.IsTrue(CablePipeline.Generate(data, out message), message);
+            GameObject go1 = null, go2 = null;
+            try
+            {
+                CableData asset1, asset2;
+                go1 = CableAssetBaker.BakeNew(data, TEMP_FOLDER, "TestCable", out asset1);
+                go2 = CableAssetBaker.BakeNew(data, TEMP_FOLDER, "TestCable", out asset2);
+                Assert.IsNotNull(go1);
+                Assert.IsNotNull(go2);
+                Assert.AreNotEqual(AssetDatabase.GetAssetPath(asset1), AssetDatabase.GetAssetPath(asset2), "既存のアセットを上書きした");
+
+                // オブジェクトには Transform / MeshFilter / MeshRenderer だけ
+                Component[] components = go1.GetComponents<Component>();
+                Assert.AreEqual(3, components.Length);
+                Assert.IsNotNull(go1.GetComponent<MeshFilter>().sharedMesh);
+                Assert.IsNotNull(go1.GetComponent<MeshRenderer>().sharedMaterial);
+                Assert.That(Vector3.Distance(go1.transform.position, data.controlPoints[0].position), Is.LessThan(1e-5f));
+
+                // 動かしてから読み込み直すと、動かした先のワールド座標で戻る
+                CableData found;
+                Assert.IsTrue(CableAssetBaker.TryFindAsset(go1, out found));
+                Assert.AreSame(asset1, found);
+                go1.transform.position += new Vector3(1, 0, 0);
+                var loaded = ScriptableObject.CreateInstance<CableData>();
+                CableAssetBaker.LoadToWorking(found, go1, loaded);
+                Assert.That(Vector3.Distance(loaded.positions[0], data.positions[0] + new Vector3(1, 0, 0)), Is.LessThan(1e-4f));
+                Assert.AreEqual(data.settings.seed, loaded.settings.seed);
+                Assert.AreEqual(data.controlPoints.Count, loaded.controlPoints.Count);
+
+                // 上書き更新してもメッシュの参照は変わらない
+                Mesh before = go1.GetComponent<MeshFilter>().sharedMesh;
+                Assert.IsTrue(CableAssetBaker.BakeUpdate(loaded, found, go1));
+                Assert.AreSame(before, go1.GetComponent<MeshFilter>().sharedMesh);
+                Object.DestroyImmediate(loaded);
+            }
+            finally
+            {
+                if (go1 != null) Object.DestroyImmediate(go1);
+                if (go2 != null) Object.DestroyImmediate(go2);
+                AssetDatabase.DeleteAsset(TEMP_FOLDER);
+                Object.DestroyImmediate(data);
+            }
+        }
+
+        // ---------- 長さの自動 ----------
+
+        [Test]
+        public void MinimumLength_IsEnoughForDirection()
+        {
+            CableData data = CreateData(new Vector3(0, 0, 0), new Vector3(1, 0, 0), 5f, 3);
+            data.settings.startConnector = CableConnectorType.XlrFemale;
+            data.settings.endConnector = CableConnectorType.CType30A;
+            data.controlPoints[0].useDirection = true;
+            data.controlPoints[0].direction = Vector3.up;
+            data.controlPoints[1].useDirection = true;
+            data.controlPoints[1].direction = Vector3.up;
+
+            float minimum = CableShapeInitializer.MinimumLength(data.settings, data.controlPoints);
+            Assert.That(minimum, Is.GreaterThan(CableShapeInitializer.RequiredLength(data.controlPoints)));
+            data.settings.cableLength = minimum;
+            string message;
+            Assert.IsTrue(CablePipeline.Generate(data, out message), message);
+            Assert.That(message ?? "", Does.Not.Contain("向き指定を使っていません"), "最小の全長で向き指定が使えない");
+            Object.DestroyImmediate(data);
+        }
+
+        [Test]
+        public void AutoLength_AddsSlack_AndKeepsMinimum()
+        {
+            CableData data = CreateData(new Vector3(0, 0, 0), new Vector3(2, 0, 0), 9f, 3);
+            // ガイドの中間点も経路の長さに入る
+            data.controlPoints.Insert(1, new CableControlPoint { position = new Vector3(1, data.settings.Radius, 1), pinned = false });
+            float route = CableShapeInitializer.RouteLength(data.controlPoints);
+            Assert.That(route, Is.GreaterThan(2.8f));
+            Assert.AreEqual(route * 1.5f, CableShapeInitializer.AutoLength(data.settings, data.controlPoints, 0.5f), 1e-4f);
+            // 余り 0 でも、生成に要る長さは下回らない
+            Assert.That(CableShapeInitializer.AutoLength(data.settings, data.controlPoints, 0f),
+                Is.GreaterThanOrEqualTo(CableShapeInitializer.MinimumLength(data.settings, data.controlPoints)));
+
+            // OFF なら全長を変えない
+            data.autoLength = false;
+            Assert.IsFalse(data.ApplyAutoLength());
+            Assert.AreEqual(9f, data.settings.cableLength, 1e-6f);
+            // ON なら決め直し、2 回目は変わらない
+            data.autoLength = true;
+            data.lengthSlack = 0.2f;
+            Assert.IsTrue(data.ApplyAutoLength());
+            Assert.That(data.settings.cableLength, Is.InRange(route * 1.2f - 1e-4f, route * 1.2f + 0.011f));
+            Assert.IsFalse(data.ApplyAutoLength());
+            string message;
+            Assert.IsTrue(CablePipeline.Generate(data, out message), message);
+            Object.DestroyImmediate(data);
+        }
+
+        // ---------- 端子の回転・色 ----------
+
+        [Test]
+        public void ComputeRoll_RoundTrips()
+        {
+            Vector3[] axes = { Vector3.forward, Vector3.left, new Vector3(1, 0.5f, -1).normalized, Vector3.up, Vector3.down, new Vector3(0.1f, -0.99f, 0.05f).normalized };
+            float[] rolls = { 0f, 30f, -75f, 120f, -170f };
+            foreach (Vector3 axis in axes)
+            {
+                foreach (float roll in rolls)
+                {
+                    Vector3 up = Quaternion.AngleAxis(roll, axis) * CableConnectorBuilder.RollBaseUp(axis);
+                    Assert.AreEqual(0f, Mathf.DeltaAngle(roll, CableConnectorBuilder.ComputeRoll(axis, up)), 0.01f, $"axis={axis} roll={roll}");
+                }
+            }
+            // 軸と同じ向きの up は決められないので 0
+            Assert.AreEqual(0f, CableConnectorBuilder.ComputeRoll(Vector3.forward, Vector3.forward));
+        }
+
+        [Test]
+        public void ColorRing_OnlyOnRoundAudioConnectors()
+        {
+            Assert.IsTrue(CableConnectorBuilder.UsesColorRing(CableConnectorType.Rca));
+            Assert.IsTrue(CableConnectorBuilder.UsesColorRing(CableConnectorType.XlrMale));
+            Assert.IsTrue(CableConnectorBuilder.UsesColorRing(CableConnectorType.XlrFemale));
+            Assert.IsTrue(CableConnectorBuilder.UsesColorRing(CableConnectorType.Phone));
+            Assert.IsFalse(CableConnectorBuilder.UsesColorRing(CableConnectorType.None));
+            Assert.IsFalse(CableConnectorBuilder.UsesColorRing(CableConnectorType.UsbA));
+            Assert.IsFalse(CableConnectorBuilder.UsesColorRing(CableConnectorType.IecC13));
+        }
+
+        // ---------- プリセット・設定 ----------
+
+        [Test]
+        public void Presets_SplitIntoTypesAndStyles()
+        {
+            Assert.AreEqual(CablePresets.ALL.Length, CablePresets.TYPES.Length + CablePresets.STYLES.Length);
+            Assert.AreEqual(3, CablePresets.STYLES.Length);
+            foreach (CablePresets.Preset style in CablePresets.STYLES)
+            {
+                Assert.IsFalse(string.IsNullOrEmpty(style.shortName));
+                // 置き方は、太さ・硬さ・端子を変えない
+                var s = new CableSettings { diameter = 0.0123f, bendStiffness = 0.11f, startConnector = CableConnectorType.Phone };
+                style.apply(s);
+                Assert.AreEqual(0.0123f, s.diameter);
+                Assert.AreEqual(0.11f, s.bendStiffness);
+                Assert.AreEqual(CableConnectorType.Phone, s.startConnector);
+            }
+            // スクリプトの接続指定は、名前の前方一致でプリセットを引く
+            Assert.IsNotNull(CablePresets.Find("機材の電源ケーブル"));
+            Assert.IsNotNull(CablePresets.Find("RCA ケーブル"));
+            Assert.IsNull(CablePresets.Find("ないプリセット"));
+            Assert.IsNull(CablePresets.Find(""));
+        }
+
+        [Test]
+        public void Presets_KeepRecordedNames_AndOldStyleName()
+        {
+            // 保存済みのケーブルは、種類の名前の先頭を記録している。一覧の表記を足しても、名前は変えない
+            foreach (string recorded in new[] { "RCA ケーブル", "マイク・音響ケーブル", "延長コード・リール", "機材の電源ケーブル", "電源ケーブル（標準）" })
+            {
+                CablePresets.Preset found = CablePresets.Find(recorded);
+                Assert.IsNotNull(found, recorded);
+                Assert.IsFalse(found.isStyle, recorded);
+                Assert.That(found.MenuLabel, Does.StartWith(found.name));
+            }
+            // 一覧に出す文字に「/」があると、Unity のドロップダウンが階層に分けてしまう
+            foreach (CablePresets.Preset type in CablePresets.TYPES) Assert.That(type.MenuLabel, Does.Not.Contain("/"), type.name);
+            // 端子を入れない種類は、一覧でそれが分かる
+            foreach (CablePresets.Preset type in CablePresets.TYPES)
+            {
+                var s = new CableSettings();
+                type.apply(s);
+                if (!s.HasConnector) Assert.That(type.MenuLabel, Does.Contain("端子なし"), type.name);
+            }
+            // 以前の置き方の名前でも引ける
+            CablePresets.Preset gather = CablePresets.Find("置き方: 余りを巻いて置いた");
+            Assert.IsNotNull(gather);
+            Assert.AreEqual("束ねて置く", gather.shortName);
+            Assert.AreSame(gather, CablePresets.Find("置き方: 余りを束ねて置いた"));
+            foreach (CablePresets.Preset style in CablePresets.STYLES) Assert.IsFalse(string.IsNullOrEmpty(style.summary), style.name);
+        }
+
+        [Test]
+        public void Connector_DisplayName_SaysWhichSide()
+        {
+            Assert.AreEqual("なし", CableConnectorBuilder.DisplayName(CableConnectorType.None));
+            Assert.That(CableConnectorBuilder.DisplayName(CableConnectorType.AcPlug2P), Does.Contain("コンセント"));
+            Assert.That(CableConnectorBuilder.DisplayName(CableConnectorType.IecC13), Does.Contain("機材"));
+            Assert.AreEqual("RCA", CableConnectorBuilder.DisplayName(CableConnectorType.Rca));
+        }
+
+        [Test]
+        public void Shape_NearTableEdge_KeepsLength()
+        {
+            // 机の上の 2 台を RCA でつなぐ。端子は机の縁を向いていて、縁まで 7 cm しかない。
+            // うねりが縁を越えると床まで落ちる計算になるので、越えない形を選べないと、まっすぐで短い形になってしまう
+            foreach (float edge in new[] { 0.2f, 0.35f })
+            {
+                for (int seed = 1; seed <= 20; seed++)
+                {
+                    var data = ScriptableObject.CreateInstance<CableData>();
+                    try
+                    {
+                        data.autoLength = true;
+                        CablePresets.Find("RCA ケーブル").apply(data.settings);
+                        data.settings.seed = seed;
+                        data.controlPoints.Add(new CableControlPoint { position = new Vector3(0.46f, 0.805f, 0.13f), pinned = true, useDirection = true, direction = Vector3.forward });
+                        data.controlPoints.Add(new CableControlPoint { position = new Vector3(-0.44f, 0.795f, 0.13f), pinned = true, useDirection = true, direction = Vector3.forward });
+                        data.ApplyAutoLength();
+                        float tableEdge = edge;
+                        CableShapeInitializer.GroundSampler ground = (Vector3 position, float fromY, out float groundY) =>
+                        {
+                            groundY = position.z < tableEdge && fromY > 0.75f ? 0.75f : 0f;
+                            return true;
+                        };
+                        var result = CableShapeInitializer.Generate(data.settings, data.controlPoints, ground);
+                        Assert.IsNotNull(result.positions, result.warning);
+                        float actual = CableMath.PolylineLength(result.positions, result.positions.Length);
+                        Assert.AreEqual(data.settings.cableLength, actual, data.settings.cableLength * 0.05f, $"縁 {edge} m、種 {seed}：{result.warning}");
+                        Assert.IsTrue(string.IsNullOrEmpty(result.warning), result.warning);
+                    }
+                    finally
+                    {
+                        Object.DestroyImmediate(data);
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void Terminal_FindNearby_PicksClosestEmptyChild()
+        {
+            var device = new GameObject("__CableTerminalTestDevice");
+            try
+            {
+                device.transform.position = new Vector3(80f, 300f, 80f);
+                GameObject body = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                body.transform.SetParent(device.transform, false);
+                Transform near = new GameObject("Port_Near").transform;
+                near.SetParent(device.transform, false);
+                near.localPosition = new Vector3(0.1f, 0f, 0.5f);
+                Transform far = new GameObject("Port_Far").transform;
+                far.SetParent(device.transform, false);
+                far.localPosition = new Vector3(-0.2f, 0f, 0.5f);
+                // 部品の付いた子（ライトなど）は、目印ではない
+                var lamp = new GameObject("Lamp", typeof(Light));
+                lamp.transform.SetParent(device.transform, false);
+                lamp.transform.localPosition = new Vector3(0.3f, 0f, 0.5f);
+
+                Vector3 origin = device.transform.position;
+                float limit = CableSceneHandles.TERMINAL_SNAP_DISTANCE;
+                // クリックしたのは本体のメッシュ。目印はその兄弟なので、親を 1 段上がって見つける
+                Assert.AreSame(near, CableSceneHandles.FindNearbyTerminal(body, origin + new Vector3(0.12f, 0.01f, 0.5f), limit));
+                Assert.AreSame(far, CableSceneHandles.FindNearbyTerminal(body, origin + new Vector3(-0.21f, 0f, 0.5f), limit));
+                // 4 cm 離れていれば、つながない
+                Assert.IsNull(CableSceneHandles.FindNearbyTerminal(body, origin + new Vector3(0.14f, 0f, 0.5f), limit));
+                Assert.IsNull(CableSceneHandles.FindNearbyTerminal(body, origin + new Vector3(0.3f, 0f, 0.5f), limit));
+                Assert.IsNull(CableSceneHandles.FindNearbyTerminal(null, origin, limit));
+            }
+            finally
+            {
+                Object.DestroyImmediate(device);
+            }
+        }
+
+        /// <summary>上から見た向きが、始点から終点までに回った合計（ラジアン、符号つき）</summary>
+        private static float NetWinding(Vector3[] p)
+        {
+            float total = 0f;
+            for (int i = 1; i < p.Length - 1; i++)
+            {
+                Vector2 u = new Vector2(p[i].x - p[i - 1].x, p[i].z - p[i - 1].z);
+                Vector2 v = new Vector2(p[i + 1].x - p[i].x, p[i + 1].z - p[i].z);
+                if (u.sqrMagnitude < 1e-12f || v.sqrMagnitude < 1e-12f) continue;
+                total += Vector2.SignedAngle(u, v) * Mathf.Deg2Rad;
+            }
+            return total;
+        }
+
+        [Test]
+        public void GatherLoops_CoilsExcessInOnePlace()
+        {
+            var settings = new CableSettings { cableLength = 3f, diameter = 0.005f, segmentLength = 0.01f, bendStiffness = 0.3f };
+            CablePresets.Find("置き方: 余りを巻いて置いた").apply(settings);
+            settings.loopRadius = 0.06f;
+            Assert.IsTrue(settings.gatherLoops);
+            float r = settings.Radius;
+            var points = new List<CableControlPoint>
+            {
+                new CableControlPoint { position = new Vector3(-0.6f, r, 0), pinned = true },
+                new CableControlPoint { position = new Vector3(0.6f, r, 0), pinned = true },
+            };
+            CableShapeInitializer.GroundSampler ground = (Vector3 position, float fromY, out float groundY) =>
+            {
+                groundY = 0f;
+                return true;
+            };
+            var result = CableShapeInitializer.Generate(settings, points, ground);
+            Assert.IsNotNull(result.positions, result.warning);
+            Vector3[] p = result.positions;
+
+            // 同じ向きに 2 巻き以上している（ばらばらの輪は向きがまちまちで、蛇行は差し引きほぼ 0）
+            Assert.That(Mathf.Abs(NetWinding(p)), Is.GreaterThan(4f * Mathf.PI * 0.9f));
+            // 両端は指定した位置のまま
+            Assert.That(Vector3.Distance(p[0], points[0].position), Is.LessThan(1e-3f));
+            Assert.That(Vector3.Distance(p[p.Length - 1], points[1].position), Is.LessThan(1e-3f));
+            // 巻いた所は、広がる範囲の中に収まる
+            foreach (Vector3 q in p) Assert.That(Mathf.Abs(q.z), Is.LessThan(settings.spreadWidth + 0.05f));
+        }
+
+        [Test]
+        public void GatherLoops_OnlyCoilStyleTurnsItOn()
+        {
+            foreach (CablePresets.Preset style in CablePresets.STYLES)
+            {
+                // ほかの置き方を選んだら、巻く設定は外れる
+                var s = new CableSettings { gatherLoops = true };
+                style.apply(s);
+                Assert.AreEqual(style.shortName == "束ねて置く", s.gatherLoops, style.name);
+            }
+            Assert.IsFalse(new CableSettings().gatherLoops);
+        }
+
+        [Test]
+        public void ControlPoint_LaysOnFloor_AndStandsOnDemand()
+        {
+            const float RADIUS = 0.004f;
+            // 床（上向きの面）に置いた点
+            var cp = new CableControlPoint { surfaceNormal = Vector3.up, surfacePoint = new Vector3(1f, 0f, 2f) };
+            Assert.IsTrue(cp.SurfaceFacesUp);
+            cp.LayOnSurface(RADIUS);
+            Assert.IsFalse(cp.useDirection, "寝かせたら向きは指定しない");
+            Assert.AreEqual(RADIUS, cp.position.y, 1e-6f, "半径ぶん浮かせる");
+
+            // 「面に垂直」で立たせる（端子つきは面の上に置く）
+            cp.StandOnSurface(RADIUS, true);
+            Assert.IsTrue(cp.useDirection);
+            Assert.AreEqual(Vector3.up, cp.direction);
+            Assert.AreEqual(0f, cp.position.y, 1e-6f, "端子が面に挿さる位置");
+
+            // 端子なしで立たせるときは、浮かせたまま
+            cp.StandOnSurface(RADIUS, false);
+            Assert.AreEqual(RADIUS, cp.position.y, 1e-6f);
+
+            // 壁は上向きではない
+            var wall = new CableControlPoint { surfaceNormal = Vector3.forward, surfacePoint = Vector3.zero };
+            Assert.IsFalse(wall.SurfaceFacesUp);
+
+            // 面が分からない点は、何もしない
+            var free = new CableControlPoint { position = Vector3.one, useDirection = false };
+            free.StandOnSurface(RADIUS, true);
+            Assert.IsFalse(free.useDirection);
+            Assert.AreEqual(Vector3.one, free.position);
+        }
+
+        [Test]
+        public void Validate_ClampsScriptValues()
+        {
+            var s = new CableSettings
+            {
+                bendStiffness = 3f, shapeMemory = -1f, loopAmount = 2f, curlStrength = -0.5f, meanderStrength = 9f,
+                friction = 5f, damping = 2f, capHeight = 4f, startConnectorRoll = 400f, endConnectorRoll = -400f,
+            };
+            s.Validate();
+            Assert.AreEqual(1f, s.bendStiffness);
+            Assert.AreEqual(0f, s.shapeMemory);
+            Assert.AreEqual(1f, s.loopAmount);
+            Assert.AreEqual(0f, s.curlStrength);
+            Assert.AreEqual(1f, s.meanderStrength);
+            Assert.AreEqual(1.5f, s.friction);
+            Assert.AreEqual(1f, s.damping);
+            Assert.AreEqual(1f, s.capHeight);
+            Assert.AreEqual(180f, s.startConnectorRoll);
+            Assert.AreEqual(-180f, s.endConnectorRoll);
+        }
+
+        [Test]
+        public void EffectiveSampleSpacing_IsLimitedByRadius()
+        {
+            var s = new CableSettings();
+            // 既定（直径 8 mm、折れの上限あり）では、半径 4 mm より粗くならない
+            Assert.AreEqual(0.004f, s.EffectiveMeshSampleSpacing, 1e-6f);
+            s.maxBendAngle = 0f;
+            Assert.AreEqual(s.meshSampleSpacing, s.EffectiveMeshSampleSpacing, 1e-6f);
+        }
+
+        // ---------- つなぐ先 ----------
+
+        [Test]
+        public void TerminalPath_RoundTrips_WithSameNameSiblings()
+        {
+            var root = new GameObject("__CableTerminalTestRoot");
+            try
+            {
+                var a = new GameObject("Port");
+                var b = new GameObject("Port");
+                var c = new GameObject("Other");
+                a.transform.SetParent(root.transform);
+                c.transform.SetParent(root.transform);
+                b.transform.SetParent(root.transform);
+                var deep = new GameObject("Deep");
+                deep.transform.SetParent(b.transform);
+
+                Assert.AreEqual("__CableTerminalTestRoot/Port", CableAutoRouter.GetPath(a.transform));
+                Assert.AreEqual("__CableTerminalTestRoot/Port[1]/Deep", CableAutoRouter.GetPath(deep.transform));
+                Assert.AreSame(a.transform, CableAutoRouter.FindByPath(CableAutoRouter.GetPath(a.transform)));
+                Assert.AreSame(b.transform, CableAutoRouter.FindByPath(CableAutoRouter.GetPath(b.transform)));
+                Assert.AreSame(deep.transform, CableAutoRouter.FindByPath(CableAutoRouter.GetPath(deep.transform)));
+                Assert.IsNull(CableAutoRouter.GetPath(null));
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
+        public void ApplyTerminal_SetsPositionDirectionAndRoll()
+        {
+            CableData data = CreateData(new Vector3(0, 0, 0), new Vector3(1, 0, 0), 3f, 3);
+            data.settings.startConnector = CableConnectorType.UsbA;
+            var terminal = new GameObject("__CableTerminalTest");
+            try
+            {
+                terminal.transform.position = new Vector3(0.3f, 0.8f, -0.2f);
+                // +Z を横へ、+Y（端子の上）を斜めへ向ける
+                terminal.transform.rotation = Quaternion.LookRotation(Vector3.right, new Vector3(0, 1, 1));
+                Assert.IsTrue(CableAutoRouter.ApplyTerminal(data, true, terminal.transform));
+                Assert.That(Vector3.Distance(terminal.transform.position, data.controlPoints[0].position), Is.LessThan(1e-6f));
+                Assert.That(Vector3.Angle(Vector3.right, data.controlPoints[0].direction), Is.LessThan(0.01f));
+                // 回転を当てた「端子の上」が、Transform の +Y と一致する
+                Vector3 axis = -terminal.transform.forward;
+                Vector3 up = Quaternion.AngleAxis(data.settings.startConnectorRoll, axis) * CableConnectorBuilder.RollBaseUp(axis);
+                Assert.That(Vector3.Angle(terminal.transform.up, up), Is.LessThan(0.05f));
+                // 同じ状態でもう一度呼んでも「変わっていない」
+                Assert.IsFalse(CableAutoRouter.ApplyTerminal(data, true, terminal.transform));
+                // 終点は端子なしなので、回転は触らない
+                data.settings.endConnectorRoll = 12f;
+                Assert.IsTrue(CableAutoRouter.ApplyTerminal(data, false, terminal.transform));
+                Assert.AreEqual(12f, data.settings.endConnectorRoll);
+            }
+            finally
+            {
+                Object.DestroyImmediate(terminal);
+                Object.DestroyImmediate(data);
+            }
+        }
+
+        [Test]
+        public void Regenerate_FollowsTerminals_FromWindowRecord()
+        {
+            var root = new GameObject("__CableRegenerateTestRoot");
+            var from = new GameObject("PortA");
+            var to = new GameObject("PortB");
+            from.transform.SetParent(root.transform);
+            to.transform.SetParent(root.transform);
+            from.transform.position = new Vector3(20f, 0.3f, 20f);
+            from.transform.rotation = Quaternion.LookRotation(Vector3.right, Vector3.up);
+            to.transform.position = new Vector3(21f, 0.3f, 20f);
+            to.transform.rotation = Quaternion.LookRotation(Vector3.left, Vector3.up);
+
+            CableData data = CreateData(from.transform.position, to.transform.position, 3f, 5);
+            data.settings.maxSteps = 30;
+            data.settings.startConnector = CableConnectorType.Rca;
+            data.controlPoints[0].useDirection = true;
+            data.controlPoints[1].useDirection = true;
+            data.autoLength = true;
+            data.lengthSlack = 0.5f;
+            data.fromPath = CableAutoRouter.GetPath(from.transform);
+            data.toPath = CableAutoRouter.GetPath(to.transform);
+            CableAutoRouter.ApplyTerminal(data, true, from.transform);
+            CableAutoRouter.ApplyTerminal(data, false, to.transform);
+            data.ApplyAutoLength();
+            float lengthBefore = data.settings.cableLength;
+
+            GameObject go = null;
+            try
+            {
+                string message;
+                Assert.IsTrue(CablePipeline.Generate(data, out message), message);
+                CableData asset;
+                go = CableAssetBaker.BakeNew(data, TEMP_FOLDER, "TestLinked", out asset);
+                Assert.IsNotNull(go);
+                Assert.IsTrue(asset.HasTerminalLink);
+                Assert.IsTrue(CableAutoRouter.CanRegenerate(asset));
+                Assert.AreEqual(1, CableAutoRouter.CollectRegenerable(new[] { root, go }).Count);
+
+                // 終点の機材を動かして作り直す
+                to.transform.position = new Vector3(23f, 0.6f, 21f);
+                CableBackup.RootFolder = BACKUP_FOLDER;
+                string line = CableAutoRouter.Regenerate(go, out message, true);
+                Assert.That(line, Does.Contain("作り直した"), line);
+
+                var loaded = ScriptableObject.CreateInstance<CableData>();
+                CableAssetBaker.LoadToWorking(asset, go, loaded);
+                int last = loaded.controlPoints.Count - 1;
+                Assert.That(Vector3.Distance(from.transform.position, loaded.controlPoints[0].position), Is.LessThan(1e-4f));
+                Assert.That(Vector3.Distance(to.transform.position, loaded.controlPoints[last].position), Is.LessThan(1e-4f));
+                Assert.That(Vector3.Distance(to.transform.position, loaded.positions[loaded.positions.Length - 1]), Is.LessThan(1e-3f));
+                Assert.That(loaded.settings.cableLength, Is.GreaterThan(lengthBefore + 1f), "長さの自動が効いていない");
+                Assert.IsTrue(loaded.autoLength);
+                Assert.AreEqual(CableConnectorType.Rca, loaded.settings.startConnector);
+                Object.DestroyImmediate(loaded);
+
+                // 端子が見つからなければ失敗を返し、アセットは変えない
+                Object.DestroyImmediate(to);
+                line = CableAutoRouter.Regenerate(go, out message);
+                Assert.That(line, Does.Contain("失敗"), line);
+            }
+            finally
+            {
+                if (go != null) Object.DestroyImmediate(go);
+                AssetDatabase.DeleteAsset(TEMP_FOLDER);
+                Object.DestroyImmediate(root);
+                Object.DestroyImmediate(data);
+                CleanBackup();
+            }
+        }
+
+        // ---------- 作り直しの確認と、控えからの復元 ----------
+
+        // テストの控えは本物（Library/TokageWorks/CableBackup）と別の場所に置く
+        private const string BACKUP_FOLDER = "Temp/__CableBackupTest";
+
+        private static void CleanBackup()
+        {
+            if (System.IO.Directory.Exists(BACKUP_FOLDER)) System.IO.Directory.Delete(BACKUP_FOLDER, true);
+            CableBackup.RootFolder = null;
+        }
+
+        /// <summary>両端を端子につないで保存したケーブルを作る（床の上、長さは自動）</summary>
+        private static GameObject BakeLinkedCable(string name, out GameObject root, out Transform from, out Transform to, out CableData asset)
+        {
+            root = new GameObject("__CableRegenerateTestRoot");
+            from = new GameObject("PortA").transform;
+            to = new GameObject("PortB").transform;
+            from.SetParent(root.transform);
+            to.SetParent(root.transform);
+            from.position = new Vector3(40f, 0.3f, 40f);
+            from.rotation = Quaternion.LookRotation(Vector3.right, Vector3.up);
+            to.position = new Vector3(41.5f, 0.3f, 40f);
+            to.rotation = Quaternion.LookRotation(Vector3.left, Vector3.up);
+
+            CableData data = CreateData(from.position, to.position, 3f, 5);
+            try
+            {
+                data.settings.maxSteps = 30;
+                data.controlPoints[0].useDirection = true;
+                data.controlPoints[1].useDirection = true;
+                data.autoLength = true;
+                data.fromPath = CableAutoRouter.GetPath(from);
+                data.toPath = CableAutoRouter.GetPath(to);
+                CableAutoRouter.ApplyTerminal(data, true, from);
+                CableAutoRouter.ApplyTerminal(data, false, to);
+                data.ApplyAutoLength();
+                string message;
+                Assert.IsTrue(CablePipeline.Generate(data, out message), message);
+                return CableAssetBaker.BakeNew(data, TEMP_FOLDER, name, out asset);
+            }
+            finally
+            {
+                Object.DestroyImmediate(data);
+            }
+        }
+
+        private static byte[] ReadAssetFile(CableData asset)
+        {
+            return System.IO.File.ReadAllBytes(AssetDatabase.GetAssetPath(asset));
+        }
+
+        [Test]
+        public void Regenerate_UnmovedTerminals_ChangesNothing()
+        {
+            GameObject root = null, go = null;
+            try
+            {
+                CableBackup.RootFolder = BACKUP_FOLDER;
+                Transform from, to;
+                CableData asset;
+                go = BakeLinkedCable("TestUnmoved", out root, out from, out to, out asset);
+                byte[] before = ReadAssetFile(asset);
+
+                CableAutoRouter.RegeneratePlan plan = CableAutoRouter.Plan(go);
+                Assert.AreEqual(CableAutoRouter.RegenerateKind.Unchanged, plan.kind, plan.Describe());
+                Assert.IsFalse(plan.NeedsConfirm);
+
+                string message;
+                string line = CableAutoRouter.Regenerate(go, out message);
+                Assert.That(line, Does.Contain("変更なし"), line);
+                // 確認なしで通しても、まとめて通しても、ファイルは 1 バイトも変わらない
+                string all = CableAutoRouter.RegenerateAll(new List<GameObject> { go }, null);
+                Assert.That(all, Does.Contain("変更なし"), all);
+                CollectionAssert.AreEqual(before, ReadAssetFile(asset));
+                Assert.IsFalse(CableBackup.HasBackup, "何も変えないのに控えを作っている");
+            }
+            finally
+            {
+                if (go != null) Object.DestroyImmediate(go);
+                AssetDatabase.DeleteAsset(TEMP_FOLDER);
+                if (root != null) Object.DestroyImmediate(root);
+                CleanBackup();
+            }
+        }
+
+        [Test]
+        public void Regenerate_LargeMove_NeedsConfirm_AndBackupRestoresFile()
+        {
+            GameObject root = null, go = null;
+            try
+            {
+                CableBackup.RootFolder = BACKUP_FOLDER;
+                Transform from, to;
+                CableData asset;
+                go = BakeLinkedCable("TestLargeMove", out root, out from, out to, out asset);
+                string path = AssetDatabase.GetAssetPath(asset);
+                byte[] before = ReadAssetFile(asset);
+
+                // 端子だけが 1.3 m 上にある（保存した端とずれている）
+                to.position += Vector3.up * 1.3f;
+                CableAutoRouter.RegeneratePlan plan = CableAutoRouter.Plan(go);
+                Assert.AreEqual(CableAutoRouter.RegenerateKind.Rebuild, plan.kind);
+                Assert.IsTrue(plan.NeedsConfirm);
+                Assert.That(plan.end.distance, Is.EqualTo(1.3f).Within(1e-3f));
+                Assert.That(plan.Describe(), Does.Contain("終点が 130 cm 動きます"), plan.Describe());
+
+                // 確認なしでは上書きしない（1 本ずつの入口も、まとめての入口も）
+                string message;
+                string line = CableAutoRouter.Regenerate(go, out message);
+                Assert.That(line, Does.Contain("止めた"), line);
+                CollectionAssert.AreEqual(before, ReadAssetFile(asset));
+                string all = CableAutoRouter.RegenerateAll(new List<GameObject> { go }, null);
+                Assert.That(all, Does.Contain("やめました"), all);
+                string refused = CableAutoRouter.RegenerateAll(new List<GameObject> { go }, text => false);
+                Assert.That(refused, Does.Contain("やめました"), refused);
+                CollectionAssert.AreEqual(before, ReadAssetFile(asset));
+                Assert.IsFalse(CableBackup.HasBackup);
+
+                // 確かめたうえでなら上書きする。保存後は、端と端子が一致している
+                string asked = null;
+                string done = CableAutoRouter.RegenerateAll(new List<GameObject> { go }, text => { asked = text; return true; });
+                Assert.That(asked, Does.Contain("130 cm"), asked);
+                Assert.That(done, Does.Contain("作り直した"), done);
+                CollectionAssert.AreNotEqual(before, ReadAssetFile(asset));
+                Assert.AreEqual(CableAutoRouter.RegenerateKind.Unchanged, CableAutoRouter.Plan(go).kind);
+
+                // 控えから戻すと、ファイルは元と完全に一致する
+                Assert.IsTrue(CableBackup.HasBackup);
+                string restored = CableBackup.RestoreLast();
+                Assert.That(restored, Does.Contain("戻した"), restored);
+                CollectionAssert.AreEqual(before, System.IO.File.ReadAllBytes(path));
+                Assert.IsFalse(CableBackup.HasBackup);
+                // 読み直したあとも、シーンのオブジェクトからアセットを引ける（メッシュの参照が生きている）
+                CableData again;
+                Assert.IsTrue(CableAssetBaker.TryFindAsset(go, out again));
+                Assert.AreEqual(CableAutoRouter.RegenerateKind.Rebuild, CableAutoRouter.Plan(go).kind);
+            }
+            finally
+            {
+                if (go != null) Object.DestroyImmediate(go);
+                AssetDatabase.DeleteAsset(TEMP_FOLDER);
+                if (root != null) Object.DestroyImmediate(root);
+                CleanBackup();
+            }
+        }
+
+        [Test]
+        public void Regenerate_SmallMove_NudgesEnd_AndKeepsShape()
+        {
+            GameObject root = null, go = null;
+            CableData before = null, after = null;
+            try
+            {
+                CableBackup.RootFolder = BACKUP_FOLDER;
+                Transform from, to;
+                CableData asset;
+                go = BakeLinkedCable("TestNudge", out root, out from, out to, out asset);
+                before = ScriptableObject.CreateInstance<CableData>();
+                CableAssetBaker.LoadToWorking(asset, go, before);
+
+                // 3 cm のずれは、形を残して端だけ寄せる
+                to.position += new Vector3(0f, 0f, 0.03f);
+                CableAutoRouter.RegeneratePlan plan = CableAutoRouter.Plan(go);
+                Assert.AreEqual(CableAutoRouter.RegenerateKind.Nudge, plan.kind);
+                Assert.IsTrue(plan.NeedsConfirm, "1 cm 以上動くので確認は出す");
+                string message;
+                string line = CableAutoRouter.Regenerate(go, out message, true);
+                Assert.That(line, Does.Contain("端だけ寄せた"), line);
+
+                after = ScriptableObject.CreateInstance<CableData>();
+                CableAssetBaker.LoadToWorking(asset, go, after);
+                int n = before.positions.Length;
+                Assert.AreEqual(n, after.positions.Length);
+                Assert.That(Vector3.Distance(after.positions[n - 1], to.position), Is.LessThan(1e-3f));
+                Assert.That(Vector3.Distance(after.controlPoints[after.controlPoints.Count - 1].position, to.position), Is.LessThan(1e-4f));
+                // 始点の側と真ん中は動かない
+                Assert.That(Vector3.Distance(after.positions[0], before.positions[0]), Is.LessThan(1e-4f));
+                Assert.That(Vector3.Distance(after.positions[n / 2], before.positions[n / 2]), Is.LessThan(1e-4f));
+                Assert.AreEqual(CableAutoRouter.RegenerateKind.Unchanged, CableAutoRouter.Plan(go).kind);
+            }
+            finally
+            {
+                if (before != null) Object.DestroyImmediate(before);
+                if (after != null) Object.DestroyImmediate(after);
+                if (go != null) Object.DestroyImmediate(go);
+                AssetDatabase.DeleteAsset(TEMP_FOLDER);
+                if (root != null) Object.DestroyImmediate(root);
+                CleanBackup();
+            }
+        }
+
+        [Test]
+        public void MoveTerminalToEnd_MakesTerminalMatchCable()
+        {
+            GameObject root = null, go = null;
+            CableData world = null;
+            try
+            {
+                Transform from, to;
+                CableData asset;
+                go = BakeLinkedCable("TestMoveTerminal", out root, out from, out to, out asset);
+                byte[] before = ReadAssetFile(asset);
+                Vector3 savedEnd = to.position;
+                to.position += Vector3.up * 1.3f;
+                to.rotation = Quaternion.LookRotation(Vector3.forward, Vector3.up);
+
+                world = ScriptableObject.CreateInstance<CableData>();
+                CableAssetBaker.LoadToWorking(asset, go, world);
+                Assert.IsFalse(CableAutoRouter.MeasureEnd(world, false, to).Matches);
+                CableAutoRouter.MoveTerminalToEnd(world, false, to);
+                // つなぐ先がケーブルの端へ戻り、ケーブルのファイルは変わらない
+                Assert.That(Vector3.Distance(to.position, savedEnd), Is.LessThan(1e-4f));
+                Assert.IsTrue(CableAutoRouter.MeasureEnd(world, false, to).Matches);
+                Assert.AreEqual(CableAutoRouter.RegenerateKind.Unchanged, CableAutoRouter.Plan(go).kind);
+                CollectionAssert.AreEqual(before, ReadAssetFile(asset));
+            }
+            finally
+            {
+                if (world != null) Object.DestroyImmediate(world);
+                if (go != null) Object.DestroyImmediate(go);
+                AssetDatabase.DeleteAsset(TEMP_FOLDER);
+                if (root != null) Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
+        public void ApplyTerminal_ShortCableWithDirectionOff_FollowsTerminalRotation()
+        {
+            // 古いケーブルの再現：向き指定が OFF で、全長も向きを使うには足りない。このままだと、つなぐ先を回しても形が変わらない
+            CableData data = CreateData(new Vector3(40, 0, 40), new Vector3(40.36f, 0, 40), 0.40f, 5);
+            data.settings.startConnector = CableConnectorType.UsbA;
+            var port = new GameObject("TestPort");
+            try
+            {
+                port.transform.position = data.controlPoints[0].position;
+                port.transform.rotation = Quaternion.LookRotation(Vector3.forward, Vector3.up);
+                Assert.IsFalse(data.controlPoints[0].useDirection);
+                CableAutoRouter.ApplyTerminal(data, true, port.transform);
+                Assert.IsTrue(data.controlPoints[0].useDirection, "つなぐ先に従う端は、向き指定が ON になる");
+                Assert.That(CableShapeInitializer.DirectionShortage(data.settings, data.controlPoints), Is.GreaterThan(0f));
+
+                float before;
+                Assert.IsTrue(CableAutoRouter.EnsureLengthForTerminals(data, out before));
+                Assert.AreEqual(0.40f, before, 1e-5f);
+                Assert.AreEqual(0f, CableShapeInitializer.DirectionShortage(data.settings, data.controlPoints));
+                // 足りていれば、もう延ばさない
+                Assert.IsFalse(CableAutoRouter.EnsureLengthForTerminals(data, out before));
+
+                string message;
+                Assert.IsTrue(CablePipeline.Generate(data, out message), message);
+                Vector3 tangent = (data.positions[1] - data.positions[0]).normalized;
+                Assert.That(Vector3.Angle(tangent, port.transform.forward), Is.LessThan(1f));
+
+                // つなぐ先を回すと、ケーブルの出ていく向きが付いてくる
+                port.transform.rotation = Quaternion.LookRotation(new Vector3(1f, 0f, 1f), Vector3.up);
+                Assert.IsFalse(CableAutoRouter.MeasureEnd(data, true, port.transform).Matches);
+                Assert.IsTrue(CableAutoRouter.ApplyTerminal(data, true, port.transform));
+                CableAutoRouter.EnsureLengthForTerminals(data, out before);
+                Assert.IsTrue(CablePipeline.Generate(data, out message), message);
+                tangent = (data.positions[1] - data.positions[0]).normalized;
+                Assert.That(Vector3.Angle(tangent, port.transform.forward), Is.LessThan(1f));
+            }
+            finally
+            {
+                Object.DestroyImmediate(port);
+                Object.DestroyImmediate(data);
+            }
+        }
+
+        [Test]
+        public void Regenerate_SkipsCableWithoutRecord()
+        {
+            CableData data = CreateData(new Vector3(30, 0, 30), new Vector3(31, 0, 30), 2f, 5);
+            GameObject go = null;
+            try
+            {
+                string message;
+                Assert.IsTrue(CablePipeline.Generate(data, out message), message);
+                CableData asset;
+                go = CableAssetBaker.BakeNew(data, TEMP_FOLDER, "TestPlain", out asset);
+                Assert.IsFalse(CableAutoRouter.CanRegenerate(asset));
+                Assert.That(CableAutoRouter.Regenerate(go, out message), Does.Contain("スキップ"));
+                Assert.AreEqual(0, CableAutoRouter.CollectRegenerable(new[] { go }).Count);
+            }
+            finally
+            {
+                if (go != null) Object.DestroyImmediate(go);
+                AssetDatabase.DeleteAsset(TEMP_FOLDER);
+                Object.DestroyImmediate(data);
+            }
+        }
+
+        // ---------- 同梱の小物 ----------
+
+        [Test]
+        public void Props_Prefabs_HaveMeshMaterialsAndNamedPorts()
+        {
+            var expectedPorts = new Dictionary<string, int> { { "PowerStrip", 7 }, { "HomePowerStrip", 7 }, { "CableReel", 5 } };
+            foreach (CableProps.Entry entry in CableProps.ENTRIES)
+            {
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(CableProps.PrefabPath(entry));
+                Assert.IsNotNull(prefab, CableProps.PrefabPath(entry));
+                // 残るのは Transform・MeshFilter・MeshRenderer だけ
+                foreach (Component component in prefab.GetComponentsInChildren<Component>(true))
+                {
+                    Assert.IsNotNull(component, entry.prefab + " に Missing のコンポーネントがある");
+                    Assert.IsTrue(component is Transform || component is MeshFilter || component is MeshRenderer, entry.prefab + ": " + component.GetType().Name);
+                }
+                var filter = prefab.GetComponentInChildren<MeshFilter>(true);
+                Assert.IsNotNull(filter);
+                Assert.IsNotNull(filter.sharedMesh, entry.prefab + " のメッシュが無い");
+                foreach (Material material in prefab.GetComponentInChildren<MeshRenderer>(true).sharedMaterials)
+                {
+                    Assert.IsNotNull(material, entry.prefab + " のマテリアルが無い");
+                    Assert.AreEqual("Standard", material.shader.name);
+                    Assert.IsTrue(CableMaterialLibrary.IsToolMaterial(material), material.name);
+                    Assert.Contains(material.name, CableMaterialLibrary.PROP_MATERIAL_NAMES);
+                }
+                // つなぐ先の目印は Transform だけで、名前が重ならない
+                var names = new HashSet<string>();
+                foreach (Transform child in prefab.transform)
+                {
+                    if (!child.name.StartsWith("Port_")) continue;
+                    Assert.AreEqual(1, child.GetComponents<Component>().Length, child.name);
+                    Assert.IsTrue(names.Add(child.name), entry.prefab + " の目印の名前が重なっている: " + child.name);
+                }
+                Assert.AreEqual(expectedPorts[entry.prefab], names.Count, entry.prefab + " の目印の数");
+                Assert.IsTrue(names.Contains("Port_Cord"));
+                Assert.IsTrue(names.Contains("Port_Outlet1"));
+            }
+        }
+
+        [Test]
+        public void Props_Place_UsesSelectedKind_AndUniqueNames()
+        {
+            var placed = new List<GameObject>();
+            try
+            {
+                foreach (CableMaterialKind kind in new[] { CableMaterialKind.Standard, CableMaterialKind.LightVolumes, CableMaterialKind.Mochie })
+                {
+                    if (!CableMaterialLibrary.IsAvailable(kind)) continue;
+                    GameObject go = CableProps.Place(CableProps.ENTRIES[0], new Vector3(40f, 0f, 40f), kind);
+                    Assert.IsNotNull(go);
+                    placed.Add(go);
+                    Assert.That(Vector3.Distance(new Vector3(40f, 0f, 40f), go.transform.position), Is.LessThan(1e-5f));
+                    foreach (Material material in go.GetComponentInChildren<MeshRenderer>().sharedMaterials)
+                    {
+                        string shaderName = kind == CableMaterialKind.Mochie ? CableMaterialLibrary.MOCHIE_SHADER
+                            : kind == CableMaterialKind.LightVolumes ? CableMaterialLibrary.LIGHT_VOLUMES_SHADER : "Standard";
+                        Assert.AreEqual(shaderName, material.shader.name);
+                        Assert.IsTrue(CableMaterialLibrary.IsToolMaterial(material));
+                    }
+                }
+                GameObject second = CableProps.Place(CableProps.ENTRIES[0], Vector3.zero, CableMaterialKind.Standard);
+                placed.Add(second);
+                // ケーブルはつなぐ先をパスで覚えるので、2 つ置いても別のパスになる
+                var paths = new HashSet<string>();
+                foreach (GameObject go in placed)
+                {
+                    Transform port = go.transform.Find("Port_Outlet1");
+                    Assert.IsNotNull(port);
+                    string path = CableAutoRouter.GetPath(port);
+                    Assert.IsTrue(paths.Add(path), path);
+                    Assert.That(path, Does.Not.Contain("["));
+                    Assert.AreSame(port, CableAutoRouter.FindByPath(path));
+                }
+            }
+            finally
+            {
+                foreach (GameObject go in placed) Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void Props_Outlet_WorksAsTerminal()
+        {
+            CableData data = CreateData(new Vector3(0, 0, 0), new Vector3(1, 0, 0), 3f, 3);
+            GameObject strip = CableProps.Place(CableProps.ENTRIES[0], new Vector3(41f, 0.5f, 41f), CableMaterialKind.Standard);
+            try
+            {
+                Transform port = strip.transform.Find("Port_Outlet1");
+                Assert.IsTrue(CableAutoRouter.ApplyTerminal(data, true, port));
+                Assert.That(Vector3.Distance(port.position, data.controlPoints[0].position), Is.LessThan(1e-6f));
+                // 差し込み口は上を向いている。ケーブルは真上へ出る
+                Assert.That(Vector3.Angle(Vector3.up, data.controlPoints[0].direction), Is.LessThan(0.5f));
+                // 天面より上、ケースの上の端より下（穴の位置）
+                Assert.That(port.localPosition.y, Is.InRange(0.03f, 0.05f));
+                // タップを動かすと、目印も付いてくる
+                strip.transform.position += new Vector3(0.5f, 0f, 0f);
+                Assert.IsTrue(CableAutoRouter.ApplyTerminal(data, true, port));
+                Assert.That(Vector3.Distance(port.position, data.controlPoints[0].position), Is.LessThan(1e-6f));
+            }
+            finally
+            {
+                Object.DestroyImmediate(strip);
+                Object.DestroyImmediate(data);
+            }
+        }
+
+        [Test]
+        public void Props_Switch_ReplacesToolMaterials_AndLeavesCustomAlone()
+        {
+            GameObject reel = CableProps.Place(CableProps.ENTRIES[CableProps.ENTRIES.Length - 1], new Vector3(42f, 0f, 42f), CableMaterialKind.Standard);
+            var custom = new Material(Shader.Find("Standard"));
+            var other = new GameObject("CustomProp", typeof(MeshFilter), typeof(MeshRenderer));
+            try
+            {
+                other.GetComponent<MeshRenderer>().sharedMaterials = new[] { custom };
+                List<GameObject> found = CableProps.FindInScene();
+                Assert.Contains(reel, found);
+                Assert.IsFalse(found.Contains(other));
+                var renderer = reel.GetComponentInChildren<MeshRenderer>();
+                Material[] before = renderer.sharedMaterials;
+                Assert.AreEqual(0, CableMaterialLibrary.CountSwitchable(new[] { reel }, CableMaterialKind.Standard));
+                foreach (CableMaterialKind kind in new[] { CableMaterialKind.LightVolumes, CableMaterialKind.Mochie })
+                {
+                    if (!CableMaterialLibrary.IsAvailable(kind)) continue;
+                    Assert.AreEqual(1, CableMaterialLibrary.CountSwitchable(new[] { reel }, kind));
+                    CableMaterialLibrary.SwitchCables(new[] { reel, other }, kind);
+                    for (int i = 0; i < before.Length; i++)
+                    {
+                        Assert.AreSame(CableMaterialLibrary.GetProp(before[i].name, kind), renderer.sharedMaterials[i]);
+                    }
+                    Assert.AreSame(custom, other.GetComponent<MeshRenderer>().sharedMaterial);
+                    CableMaterialLibrary.SwitchCables(new[] { reel }, CableMaterialKind.Standard);
+                    CollectionAssert.AreEqual(before, renderer.sharedMaterials);
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(reel);
+                Object.DestroyImmediate(other);
+                Object.DestroyImmediate(custom);
+            }
+        }
+
+        [Test]
+        public void Props_EmissiveMaterial_KeepsEmissionInVariants()
+        {
+            Material standard = CableMaterialLibrary.GetProp("PowerStrip_Accent", CableMaterialKind.Standard);
+            Assert.IsNotNull(standard);
+            Assert.IsTrue(standard.IsKeywordEnabled("_EMISSION"));
+            Assert.IsNull(CableMaterialLibrary.GetProp("NoSuchMaterial", CableMaterialKind.Standard));
+            foreach (CableMaterialKind kind in new[] { CableMaterialKind.LightVolumes, CableMaterialKind.Mochie })
+            {
+                if (!CableMaterialLibrary.IsAvailable(kind)) continue;
+                Material variant = CableMaterialLibrary.GetProp("PowerStrip_Accent", kind);
+                Assert.AreNotSame(standard, variant);
+                Assert.AreSame(standard.GetTexture("_EmissionMap"), variant.GetTexture("_EmissionMap"));
+                Assert.That(variant.GetColor("_EmissionColor").maxColorComponent, Is.GreaterThan(0f));
+            }
+        }
+
+        // ---------- 棒への巻きつけ ----------
+
+        /// <summary>点から、棒の軸（a〜b を通る直線）までの距離</summary>
+        private static float AxisDistance(Vector3 p, Vector3 a, Vector3 b)
+        {
+            Vector3 axis = (b - a).normalized;
+            return Vector3.ProjectOnPlane(p - a, axis).magnitude;
+        }
+
+        /// <summary>床から立つ棒に巻きつけて、棒の上で終わるケーブル</summary>
+        private static CableData CreateWrapData(float jitter, out CableControlPoint wrap)
+        {
+            CableData data = CreateData(new Vector3(60f, 0f, 60f), new Vector3(60.6f, 1.6f, 60f), 3f, 5);
+            data.controlPoints[1].position = new Vector3(60.6f, 1.6f, 60f);
+            wrap = CableWrap.Create(new Vector3(60.5f, 0.3f, 60f), new Vector3(60.5f, 1.5f, 60f), 0.015f, data.controlPoints[0].position);
+            wrap.wrapTurns = 6f;
+            wrap.wrapJitter = jitter;
+            data.controlPoints.Insert(1, wrap);
+            data.autoLength = true;
+            data.lengthSlack = 0.2f;
+            data.ApplyAutoLength();
+            return data;
+        }
+
+        [Test]
+        public void Wrap_Path_FollowsRodSurface()
+        {
+            var cp = CableWrap.Create(new Vector3(1f, 0.2f, 2f), new Vector3(1f, 1.2f, 2f), 0.02f, new Vector3(0f, 0f, 2f));
+            cp.wrapTurns = 4f;
+            cp.wrapJitter = 0f;
+            const float cableRadius = 0.004f;
+            List<Vector3> path = CableWrap.BuildPath(cp, cableRadius, 1);
+
+            // 棒の表面からケーブルの半径ぶん外を通り、軸方向には進み続ける
+            float turned = 0f;
+            for (int i = 0; i < path.Count; i++)
+            {
+                Assert.AreEqual(0.024f, AxisDistance(path[i], cp.position, cp.wrapEnd), 1e-5f);
+                if (i == 0) continue;
+                Assert.That(path[i].y, Is.GreaterThanOrEqualTo(path[i - 1].y));
+                Vector3 a = Vector3.ProjectOnPlane(path[i - 1] - cp.position, Vector3.up);
+                Vector3 b = Vector3.ProjectOnPlane(path[i] - cp.position, Vector3.up);
+                turned += Vector3.SignedAngle(a, b, Vector3.up);
+            }
+            Assert.AreEqual(4f * 360f, turned, 0.5f);
+            Assert.AreEqual(0.2f, path[0].y, 1e-5f);
+            Assert.AreEqual(1.2f, path[path.Count - 1].y, 1e-5f);
+            // 巻き始めは、ケーブルが来る側（-X）を向く
+            Assert.That(Vector3.Angle(Vector3.left, path[0] - cp.position), Is.LessThan(0.1f));
+            // 長さは螺旋の式どおり
+            float expected = Mathf.Sqrt(1f + Mathf.Pow(2f * Mathf.PI * 0.024f * 4f, 2f));
+            Assert.AreEqual(expected, CableMath.PolylineLength(path), expected * 0.005f);
+
+            // 逆回り
+            cp.wrapTurns = -4f;
+            path = CableWrap.BuildPath(cp, cableRadius, 1);
+            Vector3 first = Vector3.ProjectOnPlane(path[0] - cp.position, Vector3.up);
+            Vector3 second = Vector3.ProjectOnPlane(path[1] - cp.position, Vector3.up);
+            Assert.That(Vector3.SignedAngle(first, second, Vector3.up), Is.LessThan(0f));
+        }
+
+        [Test]
+        public void Wrap_Jitter_StaysOutsideRod_AndIsRepeatable()
+        {
+            var cp = CableWrap.Create(new Vector3(0f, 0f, 0f), new Vector3(0.3f, 1f, 0.1f), 0.02f, new Vector3(-1f, 0f, 0f));
+            cp.wrapTurns = 5.5f;
+            cp.wrapJitter = 1f;
+            const float cableRadius = 0.004f;
+            List<Vector3> a = CableWrap.BuildPath(cp, cableRadius, 7);
+            List<Vector3> b = CableWrap.BuildPath(cp, cableRadius, 7);
+            List<Vector3> c = CableWrap.BuildPath(cp, cableRadius, 8);
+            Vector3 axis = (cp.wrapEnd - cp.position).normalized;
+            float lastAlong = -1f;
+            bool differs = false;
+            float lifted = 0f;
+            for (int i = 0; i < a.Count; i++)
+            {
+                Assert.AreEqual(a[i], b[i]);
+                if ((a[i] - c[i]).sqrMagnitude > 1e-8f) differs = true;
+                float d = AxisDistance(a[i], cp.position, cp.wrapEnd);
+                Assert.That(d, Is.GreaterThanOrEqualTo(0.024f - 1e-5f), "棒にめり込んでいる");
+                Assert.That(d, Is.LessThanOrEqualTo(0.024f + cableRadius * 2f));
+                lifted = Mathf.Max(lifted, d - 0.024f);
+                float along = Vector3.Dot(a[i] - cp.position, axis);
+                Assert.That(along, Is.GreaterThanOrEqualTo(lastAlong - 1e-5f), "軸方向に戻っている");
+                lastAlong = along;
+            }
+            Assert.IsTrue(differs, "seed を変えても形が変わらない");
+            Assert.That(lifted, Is.GreaterThan(0.0005f), "ばらつきを付けても浮いていない");
+        }
+
+        [Test]
+        public void Wrap_Generate_PinsHelix_AndSimulationKeepsIt()
+        {
+            CableControlPoint wrap;
+            CableData data = CreateWrapData(0f, out wrap);
+            try
+            {
+                data.settings.maxSteps = 200;
+                float r = wrap.wrapRadius + data.settings.Radius;
+                float helix = CableMath.PolylineLength(CableWrap.BuildPath(wrap, data.settings.Radius, 0));
+                Assert.That(CableShapeInitializer.RequiredLength(data.controlPoints, data.settings), Is.GreaterThan(helix));
+                Assert.That(data.settings.cableLength, Is.GreaterThan(helix * 1.1f));
+
+                string message;
+                Assert.IsTrue(CablePipeline.Generate(data, out message), message);
+                Assert.IsTrue(string.IsNullOrEmpty(message), message);
+
+                // 固定された粒子のうち、両端以外が巻きつけ。棒の表面にあり、巻き始めから巻き終わりまで続いている
+                var indices = new List<int>();
+                for (int i = 1; i < data.positions.Length - 1; i++) if (data.anchorPinned[i]) indices.Add(i);
+                Assert.That(indices.Count, Is.GreaterThan(6 * 6), "巻きつけの粒子が少なすぎる");
+                Assert.AreEqual(indices.Count - 1, indices[indices.Count - 1] - indices[0], "巻きつけが途切れている");
+                foreach (int i in indices)
+                {
+                    Assert.AreEqual(r, AxisDistance(data.positions[i], wrap.position, wrap.wrapEnd), 1e-4f);
+                }
+                Assert.AreEqual(0.3f, data.positions[indices[0]].y, 1e-4f);
+                Assert.AreEqual(1.5f, data.positions[indices[indices.Count - 1]].y, 1e-4f);
+
+                // なじませても、巻きつけは動かない
+                var before = (Vector3[])data.positions.Clone();
+                CablePipeline.SimulateBlocking(data);
+                foreach (int i in indices) Assert.AreEqual(before[i], data.positions[i]);
+                Assert.That(Vector3.Distance(before[indices[0] - 3], data.positions[indices[0] - 3]), Is.GreaterThan(1e-4f), "巻きの手前まで動いていない");
+
+                CableMeshStats stats;
+                Mesh mesh = CablePipeline.BuildMesh(data, null, false, out stats);
+                Assert.That(stats.vertexCount, Is.GreaterThan(0));
+                Object.DestroyImmediate(mesh);
+            }
+            finally
+            {
+                Object.DestroyImmediate(data);
+            }
+        }
+
+        [Test]
+        public void Wrap_SurvivesBake_Move_AndReload()
+        {
+            CableControlPoint wrap;
+            CableData data = CreateWrapData(0.5f, out wrap);
+            GameObject go = null;
+            CableData loaded = null;
+            try
+            {
+                data.settings.maxSteps = 30;
+                string message;
+                Assert.IsTrue(CablePipeline.Generate(data, out message), message);
+                CableData asset;
+                go = CableAssetBaker.BakeNew(data, TEMP_FOLDER, "TestWrap", out asset);
+                Assert.IsNotNull(go);
+
+                // 保存したケーブルを動かして回し、大きさも変える。読み込むと、巻きつけも一緒に付いてくる
+                go.transform.position += new Vector3(1f, 0.5f, -2f);
+                go.transform.rotation = Quaternion.Euler(0f, 90f, 20f);
+                go.transform.localScale = Vector3.one * 2f;
+                loaded = ScriptableObject.CreateInstance<CableData>();
+                CableAssetBaker.LoadToWorking(asset, go, loaded);
+                CableControlPoint cp = loaded.controlPoints[1];
+                Assert.IsTrue(cp.wrap);
+                Assert.AreEqual(6f, cp.wrapTurns);
+                Assert.AreEqual(0.5f, cp.wrapJitter);
+                Assert.AreEqual(wrap.wrapRadius * 2f, cp.wrapRadius, 1e-5f);
+                Assert.AreEqual(1.2f * 2f, Vector3.Distance(cp.position, cp.wrapEnd), 1e-4f);
+
+                // 保存した形の巻きつけの粒子は、読み込んだ螺旋の上にある（太さは変わらないので、棒との間が直径の半分だけ空く）
+                Matrix4x4 m = go.transform.localToWorldMatrix;
+                Vector3 origin = data.controlPoints[0].position;
+                float expected = (wrap.wrapRadius + data.settings.Radius) * 2f;
+                int count = 0;
+                for (int i = 1; i < data.positions.Length - 1; i++)
+                {
+                    if (!data.anchorPinned[i]) continue;
+                    Assert.That(Vector3.Distance(loaded.positions[i], m.MultiplyPoint3x4(data.positions[i] - origin)), Is.LessThan(1e-4f));
+                    float d = AxisDistance(loaded.positions[i], cp.position, cp.wrapEnd);
+                    Assert.That(d, Is.InRange(expected - 1e-4f, expected + data.settings.diameter * 2f * 2f));
+                    count++;
+                }
+                Assert.That(count, Is.GreaterThan(20));
+
+                // 読み込んだデータから作り直しても、巻きつけが残る（2 倍に広げたので、長さは決め直す）
+                Assert.IsTrue(loaded.ApplyAutoLength());
+                Assert.IsTrue(CablePipeline.Generate(loaded, out message), message);
+                int pinnedCount = 0;
+                for (int i = 1; i < loaded.positions.Length - 1; i++) if (loaded.anchorPinned[i]) pinnedCount++;
+                Assert.That(pinnedCount, Is.GreaterThan(20));
+            }
+            finally
+            {
+                if (go != null) Object.DestroyImmediate(go);
+                if (loaded != null) Object.DestroyImmediate(loaded);
+                AssetDatabase.DeleteAsset(TEMP_FOLDER);
+                Object.DestroyImmediate(data);
+            }
+        }
+
+        [Test]
+        public void Wrap_Regenerate_KeepsWrap()
+        {
+            GameObject root = new GameObject("__CableWrapTestRoot");
+            Transform from = new GameObject("PortA").transform;
+            Transform to = new GameObject("PortB").transform;
+            from.SetParent(root.transform);
+            to.SetParent(root.transform);
+            from.position = new Vector3(60f, 0.3f, 60f);
+            from.rotation = Quaternion.LookRotation(Vector3.right, Vector3.up);
+            to.position = new Vector3(60.7f, 1.6f, 60f);
+            to.rotation = Quaternion.LookRotation(Vector3.left, Vector3.up);
+
+            CableControlPoint wrap;
+            CableData data = CreateWrapData(0f, out wrap);
+            GameObject go = null;
+            CableData loaded = null;
+            try
+            {
+                data.settings.maxSteps = 30;
+                data.fromPath = CableAutoRouter.GetPath(from);
+                data.toPath = CableAutoRouter.GetPath(to);
+                CableAutoRouter.ApplyTerminal(data, true, from);
+                CableAutoRouter.ApplyTerminal(data, false, to);
+                data.ApplyAutoLength();
+                string message;
+                Assert.IsTrue(CablePipeline.Generate(data, out message), message);
+                CableData asset;
+                go = CableAssetBaker.BakeNew(data, TEMP_FOLDER, "TestWrapLinked", out asset);
+                Assert.IsNotNull(go);
+
+                // 始点の機材を動かして合わせ直す。巻きつけは元の棒に残る
+                from.position = new Vector3(59.2f, 0.3f, 60.4f);
+                CableBackup.RootFolder = BACKUP_FOLDER;
+                string line = CableAutoRouter.Regenerate(go, out message, true);
+                Assert.That(line, Does.Contain("作り直した"), line);
+
+                loaded = ScriptableObject.CreateInstance<CableData>();
+                CableAssetBaker.LoadToWorking(asset, go, loaded);
+                Assert.That(Vector3.Distance(from.position, loaded.controlPoints[0].position), Is.LessThan(1e-4f));
+                CableControlPoint cp = loaded.controlPoints[1];
+                Assert.IsTrue(cp.wrap);
+                Assert.That(Vector3.Distance(cp.position, new Vector3(60.5f, 0.3f, 60f)), Is.LessThan(1e-4f));
+                Assert.That(Vector3.Distance(cp.wrapEnd, new Vector3(60.5f, 1.5f, 60f)), Is.LessThan(1e-4f));
+                float r = wrap.wrapRadius + loaded.settings.Radius;
+                int count = 0;
+                for (int i = 1; i < loaded.positions.Length - 1; i++)
+                {
+                    if (!loaded.anchorPinned[i]) continue;
+                    float y = loaded.positions[i].y;
+                    if (y < 0.3f - 1e-4f || y > 1.5f + 1e-4f) continue; // 端子の根元のまっすぐな区間
+                    if (Mathf.Abs(AxisDistance(loaded.positions[i], cp.position, cp.wrapEnd) - r) < 1e-4f) count++;
+                }
+                Assert.That(count, Is.GreaterThan(6 * 6));
+            }
+            finally
+            {
+                if (go != null) Object.DestroyImmediate(go);
+                if (loaded != null) Object.DestroyImmediate(loaded);
+                AssetDatabase.DeleteAsset(TEMP_FOLDER);
+                Object.DestroyImmediate(root);
+                Object.DestroyImmediate(data);
+                CleanBackup();
+            }
+        }
+
+        [Test]
+        public void Wrap_PickRod_RejectsWalls_AcceptsSquarePoles()
+        {
+            // 厚さ 10 cm の壁は、厚みはあっても棒ではない。4 cm 角の角柱は、面の端に寄った所をクリックしても棒
+            GameObject wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            GameObject pole = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            try
+            {
+                wall.name = "__CableWrapTestWall";
+                wall.transform.position = new Vector3(90f, 301f, 90f);
+                wall.transform.localScale = new Vector3(3f, 3f, 0.1f);
+                pole.name = "__CableWrapTestPole";
+                pole.transform.position = new Vector3(95f, 301f, 90f);
+                pole.transform.localScale = new Vector3(0.04f, 2f, 0.04f);
+                Physics.SyncTransforms();
+                var settings = new CableSettings();
+                Vector3 axisPoint, surfacePoint;
+                float radius;
+                foreach (bool useMesh in new[] { true, false })
+                {
+                    string how = useMesh ? "メッシュ" : "Collider";
+                    // 壁の真ん中と、端から 20 cm の所
+                    foreach (float x in new[] { 90.3f, 91.3f })
+                    {
+                        var toWall = new Ray(new Vector3(x, 301.2f, 89f), Vector3.forward);
+                        Assert.IsFalse(CableSceneHandles.TryPickRod(toWall, useMesh ? wall : null, settings, out axisPoint, out radius, out surfacePoint),
+                            $"{how}：壁を棒として受け取った（x={x}）");
+                    }
+                    foreach (float x in new[] { 95f, 95.014f, 94.985f })
+                    {
+                        var toPole = new Ray(new Vector3(x, 301.2f, 89f), Vector3.forward);
+                        Assert.IsTrue(CableSceneHandles.TryPickRod(toPole, useMesh ? pole : null, settings, out axisPoint, out radius, out surfacePoint),
+                            $"{how}：角柱を測れない（x={x}）");
+                        Assert.AreEqual(0.02f, radius, 0.002f);
+                    }
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(wall);
+                Object.DestroyImmediate(pole);
+            }
+        }
+
+        [Test]
+        public void Wrap_PickRod_MeasuresAxisAndRadius()
+        {
+            // 直径 6 cm、高さ 2 m の棒。メッシュの面からでも、Collider の面からでも、軸と半径が分かる
+            GameObject rod = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            try
+            {
+                rod.name = "__CableWrapTestRod";
+                rod.transform.position = new Vector3(70f, 301f, 70f);
+                rod.transform.localScale = new Vector3(0.06f, 1f, 0.06f);
+                Physics.SyncTransforms();
+                var settings = new CableSettings();
+                // 軸からずれた所を狙う
+                var ray = new Ray(new Vector3(70.012f, 301.2f, 69.5f), Vector3.forward);
+                foreach (GameObject picked in new[] { rod, null })
+                {
+                    Vector3 axisPoint, surfacePoint;
+                    float radius;
+                    Assert.IsTrue(CableSceneHandles.TryPickRod(ray, picked, settings, out axisPoint, out radius, out surfacePoint),
+                        picked != null ? "メッシュから測れない" : "Collider から測れない");
+                    Assert.AreEqual(0.03f, radius, 0.004f);
+                    Assert.That(AxisDistance(axisPoint, rod.transform.position, rod.transform.position + Vector3.up), Is.LessThan(0.006f));
+                    Assert.AreEqual(301.2f, axisPoint.y, 0.005f);
+                    Assert.That(surfacePoint.z, Is.LessThan(70f));
+                }
+
+                // 2 か所から中間点を足すと、巻きの中ほどにいちばん近い区間に入り、巻き始めは前の点を向く。
+                // クリックの順が逆（始点から遠いほうが先）でも、始点に近いほうが巻き始めになる
+                foreach (bool reversed in new[] { false, true })
+                {
+                    CableData ordered = CreateData(new Vector3(69f, 300f, 70f), new Vector3(70.2f, 302f, 70f), 5f, 1);
+                    try
+                    {
+                        var low = new Vector3(70f, 300.2f, 70f);
+                        var high = new Vector3(70f, 301.8f, 70f);
+                        int at = CableSceneHandles.AddWrap(ordered, reversed ? high : low, reversed ? low : high, 0.03f);
+                        Assert.That(Vector3.Distance(low, ordered.controlPoints[at].position), Is.LessThan(1e-4f), reversed ? "逆の順" : "そのままの順");
+                        Assert.That(Vector3.Distance(high, ordered.controlPoints[at].wrapEnd), Is.LessThan(1e-4f));
+                    }
+                    finally
+                    {
+                        Object.DestroyImmediate(ordered);
+                    }
+                }
+                CableData data = CreateData(new Vector3(69f, 300f, 70f), new Vector3(70.2f, 302f, 70f), 5f, 1);
+                try
+                {
+                    int index = CableSceneHandles.AddWrap(data, new Vector3(70f, 300.2f, 70f), new Vector3(70f, 301.8f, 70f), 0.03f);
+                    Assert.AreEqual(1, index);
+                    CableControlPoint cp = data.controlPoints[1];
+                    Assert.IsTrue(CableWrap.IsValid(cp));
+                    Assert.AreEqual(Mathf.Round(1.6f / CableWrap.DEFAULT_PITCH), cp.wrapTurns);
+                    Assert.That(Vector3.Angle(Vector3.left, CableWrap.StartDirection(cp)), Is.LessThan(0.1f));
+                    CableWrap.SetStartAngle(cp, 40f);
+                    Assert.AreEqual(40f, CableWrap.GetStartAngle(cp), 1e-3f);
+                }
+                finally
+                {
+                    Object.DestroyImmediate(data);
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(rod);
+            }
+        }
+    }
+}
+#endif

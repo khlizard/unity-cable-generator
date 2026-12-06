@@ -1,0 +1,697 @@
+#if UNITY_EDITOR
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEditor;
+
+namespace TokageWorks
+{
+    /// <summary>ケーブルメッシュ生成のオプション。</summary>
+    [Serializable]
+    public struct CableMeshOptions
+    {
+        public float radius;            // ケーブル半径 (m)
+        public int radialSegments;      // 円周の分割数（3 以上にクランプ）
+        public float sampleSpacing;     // 中心線を再サンプルする間隔 (m)。0 以下なら再サンプルしない
+        public float simplifyTolerance; // 間引きの許容ずれ (m)。0 以下なら間引かない
+        public float maxBendAngle;      // 間引いたあと、1 か所で折れてよい角度（度）。0 以下なら角度では見ない
+        public int capRings;            // 端のキャップ。0 = 平らな円盤、1 以上 = ドーム（リング数）
+        public float capHeight;         // ドームの高さ（半径に対する比）
+        public bool generateUv2;        // true なら UV2 を生成する
+        public CableConnectorType startConnector;   // 始点側の端子
+        public CableConnectorType endConnector;     // 終点側の端子
+        public float connectorScale;                // 端子の倍率（0 以下は 1 とみなす）
+        public float startConnectorRoll;            // 始点側の端子の、軸まわりの回転（度）
+        public float endConnectorRoll;              // 終点側の端子の、軸まわりの回転（度）
+    }
+
+    /// <summary>生成したメッシュの統計情報。</summary>
+    public struct CableMeshStats
+    {
+        public int vertexCount;
+        public int triangleCount;
+        public float length;    // メッシュにした中心線の長さ (m)。端子に隠れるぶんは含まない
+        public int connectorCount;  // 付けた端子の数
+    }
+
+    /// <summary>中心線の点列から太さ一定のチューブメッシュを作る。</summary>
+    public static class CableMeshBuilder
+    {
+        private const float MIN_RADIUS = 1e-5f;
+        private const float DUPLICATE_DISTANCE = 1e-7f;
+        private const float MIN_SPACING = 1e-4f;
+        private const float MIN_ANGLE_SPACING = 0.001f;
+        private const int MIN_RADIAL_SEGMENTS = 3;
+        private const int MAX_CAP_RINGS = 64;
+
+        // 作業用バッファ（GC 抑制のため使い回す。スレッドセーフではない）
+        private static readonly List<Vector3> dedupBuffer = new List<Vector3>();
+        private static readonly List<Vector3> denseBuffer = new List<Vector3>();
+        private static readonly List<Vector3> centerBuffer = new List<Vector3>();
+        private static readonly List<Vector3> simplifyTemp = new List<Vector3>();
+        private static readonly List<bool> keepBuffer = new List<bool>();
+        private static readonly List<float> turnBuffer = new List<float>();
+        private static readonly List<int> stackBuffer = new List<int>();
+        private static readonly List<Vector3> tangentFrames = new List<Vector3>();
+        private static readonly List<Vector3> normalFrames = new List<Vector3>();
+        private static readonly List<float> arcLengths = new List<float>();
+        private static readonly List<Vector3> vertexBuffer = new List<Vector3>();
+        private static readonly List<Vector3> normalBuffer = new List<Vector3>();
+        private static readonly List<Vector4> tangentBuffer = new List<Vector4>();
+        private static readonly List<Vector2> uvBuffer = new List<Vector2>();
+        private static readonly List<int> triangleBuffer = new List<int>();
+        private static readonly List<int> connectorTriangleBuffer = new List<int>();
+        // 端子を付けたあとに、ケーブルとして最低限残す長さ (m)
+        private const float MIN_LENGTH_WITH_CONNECTORS = 0.01f;
+
+        /// <summary>中心線を centripetal Catmull-Rom で再サンプルし、間引いた結果を返す。</summary>
+        public static List<Vector3> BuildCenterline(Vector3[] points, int count, CableMeshOptions options)
+        {
+            FillCenterline(points, count, options, centerBuffer);
+            return new List<Vector3>(centerBuffer);
+        }
+
+        /// <summary>メッシュを作る。reuse が null でなければ Clear() して使い回す。</summary>
+        public static Mesh Build(Vector3[] points, int count, CableMeshOptions options, Mesh reuse, out CableMeshStats stats)
+        {
+            stats = new CableMeshStats();
+
+            Mesh mesh = reuse;
+            if (mesh == null)
+            {
+                mesh = new Mesh();
+                mesh.name = "Cable";
+            }
+            else
+            {
+                mesh.Clear();
+            }
+
+            float radius = Mathf.Max(options.radius, MIN_RADIUS);
+            int radial = Mathf.Max(options.radialSegments, MIN_RADIAL_SEGMENTS);
+            int capRings = Mathf.Clamp(options.capRings, 0, MAX_CAP_RINGS);
+            float capHeight = Mathf.Max(options.capHeight, 0f);
+
+            FillCenterline(points, count, options, centerBuffer);
+            int n = centerBuffer.Count;
+            if (n < 2)
+            {
+                return mesh;
+            }
+
+            // 端子を付ける端は、端子に隠れるぶんだけ中心線を切り詰める。端点（切る前の端）は端子の向きと位置に使う
+            CableConnectorType startConnector = options.startConnector;
+            CableConnectorType endConnector = options.endConnector;
+            float connectorScale = options.connectorScale > 0f ? options.connectorScale : 1f;
+            Vector3 startPoint = centerBuffer[0];
+            Vector3 endPoint = centerBuffer[n - 1];
+            float startTrim = CableConnectorBuilder.GetTrimLength(startConnector, connectorScale, radius);
+            float endTrim = CableConnectorBuilder.GetTrimLength(endConnector, connectorScale, radius);
+            if (startTrim + endTrim > 0f)
+            {
+                float fullLength = 0f;
+                for (int i = 1; i < n; i++) fullLength += Vector3.Distance(centerBuffer[i], centerBuffer[i - 1]);
+                if (fullLength < startTrim + endTrim + MIN_LENGTH_WITH_CONNECTORS)
+                {
+                    // 端子より短いケーブルには付けない
+                    startConnector = CableConnectorType.None;
+                    endConnector = CableConnectorType.None;
+                }
+                else
+                {
+                    if (startConnector != CableConnectorType.None) TrimStart(centerBuffer, startTrim);
+                    if (endConnector != CableConnectorType.None)
+                    {
+                        centerBuffer.Reverse();
+                        TrimStart(centerBuffer, endTrim);
+                        centerBuffer.Reverse();
+                    }
+                    n = centerBuffer.Count;
+                }
+            }
+
+            ComputeFrames(centerBuffer);
+
+            vertexBuffer.Clear();
+            normalBuffer.Clear();
+            tangentBuffer.Clear();
+            uvBuffer.Clear();
+            triangleBuffer.Clear();
+            connectorTriangleBuffer.Clear();
+
+            int ringVerts = radial + 1;
+
+            // 弧長
+            arcLengths.Clear();
+            arcLengths.Add(0f);
+            for (int i = 1; i < n; i++)
+            {
+                arcLengths.Add(arcLengths[i - 1] + Vector3.Distance(centerBuffer[i], centerBuffer[i - 1]));
+            }
+            float totalLength = arcLengths[n - 1];
+            float vScale = 1f / (2f * Mathf.PI * radius);
+
+            // 側面
+            for (int i = 0; i < n; i++)
+            {
+                Vector3 c = centerBuffer[i];
+                Vector3 t = tangentFrames[i];
+                Vector3 nrm = normalFrames[i];
+                Vector3 bin = Vector3.Cross(t, nrm);
+                float v = arcLengths[i] * vScale;
+                for (int k = 0; k <= radial; k++)
+                {
+                    float a = 2f * Mathf.PI * k / radial;
+                    float ca = Mathf.Cos(a);
+                    float sa = Mathf.Sin(a);
+                    Vector3 rad = ca * nrm + sa * bin;
+                    Vector3 circ = -sa * nrm + ca * bin;
+                    vertexBuffer.Add(c + radius * rad);
+                    normalBuffer.Add(rad);
+                    tangentBuffer.Add(new Vector4(circ.x, circ.y, circ.z, 1f));
+                    uvBuffer.Add(new Vector2((float)k / radial, v));
+                }
+            }
+            for (int i = 0; i < n - 1; i++)
+            {
+                for (int k = 0; k < radial; k++)
+                {
+                    int a = i * ringVerts + k;
+                    int b = a + 1;
+                    int c = a + ringVerts;
+                    int d = c + 1;
+                    triangleBuffer.Add(a);
+                    triangleBuffer.Add(b);
+                    triangleBuffer.Add(c);
+                    triangleBuffer.Add(b);
+                    triangleBuffer.Add(d);
+                    triangleBuffer.Add(c);
+                }
+            }
+
+            // キャップ（始点は接線の逆向き、終点は接線の向きへ張り出す）
+            // 端子を付ける端はキャップの代わりに端子を置く。端子は切った位置から元の端点へ向け、つばの面を端点に合わせる
+            if (startConnector == CableConnectorType.None)
+            {
+                AddCap(centerBuffer[0], -tangentFrames[0], normalFrames[0], radius, radial, capRings, capHeight, true);
+            }
+            else
+            {
+                AddConnector(startConnector, centerBuffer[0], startPoint, -tangentFrames[0], radius, connectorScale,
+                    options.startConnectorRoll);
+                stats.connectorCount++;
+            }
+            if (endConnector == CableConnectorType.None)
+            {
+                AddCap(centerBuffer[n - 1], tangentFrames[n - 1], normalFrames[n - 1], radius, radial, capRings, capHeight, false);
+            }
+            else
+            {
+                AddConnector(endConnector, centerBuffer[n - 1], endPoint, tangentFrames[n - 1], radius, connectorScale,
+                    options.endConnectorRoll);
+                stats.connectorCount++;
+            }
+
+            // メッシュへ反映
+            int vertexCount = vertexBuffer.Count;
+            mesh.indexFormat = vertexCount > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16;
+            mesh.SetVertices(vertexBuffer);
+            mesh.SetNormals(normalBuffer);
+            mesh.SetTangents(tangentBuffer);
+            mesh.SetUVs(0, uvBuffer);
+            // 端子は 2 つ目のサブメッシュ（マテリアルを分ける）。端子がなければサブメッシュは 1 つのまま
+            bool hasConnector = connectorTriangleBuffer.Count > 0;
+            mesh.subMeshCount = hasConnector ? 2 : 1;
+            mesh.SetTriangles(triangleBuffer, 0);
+            if (hasConnector) mesh.SetTriangles(connectorTriangleBuffer, 1);
+            mesh.RecalculateBounds();
+
+            if (options.generateUv2)
+            {
+                Unwrapping.GenerateSecondaryUVSet(mesh);
+            }
+
+            stats.vertexCount = vertexCount;
+            stats.triangleCount = (triangleBuffer.Count + connectorTriangleBuffer.Count) / 3;
+            stats.length = totalLength;
+            return mesh;
+        }
+
+        // ---------------------------------------------------------------
+        // 端子
+        // ---------------------------------------------------------------
+
+        /// <summary>
+        /// 中心線の先頭から length ぶんを切り落とす（最後の 1 区間は必ず残す）
+        /// </summary>
+        private static void TrimStart(List<Vector3> pts, float length)
+        {
+            float walked = 0f;
+            int index = 0;
+            while (index < pts.Count - 2)
+            {
+                float step = Vector3.Distance(pts[index], pts[index + 1]);
+                if (walked + step >= length) break;
+                walked += step;
+                index++;
+            }
+            float segment = Vector3.Distance(pts[index], pts[index + 1]);
+            float t = segment > 1e-9f ? Mathf.Clamp01((length - walked) / segment) : 0f;
+            // 切った点が次の点と重ならないよう、区間の手前で止める
+            t = Mathf.Min(t, 0.95f);
+            Vector3 cut = Vector3.Lerp(pts[index], pts[index + 1], t);
+            if (index > 0) pts.RemoveRange(0, index);
+            pts[0] = cut;
+        }
+
+        /// <summary>
+        /// 端子を追加する。cut は切り詰めたあとのケーブルの端、endpoint は切る前の端点、fallbackAxis は端から外へ向かう接線。
+        /// </summary>
+        private static void AddConnector(CableConnectorType type, Vector3 cut, Vector3 endpoint, Vector3 fallbackAxis,
+            float radius, float scale, float roll)
+        {
+            Vector3 axis = SafeNormalize(endpoint - cut, fallbackAxis);
+            Vector3 origin = endpoint - axis * CableConnectorBuilder.GetSeatLength(type, scale, radius);
+            CableConnectorBuilder.Append(type, vertexBuffer, normalBuffer, tangentBuffer, uvBuffer, connectorTriangleBuffer,
+                origin, axis, radius, scale, roll);
+        }
+
+        // ---------------------------------------------------------------
+        // キャップ
+        // ---------------------------------------------------------------
+
+        /// <summary>
+        /// 端のキャップを追加する。dir は端から外へ向かう方向。
+        /// capRings == 0 は平らな円盤、1 以上は半楕円体のドーム。
+        /// </summary>
+        private static void AddCap(Vector3 center, Vector3 dir, Vector3 nrm, float radius, int radial, int capRings, float capHeight, bool isStart)
+        {
+            int ringVerts = radial + 1;
+            float height = Mathf.Max(radius * capHeight, 1e-6f);
+            bool flat = capRings == 0;
+
+            // dir に直交する基底（nrm は接線に直交しているのでそのまま使える）
+            Vector3 axisU = nrm;
+            Vector3 axisV = Vector3.Cross(dir, nrm);
+            float wSign = isStart ? -1f : 1f;
+
+            int baseIndex = vertexBuffer.Count;
+            int ringTotal = capRings + 1; // 底のリング + ドームのリング
+            for (int j = 0; j < ringTotal; j++)
+            {
+                float phi = flat ? 0f : (Mathf.PI * 0.5f) * j / (capRings + 1);
+                float cp = Mathf.Cos(phi);
+                float sp = Mathf.Sin(phi);
+                for (int k = 0; k <= radial; k++)
+                {
+                    float a = 2f * Mathf.PI * k / radial;
+                    float ca = Mathf.Cos(a);
+                    float sa = Mathf.Sin(a);
+                    Vector3 rad = ca * axisU + sa * axisV;
+                    Vector3 pos = center + radius * cp * rad + height * sp * dir;
+                    Vector3 normal;
+                    if (flat)
+                    {
+                        normal = dir;
+                    }
+                    else
+                    {
+                        normal = (cp / radius) * rad + (sp / height) * dir;
+                        normal = SafeNormalize(normal, dir);
+                    }
+                    vertexBuffer.Add(pos);
+                    normalBuffer.Add(normal);
+                    tangentBuffer.Add(MakeCapTangent(normal, axisU, axisV, wSign));
+                    uvBuffer.Add(new Vector2(0.5f + 0.5f * cp * ca, 0.5f + 0.5f * cp * sa));
+                }
+            }
+
+            // 扇の中心（ドームの頂点、または円盤の中心）
+            int apex = vertexBuffer.Count;
+            vertexBuffer.Add(center + (flat ? 0f : height) * dir);
+            normalBuffer.Add(dir);
+            tangentBuffer.Add(MakeCapTangent(dir, axisU, axisV, wSign));
+            uvBuffer.Add(new Vector2(0.5f, 0.5f));
+
+            // リング間の帯（始点側は dir と axisV の両方が反転しているので、巻き順は終点側と同じでよい）
+            for (int j = 0; j < ringTotal - 1; j++)
+            {
+                for (int k = 0; k < radial; k++)
+                {
+                    int a = baseIndex + j * ringVerts + k;
+                    int b = a + 1;
+                    int c = a + ringVerts;
+                    int d = c + 1;
+                    triangleBuffer.Add(a);
+                    triangleBuffer.Add(b);
+                    triangleBuffer.Add(c);
+                    triangleBuffer.Add(b);
+                    triangleBuffer.Add(d);
+                    triangleBuffer.Add(c);
+                }
+            }
+
+            // 最後のリングから中心への扇
+            int lastRing = baseIndex + (ringTotal - 1) * ringVerts;
+            for (int k = 0; k < radial; k++)
+            {
+                int a = lastRing + k;
+                int b = a + 1;
+                triangleBuffer.Add(a);
+                triangleBuffer.Add(b);
+                triangleBuffer.Add(apex);
+            }
+        }
+
+        private static Vector4 MakeCapTangent(Vector3 normal, Vector3 axisU, Vector3 axisV, float wSign)
+        {
+            Vector3 t = axisU - normal * Vector3.Dot(axisU, normal);
+            if (t.sqrMagnitude < 1e-8f)
+            {
+                t = axisV - normal * Vector3.Dot(axisV, normal);
+            }
+            t = SafeNormalize(t, axisU);
+            return new Vector4(t.x, t.y, t.z, wSign);
+        }
+
+        // ---------------------------------------------------------------
+        // フレーム（Parallel Transport）
+        // ---------------------------------------------------------------
+
+        private static void ComputeFrames(List<Vector3> pts)
+        {
+            int n = pts.Count;
+            tangentFrames.Clear();
+            normalFrames.Clear();
+
+            // 接線（中央差分、端は片側差分）
+            Vector3 prev = Vector3.forward;
+            for (int i = 0; i < n; i++)
+            {
+                Vector3 d;
+                if (i == 0)
+                {
+                    d = pts[1] - pts[0];
+                }
+                else if (i == n - 1)
+                {
+                    d = pts[n - 1] - pts[n - 2];
+                }
+                else
+                {
+                    d = pts[i + 1] - pts[i - 1];
+                    if (d.sqrMagnitude < 1e-12f)
+                    {
+                        d = pts[i + 1] - pts[i];
+                    }
+                }
+                Vector3 t = SafeNormalize(d, prev);
+                tangentFrames.Add(t);
+                prev = t;
+            }
+
+            // 最初の法線：ワールド上方向を接線に直交する成分へ射影
+            Vector3 t0 = tangentFrames[0];
+            Vector3 n0;
+            if (Mathf.Abs(Vector3.Dot(t0, Vector3.up)) > 0.999f)
+            {
+                n0 = Vector3.right;
+            }
+            else
+            {
+                n0 = Vector3.up;
+            }
+            n0 = n0 - t0 * Vector3.Dot(n0, t0);
+            n0 = SafeNormalize(n0, AnyPerpendicular(t0));
+            normalFrames.Add(n0);
+
+            // 以降は回転で運ぶ
+            for (int i = 1; i < n; i++)
+            {
+                Vector3 pt = tangentFrames[i - 1];
+                Vector3 t = tangentFrames[i];
+                Vector3 nrm = Quaternion.FromToRotation(pt, t) * normalFrames[i - 1];
+                nrm = nrm - t * Vector3.Dot(nrm, t);
+                nrm = SafeNormalize(nrm, AnyPerpendicular(t));
+                normalFrames.Add(nrm);
+            }
+        }
+
+        private static Vector3 AnyPerpendicular(Vector3 t)
+        {
+            Vector3 axis = Mathf.Abs(t.y) < 0.9f ? Vector3.up : Vector3.right;
+            Vector3 p = axis - t * Vector3.Dot(axis, t);
+            return p.sqrMagnitude < 1e-12f ? Vector3.right : p.normalized;
+        }
+
+        private static Vector3 SafeNormalize(Vector3 v, Vector3 fallback)
+        {
+            float sq = v.sqrMagnitude;
+            if (sq < 1e-14f || float.IsNaN(sq) || float.IsInfinity(sq))
+            {
+                return fallback;
+            }
+            return v / Mathf.Sqrt(sq);
+        }
+
+        // ---------------------------------------------------------------
+        // 中心線（再サンプル + 間引き）
+        // ---------------------------------------------------------------
+
+        private static void FillCenterline(Vector3[] points, int count, CableMeshOptions options, List<Vector3> result)
+        {
+            result.Clear();
+            if (points == null)
+            {
+                return;
+            }
+            count = Mathf.Min(count, points.Length);
+
+            // 重複点の除去
+            dedupBuffer.Clear();
+            for (int i = 0; i < count; i++)
+            {
+                Vector3 p = points[i];
+                if (float.IsNaN(p.x) || float.IsNaN(p.y) || float.IsNaN(p.z))
+                {
+                    continue;
+                }
+                if (dedupBuffer.Count == 0 ||
+                    Vector3.Distance(dedupBuffer[dedupBuffer.Count - 1], p) >= DUPLICATE_DISTANCE)
+                {
+                    dedupBuffer.Add(p);
+                }
+            }
+            if (dedupBuffer.Count < 2)
+            {
+                return;
+            }
+
+            bool limitAngle = options.simplifyTolerance > 0f && options.maxBendAngle > 0f;
+            if (options.sampleSpacing <= 0f)
+            {
+                result.AddRange(dedupBuffer);
+            }
+            else
+            {
+                Resample(dedupBuffer, EffectiveSampleSpacing(options), result);
+            }
+
+            if (options.simplifyTolerance > 0f && result.Count > 2)
+            {
+                Simplify(result, options.simplifyTolerance, limitAngle ? options.maxBendAngle * Mathf.Deg2Rad : 0f);
+            }
+        }
+
+        /// <summary>
+        /// 実際に中心線を取り直す間隔 (m)。角度で間引くときは、細いケーブルのきつい曲がりも拾えるよう、
+        /// 半径より粗くは取らない（余分な点はあとで間引かれる）。
+        /// </summary>
+        public static float EffectiveSampleSpacing(CableMeshOptions options)
+        {
+            float spacing = options.sampleSpacing;
+            bool limitAngle = options.simplifyTolerance > 0f && options.maxBendAngle > 0f;
+            if (limitAngle) spacing = Mathf.Min(spacing, Mathf.Max(options.radius, MIN_ANGLE_SPACING));
+            return Mathf.Max(spacing, MIN_SPACING);
+        }
+
+        /// <summary>centripetal Catmull-Rom で補間し、弧長がほぼ spacing おきになるよう点を打つ。</summary>
+        private static void Resample(List<Vector3> src, float spacing, List<Vector3> result)
+        {
+            int n = src.Count;
+
+            // 補間曲線を細かい折れ線にする
+            denseBuffer.Clear();
+            denseBuffer.Add(src[0]);
+            for (int i = 0; i < n - 1; i++)
+            {
+                Vector3 p1 = src[i];
+                Vector3 p2 = src[i + 1];
+                Vector3 p0 = i > 0 ? src[i - 1] : 2f * src[0] - src[1];
+                Vector3 p3 = i + 2 < n ? src[i + 2] : 2f * src[n - 1] - src[n - 2];
+
+                float t0 = 0f;
+                float t1 = t0 + Mathf.Sqrt(Vector3.Distance(p0, p1));
+                float t2 = t1 + Mathf.Sqrt(Vector3.Distance(p1, p2));
+                float t3 = t2 + Mathf.Sqrt(Vector3.Distance(p2, p3));
+
+                float chord = Vector3.Distance(p1, p2);
+                int steps = Mathf.Clamp(Mathf.CeilToInt(chord / spacing * 8f), 4, 512);
+                for (int s = 1; s <= steps; s++)
+                {
+                    if (s == steps)
+                    {
+                        denseBuffer.Add(p2);
+                    }
+                    else
+                    {
+                        float t = Mathf.Lerp(t1, t2, (float)s / steps);
+                        denseBuffer.Add(EvaluateCatmullRom(p0, p1, p2, p3, t0, t1, t2, t3, t));
+                    }
+                }
+            }
+
+            // 弧長で等間隔に打ち直す
+            result.Add(denseBuffer[0]);
+            float cum = 0f;
+            float next = spacing;
+            for (int j = 1; j < denseBuffer.Count; j++)
+            {
+                Vector3 a = denseBuffer[j - 1];
+                Vector3 b = denseBuffer[j];
+                float segLen = Vector3.Distance(a, b);
+                if (segLen <= 0f)
+                {
+                    continue;
+                }
+                while (cum + segLen >= next)
+                {
+                    float u = (next - cum) / segLen;
+                    result.Add(Vector3.Lerp(a, b, u));
+                    next += spacing;
+                }
+                cum += segLen;
+            }
+
+            // 終点は入力と厳密に一致させる（直前の点が近すぎるなら置き換える）
+            Vector3 last = src[n - 1];
+            if (result.Count > 1 && Vector3.Distance(result[result.Count - 1], last) < spacing * 0.1f)
+            {
+                result[result.Count - 1] = last;
+            }
+            else
+            {
+                result.Add(last);
+            }
+        }
+
+        private static Vector3 EvaluateCatmullRom(Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3,
+            float t0, float t1, float t2, float t3, float t)
+        {
+            Vector3 a1 = (t1 - t) / (t1 - t0) * p0 + (t - t0) / (t1 - t0) * p1;
+            Vector3 a2 = (t2 - t) / (t2 - t1) * p1 + (t - t1) / (t2 - t1) * p2;
+            Vector3 a3 = (t3 - t) / (t3 - t2) * p2 + (t - t2) / (t3 - t2) * p3;
+            Vector3 b1 = (t2 - t) / (t2 - t0) * a1 + (t - t0) / (t2 - t0) * a2;
+            Vector3 b2 = (t3 - t) / (t3 - t1) * a2 + (t - t1) / (t3 - t1) * a3;
+            return (t2 - t) / (t2 - t1) * b1 + (t - t1) / (t2 - t1) * b2;
+        }
+
+        /// <summary>
+        /// Douglas-Peucker（スタック版）。始点と終点は必ず残す。
+        /// maxAngle（ラジアン）が正なら、残した点の間で向きが maxAngle より大きく変わる所も分ける。
+        /// ずれだけで間引くと、きつい曲がりほど 1 か所の折れが大きくなって角張って見えるため。
+        /// </summary>
+        private static void Simplify(List<Vector3> pts, float tolerance, float maxAngle)
+        {
+            int n = pts.Count;
+            // turnBuffer[i] = 点 1〜i での向きの変化の合計
+            turnBuffer.Clear();
+            turnBuffer.Add(0f);
+            if (maxAngle > 0f)
+            {
+                float total = 0f;
+                for (int i = 1; i < n - 1; i++)
+                {
+                    total += Vector3.Angle(pts[i] - pts[i - 1], pts[i + 1] - pts[i]) * Mathf.Deg2Rad;
+                    turnBuffer.Add(total);
+                }
+            }
+            keepBuffer.Clear();
+            for (int i = 0; i < n; i++)
+            {
+                keepBuffer.Add(false);
+            }
+            keepBuffer[0] = true;
+            keepBuffer[n - 1] = true;
+
+            stackBuffer.Clear();
+            stackBuffer.Add(0);
+            stackBuffer.Add(n - 1);
+            while (stackBuffer.Count > 0)
+            {
+                int end = stackBuffer[stackBuffer.Count - 1];
+                int start = stackBuffer[stackBuffer.Count - 2];
+                stackBuffer.RemoveRange(stackBuffer.Count - 2, 2);
+
+                float maxDist = -1f;
+                int maxIndex = -1;
+                for (int i = start + 1; i < end; i++)
+                {
+                    float d = DistancePointSegment(pts[i], pts[start], pts[end]);
+                    if (d > maxDist)
+                    {
+                        maxDist = d;
+                        maxIndex = i;
+                    }
+                }
+                if (maxIndex < 0) continue;
+                bool split = maxDist > tolerance;
+                if (!split && maxAngle > 0f)
+                {
+                    // 区間の中での向きの変化が大きいなら、変化を半分ずつに分ける点で切る
+                    float turn = turnBuffer[end - 1] - turnBuffer[start];
+                    if (turn > maxAngle)
+                    {
+                        split = true;
+                        float half = turnBuffer[start] + turn * 0.5f;
+                        maxIndex = start + 1;
+                        while (maxIndex < end - 1 && turnBuffer[maxIndex] < half) maxIndex++;
+                    }
+                }
+                if (split)
+                {
+                    keepBuffer[maxIndex] = true;
+                    stackBuffer.Add(start);
+                    stackBuffer.Add(maxIndex);
+                    stackBuffer.Add(maxIndex);
+                    stackBuffer.Add(end);
+                }
+            }
+
+            simplifyTemp.Clear();
+            for (int i = 0; i < n; i++)
+            {
+                if (keepBuffer[i])
+                {
+                    simplifyTemp.Add(pts[i]);
+                }
+            }
+            pts.Clear();
+            pts.AddRange(simplifyTemp);
+        }
+
+        private static float DistancePointSegment(Vector3 p, Vector3 a, Vector3 b)
+        {
+            Vector3 ab = b - a;
+            float sq = ab.sqrMagnitude;
+            if (sq < 1e-14f)
+            {
+                return Vector3.Distance(p, a);
+            }
+            float t = Mathf.Clamp01(Vector3.Dot(p - a, ab) / sq);
+            return Vector3.Distance(p, a + ab * t);
+        }
+    }
+}
+#endif

@@ -1,0 +1,954 @@
+#if UNITY_EDITOR
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+namespace TokageWorks
+{
+    /// <summary>
+    /// 使いやすさを確かめるための、外からの操作の受け口。
+    /// 画面写真（Scene ビューとケーブル生成ウィンドウを 1 枚に並べたもの）を返し、その画像の座標でクリックなどを受け取る。
+    /// 本物のマウスカーソルは動かさず、キーも押さない。Unity の中でイベントを送るだけなので、窓が背面にあっても動く。
+    /// 命令は tools/ux-probe.ps1 が Temp/ux-cmd.json に書き、結果を Temp/ux-result.json で返す。
+    ///
+    /// 仕組み：命令は別のスレッドで受ける。ドロップダウンやダイアログが開いている間は Unity の本体が止まるので、
+    /// そのスレッドが Windows のメニューとダイアログを読んで、文字で返す。
+    /// </summary>
+    [InitializeOnLoad]
+    public static class UxProbe
+    {
+        private const string FILE_RESULT = "Temp/ux-result.json";
+        private const string FILE_LOG = "Temp/ux-log.jsonl";
+        private const string FOLDER_SHOTS = "Temp/ux-shots";
+
+        // 1 回の課題で使える操作の数（shot は数えない）
+        private const int STEP_LIMIT = 60;
+        // 画像の中の、Scene ビューとウィンドウのあいだのすきま（画素）
+        private const int GAP = 8;
+        // Unity の本体の窓の大きさ。画像の幅が 2000 画素を超えると、見る側で縮小されて座標がずれる
+        private const int MAIN_WIDTH = 1440;
+        private const int MAIN_HEIGHT = 960;
+        private static readonly Rect TOOL_WINDOW = new Rect(1500f, 60f, 440f, 900f);
+
+        [Serializable]
+        private class Command
+        {
+            public string id;
+            public string cmd;
+            public string[] args;
+        }
+
+        [Serializable]
+        private class Result
+        {
+            public string id;
+            public bool ok = true;
+            public string message = "";
+            public string image = "";
+            public string[] menu;
+            public string dialog = "";
+            public string[] buttons;
+            public int stepsLeft;
+        }
+
+        [Serializable]
+        private class LogLine
+        {
+            public string time;
+            public string run;
+            public int task;
+            public int step;
+            public string cmd;
+            public string[] args;
+            public bool ok;
+            public string message;
+            public string image;
+            public string[] menu;
+            public string dialog;
+        }
+
+        private class DialogInfo
+        {
+            public IntPtr window;
+            public string title = "";
+            public string text = "";
+            public List<string> labels = new List<string>();
+            public List<IntPtr> buttons = new List<IntPtr>();
+        }
+
+        private static readonly ConcurrentQueue<Action> mainQueue = new ConcurrentQueue<Action>();
+        private static Thread worker;
+        private static IntPtr mainWindow;
+        private static float pixelsPerPoint = 1f;
+
+        // 直前の画像の中での、Scene ビューとウィンドウの位置（画素）
+        private static Rect sceneRegion;
+        private static Rect toolRegion;
+        // 最後にクリックした位置（画像の座標）。次の画像に印を付ける
+        private static Vector2 lastClick = new Vector2(-1f, -1f);
+        // 最後にクリックした窓（文字を送る先）
+        private static EditorWindow lastTarget;
+        // ドロップダウンを開いたクリック（select で同じ所をもう一度押す）
+        private static Vector2 menuClick = new Vector2(-1f, -1f);
+        // 本体のスレッドに頼んだまま、ダイアログで止まっている仕事
+        private static ManualResetEventSlim pendingMain;
+
+        private static string run = "";
+        private static int task;
+        private static int steps;
+        private static int shotIndex;
+
+        // スクリプトを読み込み直しても、前の世代のスレッドは自動では止まらない（残ると、命令を横取りして応答が返らなくなる）。
+        // 読み込み直す前に、自分で止める
+        private static volatile bool stopping;
+        // 万一残っても横取りされないよう、命令のファイル名に世代の印を入れる（印は Temp/ux-alive.txt に書く）
+        private static readonly string generation = Guid.NewGuid().ToString("N").Substring(0, 6);
+        private static readonly string FILE_COMMAND = "Temp/ux-in-" + generation + ".json";
+
+        static UxProbe()
+        {
+            AssemblyReloadEvents.beforeAssemblyReload += () =>
+            {
+                stopping = true;
+                if (worker != null) worker.Join(1000);
+            };
+            EditorApplication.update += Pump;
+            worker = new Thread(Loop) { IsBackground = true, Name = "CableUxProbe" };
+            worker.Start();
+        }
+
+        private static double nextBeat;
+
+        private static void Pump()
+        {
+            // 外から、受け口が生きているかを見るための印
+            if (EditorApplication.timeSinceStartup >= nextBeat)
+            {
+                nextBeat = EditorApplication.timeSinceStartup + 1.0;
+                try { File.WriteAllText("Temp/ux-alive.txt", generation + " main queue=" + mainQueue.Count + " " + DateTime.Now.ToString("HH:mm:ss")); }
+                catch (IOException) { }
+            }
+            Action job;
+            while (mainQueue.TryDequeue(out job)) job();
+        }
+
+        // ---------- 命令を受ける（別のスレッド） ----------
+
+        private static void Loop()
+        {
+            while (true)
+            {
+                Thread.Sleep(80);
+                if (stopping) return;
+                try
+                {
+                    File.WriteAllText("Temp/ux-worker.txt", generation + " worker " + DateTime.Now.ToString("HH:mm:ss"));
+                    if (!File.Exists(FILE_COMMAND)) continue;
+                    string text = File.ReadAllText(FILE_COMMAND, Encoding.UTF8);
+                    File.Delete(FILE_COMMAND);
+                    Command command = JsonUtility.FromJson<Command>(text);
+                    if (command == null || string.IsNullOrEmpty(command.cmd)) continue;
+                    if (command.args == null) command.args = new string[0];
+                    Result result;
+                    try
+                    {
+                        result = Handle(command);
+                    }
+                    catch (Exception e)
+                    {
+                        result = new Result { ok = false, message = "エラー: " + e.Message };
+                    }
+                    result.id = command.id;
+                    result.stepsLeft = Mathf.Max(0, STEP_LIMIT - steps);
+                    WriteLog(command, result);
+                    string temp = FILE_RESULT + ".tmp";
+                    File.WriteAllText(temp, JsonUtility.ToJson(result), new UTF8Encoding(false));
+                    if (File.Exists(FILE_RESULT)) File.Delete(FILE_RESULT);
+                    File.Move(temp, FILE_RESULT);
+                }
+                catch (ThreadAbortException)
+                {
+                    return;
+                }
+                catch (IOException)
+                {
+                    // 書いている途中。次の回で読む
+                }
+                catch (Exception e)
+                {
+                    Debug.LogException(e);
+                }
+            }
+        }
+
+        private static void WriteLog(Command command, Result result)
+        {
+            var line = new LogLine
+            {
+                time = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff"),
+                run = run,
+                task = task,
+                step = steps,
+                cmd = command.cmd,
+                args = command.args,
+                ok = result.ok,
+                message = result.message,
+                image = result.image,
+                menu = result.menu,
+                dialog = result.dialog,
+            };
+            File.AppendAllText(FILE_LOG, JsonUtility.ToJson(line) + "\n", new UTF8Encoding(false));
+        }
+
+        private static Result Handle(Command command)
+        {
+            string cmd = command.cmd;
+            string[] a = command.args;
+
+            // 進行役だけが使う命令
+            if (cmd == "reset")
+            {
+                task = a.Length > 0 ? int.Parse(a[0]) : 1;
+                run = a.Length > 1 ? a[1] : "";
+                steps = 0;
+                CloseDialogs();
+                RunMain(() => ResetTask(task), false);
+                Thread.Sleep(500);
+                return Shot(new Result { message = "課題 " + task + " の始まりの状態にしました。" });
+            }
+            if (cmd == "status") return new Result { message = RunMainValue(Status) };
+
+            // ダイアログが開いている間は、答えるまでほかの操作はできない
+            DialogInfo dialog = FindDialog();
+            if (cmd == "dialog")
+            {
+                if (dialog == null) return new Result { ok = false, message = "ダイアログは開いていません。" };
+                string label = a.Length > 0 ? a[0] : "";
+                int index = dialog.labels.IndexOf(label);
+                if (index < 0) return DialogResult(dialog, false, "そのボタンはありません: " + label);
+                steps++;
+                PostMessage(dialog.buttons[index], BM_CLICK, IntPtr.Zero, IntPtr.Zero);
+                ManualResetEventSlim waiting = pendingMain;
+                pendingMain = null;
+                return WaitMain(waiting, new Result { message = "「" + label + "」を押しました。" });
+            }
+            if (dialog != null) return DialogResult(dialog, cmd == "shot", "ダイアログが開いています。dialog <ボタンの名前> で答えてください。");
+
+            if (cmd == "shot") return Shot(new Result());
+
+            if (steps >= STEP_LIMIT) return new Result { ok = false, message = "操作の上限（" + STEP_LIMIT + " 回）に達しました。ここまでの結果を報告してください。" };
+            steps++;
+
+            switch (cmd)
+            {
+                case "click":
+                {
+                    Vector2 point = new Vector2(Number(a, 0), Number(a, 1));
+                    menuClick = point;
+                    return Act(() => Click(point), -1);
+                }
+                case "select":
+                {
+                    if (menuClick.x < 0f) return new Result { ok = false, message = "先に、ドロップダウンを click で開いてください。" };
+                    int index = (int)Number(a, 0);
+                    Vector2 point = menuClick;
+                    return Act(() => Click(point), index);
+                }
+                case "drag":
+                {
+                    Vector2 from = new Vector2(Number(a, 0), Number(a, 1));
+                    Vector2 to = new Vector2(Number(a, 2), Number(a, 3));
+                    return Act(() => Drag(from, to), -1);
+                }
+                case "type":
+                {
+                    string text = a.Length > 0 ? a[0] : "";
+                    return Act(() => TypeText(text), -1);
+                }
+                case "scroll":
+                {
+                    Vector2 point = new Vector2(Number(a, 0), Number(a, 1));
+                    float amount = Number(a, 2);
+                    return Act(() => Scroll(point, amount), -1);
+                }
+                case "view":
+                {
+                    string kind = a.Length > 0 ? a[0] : "";
+                    float x = Number(a, 1);
+                    float y = Number(a, 2);
+                    return Act(() => MoveView(kind, x, y), -1);
+                }
+            }
+            steps--;
+            return new Result { ok = false, message = "分からない命令です: " + cmd };
+        }
+
+        private static float Number(string[] args, int index)
+        {
+            if (index >= args.Length) return 0f;
+            float value;
+            return float.TryParse(args[index], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out value) ? value : 0f;
+        }
+
+        /// <summary>操作を 1 つ行い、そのあとの画面を返す。select が 0 以上なら、開いたドロップダウンからその番号を選ぶ</summary>
+        private static Result Act(Action action, int select)
+        {
+            var done = new ManualResetEventSlim(false);
+            Exception error = null;
+            mainQueue.Enqueue(() =>
+            {
+                try { action(); }
+                catch (Exception e) { error = e; }
+                done.Set();
+            });
+
+            var result = new Result();
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            bool menuHandled = false;
+            while (!done.Wait(30))
+            {
+                if (stopping) return new Result { ok = false, message = "Unity がスクリプトを読み込み直しています。少し待ってやり直してください。" };
+                IntPtr popup, menu;
+                if (!menuHandled && FindPopupMenu(out popup, out menu))
+                {
+                    menuHandled = true;
+                    Thread.Sleep(120);
+                    List<int> indices;
+                    string[] items = ReadMenu(menu, out indices);
+                    if (select >= 0 && select < indices.Count)
+                    {
+                        // 番号の項目を選ぶ。メニューの窓にだけ届く知らせで、OS のキー入力は合成しない
+                        PostMessage(popup, MN_SELECTITEM, new IntPtr(indices[select]), IntPtr.Zero);
+                        Thread.Sleep(60);
+                        PostMessage(popup, WM_KEYDOWN, new IntPtr(VK_RETURN), IntPtr.Zero);
+                        result.message = "「" + items[select].Substring(items[select].IndexOf(' ') + 1) + "」を選びました。";
+                    }
+                    else
+                    {
+                        // 一覧を文字で返して、メニューは閉じる（開いたままだと Unity が止まる）
+                        PostMessage(popup, WM_KEYDOWN, new IntPtr(VK_ESCAPE), IntPtr.Zero);
+                        result.menu = items;
+                        result.message = select >= 0
+                            ? "その番号はありません。一覧から番号を選び直してください。"
+                            : "ドロップダウンです。選ぶには select <番号> を使ってください。";
+                        if (select >= 0) result.ok = false;
+                    }
+                    continue;
+                }
+                DialogInfo dialog = FindDialog();
+                if (dialog != null)
+                {
+                    // 本体はダイアログが閉じるまで止まる。仕事は残したまま、ダイアログの中身を返す
+                    pendingMain = done;
+                    return DialogResult(dialog, true, "ダイアログが開きました。dialog <ボタンの名前> で答えてください。");
+                }
+                if (watch.Elapsed.TotalSeconds > 90) return new Result { ok = false, message = "Unity が応答しません。" };
+            }
+            if (error != null) return new Result { ok = false, message = "エラー: " + error.Message };
+            // なじませる計算のように、あとから画面が変わるものを少し待つ
+            Thread.Sleep(250);
+            RunMain(WaitIdle, true);
+            return Shot(result);
+        }
+
+        /// <summary>ダイアログのあとに残っていた仕事が終わるのを待って、画面を返す</summary>
+        private static Result WaitMain(ManualResetEventSlim waiting, Result result)
+        {
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            while (true)
+            {
+                if (waiting == null || waiting.Wait(50))
+                {
+                    if (FindDialog() == null) break;
+                }
+                DialogInfo dialog = FindDialog();
+                if (dialog != null && watch.Elapsed.TotalSeconds > 0.5)
+                {
+                    pendingMain = waiting;
+                    return DialogResult(dialog, true, result.message + " 続けてダイアログが開きました。dialog <ボタンの名前> で答えてください。");
+                }
+                if (watch.Elapsed.TotalSeconds > 120) return new Result { ok = false, message = "Unity が応答しません。" };
+            }
+            Thread.Sleep(300);
+            RunMain(WaitIdle, true);
+            return Shot(result);
+        }
+
+        private static Result DialogResult(DialogInfo dialog, bool ok, string message)
+        {
+            return new Result
+            {
+                ok = ok,
+                message = message,
+                dialog = (dialog.title + "\n" + dialog.text).Trim(),
+                buttons = dialog.labels.ToArray(),
+            };
+        }
+
+        private static Result Shot(Result result)
+        {
+            string path = null;
+            RunMain(() => path = SaveShot(), true);
+            result.image = path ?? "";
+            if (path == null)
+            {
+                result.ok = false;
+                result.message += " 画面を撮れませんでした。";
+            }
+            return result;
+        }
+
+        private static void RunMain(Action action, bool quiet)
+        {
+            var done = new ManualResetEventSlim(false);
+            Exception error = null;
+            mainQueue.Enqueue(() =>
+            {
+                try { action(); }
+                catch (Exception e) { error = e; }
+                done.Set();
+            });
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            while (!done.Wait(50))
+            {
+                if (stopping) throw new Exception("Unity がスクリプトを読み込み直しています。少し待ってやり直してください。");
+                if (watch.Elapsed.TotalSeconds > 120) throw new Exception("Unity が応答しません。");
+            }
+            if (error != null)
+            {
+                if (quiet) Debug.LogException(error);
+                else throw error;
+            }
+        }
+
+        private static string RunMainValue(Func<string> func)
+        {
+            string value = "";
+            RunMain(() => value = func(), false);
+            return value;
+        }
+
+        // ---------- 画面を撮る（本体のスレッド） ----------
+
+        private static SceneView GetSceneView()
+        {
+            SceneView view = SceneView.lastActiveSceneView;
+            if (view == null) view = EditorWindow.GetWindow<SceneView>();
+            return view;
+        }
+
+        private static CableGeneratorWindow FindTool()
+        {
+            CableGeneratorWindow[] windows = Resources.FindObjectsOfTypeAll<CableGeneratorWindow>();
+            return windows.Length > 0 ? windows[0] : null;
+        }
+
+        private static Color32[] Grab(EditorWindow window, out int width, out int height)
+        {
+            const BindingFlags FLAGS = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+            object parent = typeof(EditorWindow).GetField("m_Parent", FLAGS).GetValue(window);
+            Type type = parent.GetType();
+            MethodInfo repaint = type.GetMethod("RepaintImmediately", FLAGS);
+            repaint.Invoke(parent, null);
+            repaint.Invoke(parent, null);
+            Rect rect = (Rect)type.GetProperty("position", FLAGS).GetValue(parent);
+            width = Mathf.RoundToInt(rect.width * pixelsPerPoint);
+            height = Mathf.RoundToInt(rect.height * pixelsPerPoint);
+            var target = new RenderTexture(width, height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            type.GetMethod("GrabPixels", FLAGS).Invoke(parent, new object[] { target, new Rect(0, 0, width, height) });
+            RenderTexture previous = RenderTexture.active;
+            RenderTexture.active = target;
+            var texture = new Texture2D(width, height, TextureFormat.RGB24, false);
+            texture.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+            texture.Apply();
+            RenderTexture.active = previous;
+            Color32[] pixels = texture.GetPixels32();
+            UnityEngine.Object.DestroyImmediate(texture);
+            target.Release();
+            UnityEngine.Object.DestroyImmediate(target);
+            return pixels;
+        }
+
+        /// <summary>Scene ビュー（左）とウィンドウ（右）を 1 枚に並べて保存する。戻り値はファイルの場所</summary>
+        private static string SaveShot()
+        {
+            pixelsPerPoint = EditorGUIUtility.pixelsPerPoint;
+            SceneView scene = GetSceneView();
+            CableGeneratorWindow tool = FindTool();
+            int sw, sh, tw = 0, th = 0;
+            Color32[] scenePixels = Grab(scene, out sw, out sh);
+            Color32[] toolPixels = tool != null ? Grab(tool, out tw, out th) : null;
+
+            int width = sw + (tool != null ? GAP + tw : 0);
+            int height = Mathf.Max(sh, th);
+            var canvas = new Color32[width * height];
+            var background = new Color32(20, 20, 20, 255);
+            for (int i = 0; i < canvas.Length; i++) canvas[i] = background;
+
+            Blit(scenePixels, sw, sh, canvas, width, height, 0);
+            if (tool != null) Blit(toolPixels, tw, th, canvas, width, height, sw + GAP);
+            sceneRegion = new Rect(0, 0, sw, sh);
+            toolRegion = tool != null ? new Rect(sw + GAP, 0, tw, th) : new Rect(-1, -1, 0, 0);
+
+            if (lastClick.x >= 0f) DrawCross(canvas, width, height, Mathf.RoundToInt(lastClick.x), Mathf.RoundToInt(lastClick.y));
+
+            var texture = new Texture2D(width, height, TextureFormat.RGB24, false);
+            texture.SetPixels32(canvas);
+            texture.Apply();
+            Directory.CreateDirectory(FOLDER_SHOTS);
+            shotIndex++;
+            string path = Path.GetFullPath(FOLDER_SHOTS + "/" + (string.IsNullOrEmpty(run) ? "run" : run) + "_t" + task + "_" + shotIndex.ToString("0000") + ".png");
+            File.WriteAllBytes(path, texture.EncodeToPNG());
+            UnityEngine.Object.DestroyImmediate(texture);
+            return path.Replace('\\', '/');
+        }
+
+        private static void Blit(Color32[] source, int sw, int sh, Color32[] canvas, int width, int height, int offsetX)
+        {
+            for (int y = 0; y < sh; y++)
+            {
+                // 取り込んだ画素は上の行から、canvas（Texture2D）は下の行から並ぶ。上端をそろえて置く
+                Array.Copy(source, y * sw, canvas, (height - 1 - y) * width + offsetX, sw);
+            }
+        }
+
+        /// <summary>直前にクリックした所に、赤い十字を描く（x, y は画像の左上から）</summary>
+        private static void DrawCross(Color32[] canvas, int width, int height, int x, int y)
+        {
+            var red = new Color32(255, 40, 40, 255);
+            for (int d = -9; d <= 9; d++)
+            {
+                if (Mathf.Abs(d) < 3) continue;
+                Plot(canvas, width, height, x + d, y, red);
+                Plot(canvas, width, height, x, y + d, red);
+            }
+        }
+
+        private static void Plot(Color32[] canvas, int width, int height, int x, int y, Color32 color)
+        {
+            if (x < 0 || y < 0 || x >= width || y >= height) return;
+            canvas[(height - 1 - y) * width + x] = color;
+        }
+
+        // ---------- 操作を送る（本体のスレッド） ----------
+
+        /// <summary>画像の座標から、送り先の窓と、その窓の中の位置を求める</summary>
+        private static EditorWindow Target(Vector2 point, out Vector2 local)
+        {
+            if (toolRegion.Contains(point))
+            {
+                local = (point - toolRegion.position) / pixelsPerPoint;
+                return FindTool();
+            }
+            if (sceneRegion.Contains(point))
+            {
+                local = (point - sceneRegion.position) / pixelsPerPoint;
+                return GetSceneView();
+            }
+            local = Vector2.zero;
+            return null;
+        }
+
+        private static void Click(Vector2 point)
+        {
+            Vector2 local;
+            EditorWindow window = Target(point, out local);
+            if (window == null) throw new Exception("その位置には何もありません（画像の外か、すきま）。");
+            lastClick = point;
+            lastTarget = window;
+            window.SendEvent(new Event { type = EventType.MouseMove, mousePosition = local });
+            window.SendEvent(new Event { type = EventType.MouseDown, mousePosition = local, button = 0, clickCount = 1 });
+            window.SendEvent(new Event { type = EventType.MouseUp, mousePosition = local, button = 0, clickCount = 1 });
+            window.Repaint();
+        }
+
+        private static void Drag(Vector2 from, Vector2 to)
+        {
+            Vector2 start;
+            EditorWindow window = Target(from, out start);
+            if (window == null) throw new Exception("その位置には何もありません（画像の外か、すきま）。");
+            Vector2 end = start + (to - from) / pixelsPerPoint;
+            lastClick = to;
+            lastTarget = window;
+            window.SendEvent(new Event { type = EventType.MouseMove, mousePosition = start });
+            window.SendEvent(new Event { type = EventType.MouseDown, mousePosition = start, button = 0, clickCount = 1 });
+            const int COUNT = 8;
+            Vector2 previous = start;
+            for (int i = 1; i <= COUNT; i++)
+            {
+                Vector2 now = Vector2.Lerp(start, end, i / (float)COUNT);
+                window.SendEvent(new Event { type = EventType.MouseDrag, mousePosition = now, delta = now - previous, button = 0 });
+                previous = now;
+            }
+            window.SendEvent(new Event { type = EventType.MouseUp, mousePosition = end, button = 0 });
+            window.Repaint();
+        }
+
+        /// <summary>フォーカスのある欄の中身を、text に置き換える</summary>
+        private static void TypeText(string text)
+        {
+            EditorWindow window = lastTarget;
+            if (window == null) throw new Exception("先に、入力する欄を click してください。");
+            window.SendEvent(new Event { type = EventType.KeyDown, keyCode = KeyCode.A, modifiers = EventModifiers.Control });
+            window.SendEvent(new Event { type = EventType.ExecuteCommand, commandName = "SelectAll" });
+            foreach (char c in text)
+            {
+                window.SendEvent(new Event { type = EventType.KeyDown, character = c });
+            }
+            window.SendEvent(new Event { type = EventType.KeyDown, keyCode = KeyCode.Return, character = '\n' });
+            window.Repaint();
+        }
+
+        private static void Scroll(Vector2 point, float amount)
+        {
+            Vector2 local;
+            EditorWindow window = Target(point, out local);
+            if (window == null) throw new Exception("その位置には何もありません（画像の外か、すきま）。");
+            window.SendEvent(new Event { type = EventType.ScrollWheel, mousePosition = local, delta = new Vector2(0f, amount) });
+            window.Repaint();
+        }
+
+        private static void MoveView(string kind, float x, float y)
+        {
+            SceneView view = GetSceneView();
+            Vector3 pivot = view.pivot;
+            Quaternion rotation = view.rotation;
+            float size = view.size;
+            switch (kind)
+            {
+                case "orbit":
+                {
+                    Vector3 euler = rotation.eulerAngles;
+                    float pitch = euler.x > 180f ? euler.x - 360f : euler.x;
+                    pitch = Mathf.Clamp(pitch + y, -89f, 89f);
+                    rotation = Quaternion.Euler(pitch, euler.y + x, 0f);
+                    break;
+                }
+                case "zoom":
+                    if (x <= 0f) throw new Exception("zoom の倍率は 0 より大きくしてください（2 で 2 倍に寄る）。");
+                    size = Mathf.Clamp(size / x, 0.05f, 50f);
+                    break;
+                case "pan":
+                    pivot += rotation * new Vector3(x, y, 0f);
+                    break;
+                default:
+                    throw new Exception("view は orbit・zoom・pan のどれかです。");
+            }
+            view.LookAtDirect(pivot, rotation, size);
+            view.Repaint();
+        }
+
+        /// <summary>なじませる計算が動いていれば、終わるまで待つ（本体のスレッドで、計算を進めながら）</summary>
+        private static void WaitIdle()
+        {
+            // 計算は EditorApplication.update で進むので、ここでは待てない。画面を撮る前に描き直すだけにする
+            CableGeneratorWindow tool = FindTool();
+            if (tool != null) tool.Repaint();
+            GetSceneView().Repaint();
+        }
+
+        // ---------- 課題の準備（本体のスレッド） ----------
+
+        private static void ResetTask(int number)
+        {
+            mainWindow = FindMainWindow();
+            pixelsPerPoint = EditorGUIUtility.pixelsPerPoint;
+            // 前面には出さない
+            ShowWindow(mainWindow, SW_SHOWNOACTIVATE);
+            SetWindowPos(mainWindow, IntPtr.Zero, 0, 0, MAIN_WIDTH, MAIN_HEIGHT, SWP_NOZORDER | SWP_NOACTIVATE);
+
+            foreach (CableGeneratorWindow window in Resources.FindObjectsOfTypeAll<CableGeneratorWindow>()) window.Close();
+            EditorSceneManager.OpenScene(DemoSceneBuilder.SCENE_PATH, OpenSceneMode.Single);
+            if (AssetDatabase.IsValidFolder(CableAssetBaker.DEFAULT_FOLDER)) AssetDatabase.DeleteAsset(CableAssetBaker.DEFAULT_FOLDER);
+            if (Directory.Exists(CableBackup.RootFolder)) Directory.Delete(CableBackup.RootFolder, true);
+            Selection.activeObject = null;
+            Tools.current = Tool.Move;
+            CableMaterialLibrary.Selected = CableMaterialKind.Auto;
+            lastClick = new Vector2(-1f, -1f);
+            menuClick = new Vector2(-1f, -1f);
+            lastTarget = null;
+
+            SceneView view = GetSceneView();
+            if (!view.maximized) view.maximized = true;
+            view.in2DMode = false;
+            view.orthographic = false;
+            view.sceneLighting = true;
+            view.drawGizmos = true;
+            view.showGrid = false;
+
+            foreach (GameObject root in EditorSceneManager.GetActiveScene().GetRootGameObjects())
+            {
+                if (root.name == DemoSceneBuilder.STAND) root.SetActive(number == 2);
+            }
+            Physics.SyncTransforms();
+
+            switch (number)
+            {
+                case 2:
+                    view.LookAtDirect(new Vector3(1.10f, 0.85f, 0.60f), Quaternion.Euler(18f, 200f, 0f), 1.25f);
+                    break;
+                case 3:
+                    BuildCables();
+                    GameObject mixer = GameObject.Find(DemoSceneBuilder.MIXER);
+                    mixer.transform.position += new Vector3(-0.16f, 0f, 0f);
+                    Physics.SyncTransforms();
+                    view.LookAtDirect(new Vector3(-0.22f, 0.40f, 0.45f), Quaternion.Euler(27f, 200f, 0f), 0.98f);
+                    break;
+                default:
+                    view.LookAtDirect(new Vector3(0.00f, 0.68f, 0.15f), Quaternion.Euler(24f, 198f, 0f), 0.80f);
+                    break;
+            }
+
+            // ウィンドウは開いた状態から始める（メニューは外から操作できないため）
+            CableGeneratorWindow.Open();
+            CableGeneratorWindow tool = FindTool();
+            if (tool != null)
+            {
+                tool.position = new Rect(TOOL_WINDOW.x / pixelsPerPoint, TOOL_WINDOW.y / pixelsPerPoint,
+                    TOOL_WINDOW.width / pixelsPerPoint, TOOL_WINDOW.height / pixelsPerPoint);
+                tool.Repaint();
+            }
+            view.Repaint();
+        }
+
+        /// <summary>つなぐ先を指定した RCA ケーブルと電源ケーブルを作っておく（課題 3）</summary>
+        private static void BuildCables()
+        {
+            var list = new[]
+            {
+                new CableConnection
+                {
+                    name = "Cable",
+                    fromPath = DemoSceneBuilder.PLAYER + "/" + DemoSceneBuilder.PORT_PLAYER_OUT,
+                    toPath = DemoSceneBuilder.MIXER + "/" + DemoSceneBuilder.PORT_MIXER_IN,
+                    preset = "RCA ケーブル",
+                    slack = 0.35f,
+                    seed = 4,
+                },
+                new CableConnection
+                {
+                    name = "Cable_Power",
+                    fromPath = DemoSceneBuilder.STRIP + "/" + DemoSceneBuilder.PORT_STRIP,
+                    toPath = DemoSceneBuilder.MIXER + "/" + DemoSceneBuilder.PORT_MIXER_POWER,
+                    preset = "機材の電源ケーブル",
+                    slack = 0.25f,
+                    seed = 7,
+                },
+            };
+            string log = CableAutoRouter.ConnectAll(list, CableAssetBaker.DEFAULT_FOLDER, null, true);
+            if (log.Contains("失敗")) throw new Exception("ケーブルを用意できません: " + log);
+            Selection.activeObject = null;
+        }
+
+        /// <summary>成否の判定に使う、今の状態（保存済みのケーブルと、作りかけのケーブル）</summary>
+        private static string Status()
+        {
+            var text = new StringBuilder();
+            text.AppendLine("run=" + run + " task=" + task + " steps=" + steps);
+            foreach (string name in new[] { DemoSceneBuilder.PORT_PLAYER_OUT, DemoSceneBuilder.PORT_MIXER_IN, DemoSceneBuilder.PORT_MIXER_POWER, DemoSceneBuilder.PORT_STRIP })
+            {
+                GameObject port = GameObject.Find(name);
+                if (port != null) text.AppendLine("port " + name + " " + port.transform.position.ToString("F3"));
+            }
+            text.AppendLine("inlet " + DemoSceneBuilder.STAND_INLET.ToString("F3"));
+
+            int count = 0;
+            foreach (MeshFilter filter in UnityEngine.Object.FindObjectsOfType<MeshFilter>())
+            {
+                if (filter.sharedMesh == null) continue;
+                string path = AssetDatabase.GetAssetPath(filter.sharedMesh);
+                if (string.IsNullOrEmpty(path)) continue;
+                var data = AssetDatabase.LoadAssetAtPath<CableData>(path);
+                if (data == null || data.controlPoints.Count < 2) continue;
+                count++;
+                Matrix4x4 m = filter.transform.localToWorldMatrix;
+                int wraps = 0;
+                foreach (CableControlPoint cp in data.controlPoints) if (cp.wrap) wraps++;
+                text.AppendLine("saved " + filter.name + " type-diameter=" + data.settings.diameter.ToString("F4") +
+                    " start=" + m.MultiplyPoint3x4(data.controlPoints[0].position).ToString("F3") +
+                    " end=" + m.MultiplyPoint3x4(data.controlPoints[data.controlPoints.Count - 1].position).ToString("F3") +
+                    " points=" + data.controlPoints.Count + " wraps=" + wraps +
+                    " length=" + data.settings.cableLength.ToString("F2") +
+                    " connectors=" + data.settings.startConnector + "/" + data.settings.endConnector +
+                    " from=" + data.fromPath + " to=" + data.toPath);
+            }
+            text.AppendLine("savedCount=" + count);
+
+            CableGeneratorWindow tool = FindTool();
+            if (tool != null)
+            {
+                const BindingFlags FLAGS = BindingFlags.Instance | BindingFlags.NonPublic;
+                object stage = typeof(CableGeneratorWindow).GetField("stage", FLAGS).GetValue(tool);
+                var working = typeof(CableGeneratorWindow).GetField("working", FLAGS).GetValue(tool) as CableData;
+                text.Append("window stage=" + stage);
+                if (working != null)
+                {
+                    int wraps = 0;
+                    foreach (CableControlPoint cp in working.controlPoints) if (cp.wrap) wraps++;
+                    text.Append(" points=" + working.controlPoints.Count + " wraps=" + wraps + " hasShape=" + working.HasShape);
+                }
+                text.AppendLine();
+            }
+            return text.ToString();
+        }
+
+        // ---------- Windows のメニューとダイアログ（どのスレッドからでも） ----------
+
+        private static IntPtr FindMainWindow()
+        {
+            IntPtr found = IntPtr.Zero;
+            uint self = (uint)System.Diagnostics.Process.GetCurrentProcess().Id;
+            EnumWindows((handle, param) =>
+            {
+                uint pid;
+                GetWindowThreadProcessId(handle, out pid);
+                if (pid != self || !IsWindowVisible(handle) || GetMenu(handle) == IntPtr.Zero) return true;
+                found = handle;
+                return false;
+            }, IntPtr.Zero);
+            return found != IntPtr.Zero ? found : System.Diagnostics.Process.GetCurrentProcess().MainWindowHandle;
+        }
+
+        private static bool FindPopupMenu(out IntPtr window, out IntPtr menu)
+        {
+            IntPtr foundWindow = IntPtr.Zero;
+            IntPtr foundMenu = IntPtr.Zero;
+            uint self = (uint)System.Diagnostics.Process.GetCurrentProcess().Id;
+            var name = new StringBuilder(64);
+            EnumWindows((handle, param) =>
+            {
+                uint pid;
+                GetWindowThreadProcessId(handle, out pid);
+                if (pid != self || !IsWindowVisible(handle)) return true;
+                name.Length = 0;
+                GetClassName(handle, name, name.Capacity);
+                if (name.ToString() != "#32768") return true;
+                IntPtr h = SendMessage(handle, MN_GETHMENU, IntPtr.Zero, IntPtr.Zero);
+                if (h == IntPtr.Zero) return true;
+                foundWindow = handle;
+                foundMenu = h;
+                return false;
+            }, IntPtr.Zero);
+            window = foundWindow;
+            menu = foundMenu;
+            return foundMenu != IntPtr.Zero;
+        }
+
+        /// <summary>メニューの項目を「番号 名前」で返す。区切り線は飛ばす。indices は、番号からメニューの中の位置への対応</summary>
+        private static string[] ReadMenu(IntPtr menu, out List<int> indices)
+        {
+            indices = new List<int>();
+            var items = new List<string>();
+            int count = GetMenuItemCount(menu);
+            var text = new StringBuilder(256);
+            for (int i = 0; i < count; i++)
+            {
+                text.Length = 0;
+                GetMenuString(menu, (uint)i, text, text.Capacity, MF_BYPOSITION);
+                string label = text.ToString().Replace("&", "");
+                if (label.Length == 0) continue;
+                uint state = GetMenuState(menu, (uint)i, MF_BYPOSITION);
+                bool check = state != 0xFFFFFFFF && (state & MF_CHECKED) != 0;
+                items.Add(indices.Count + " " + label + (check ? "（選択中）" : ""));
+                indices.Add(i);
+            }
+            return items.ToArray();
+        }
+
+        private static DialogInfo FindDialog()
+        {
+            DialogInfo found = null;
+            uint self = (uint)System.Diagnostics.Process.GetCurrentProcess().Id;
+            var name = new StringBuilder(64);
+            var text = new StringBuilder(2048);
+            EnumWindows((handle, param) =>
+            {
+                uint pid;
+                GetWindowThreadProcessId(handle, out pid);
+                if (pid != self || !IsWindowVisible(handle)) return true;
+                name.Length = 0;
+                GetClassName(handle, name, name.Capacity);
+                if (name.ToString() != "#32770") return true;
+                var info = new DialogInfo { window = handle };
+                text.Length = 0;
+                GetWindowText(handle, text, text.Capacity);
+                info.title = text.ToString();
+                EnumChildWindows(handle, (child, p) =>
+                {
+                    name.Length = 0;
+                    GetClassName(child, name, name.Capacity);
+                    text.Length = 0;
+                    GetWindowText(child, text, text.Capacity);
+                    string label = text.ToString().Replace("&", "");
+                    if (label.Length == 0) return true;
+                    if (name.ToString() == "Button")
+                    {
+                        info.labels.Add(label);
+                        info.buttons.Add(child);
+                    }
+                    else
+                    {
+                        info.text += (info.text.Length > 0 ? "\n" : "") + label;
+                    }
+                    return true;
+                }, IntPtr.Zero);
+                if (info.buttons.Count == 0) return true;
+                found = info;
+                return false;
+            }, IntPtr.Zero);
+            return found;
+        }
+
+        /// <summary>開いたままのダイアログを閉じる（課題を作り直す前。最後のボタン＝たいてい「やめる」側を押す）</summary>
+        private static void CloseDialogs()
+        {
+            for (int i = 0; i < 5; i++)
+            {
+                DialogInfo dialog = FindDialog();
+                if (dialog == null) break;
+                PostMessage(dialog.window, WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
+                Thread.Sleep(400);
+            }
+            pendingMain = null;
+        }
+
+        private const uint MF_BYPOSITION = 0x0400;
+        private const uint MF_CHECKED = 0x0008;
+        private const uint MN_GETHMENU = 0x01E1;
+        private const uint MN_SELECTITEM = 0x01E5;
+        private const uint WM_KEYDOWN = 0x0100;
+        private const uint WM_CLOSE = 0x0010;
+        private const uint BM_CLICK = 0x00F5;
+        private const int VK_RETURN = 0x0D;
+        private const int VK_ESCAPE = 0x1B;
+        private const int SW_SHOWNOACTIVATE = 4;
+        private const uint SWP_NOZORDER = 0x0004;
+        private const uint SWP_NOACTIVATE = 0x0010;
+
+        private delegate bool EnumWindowsProc(IntPtr handle, IntPtr param);
+
+        [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
+        [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr window, int command);
+        [DllImport("user32.dll")] private static extern IntPtr GetMenu(IntPtr window);
+        [DllImport("user32.dll")] private static extern int GetMenuItemCount(IntPtr menu);
+        [DllImport("user32.dll")] private static extern uint GetMenuState(IntPtr menu, uint item, uint flags);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetMenuString(IntPtr menu, uint item, StringBuilder text, int max, uint flags);
+        [DllImport("user32.dll")] private static extern bool EnumWindows(EnumWindowsProc callback, IntPtr param);
+        [DllImport("user32.dll")] private static extern bool EnumChildWindows(IntPtr parent, EnumWindowsProc callback, IntPtr param);
+        [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
+        [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr window);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr window, StringBuilder name, int max);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr window, StringBuilder text, int max);
+        [DllImport("user32.dll")] private static extern IntPtr SendMessage(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
+        [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
+    }
+}
+#endif

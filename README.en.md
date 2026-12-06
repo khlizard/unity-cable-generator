@@ -1,0 +1,82 @@
+# Procedural Cable Generator
+
+A Unity editor tool that creates cables which sag naturally over floors and desks. Click the two ends, let gravity and collision settle the shape, and save it as a mesh.
+
+[日本語](README.md) | English
+
+![An RCA cable lying on the floor](Packages/works.tokage.cable-generator/Manual/Images~/quick_result.jpg)
+
+After saving, only a MeshFilter and a MeshRenderer stay in the scene. No custom components or scripts are left behind, so the cables work in VRChat worlds as they are.
+
+The window and the manual are in Japanese. This page gives the Japanese button labels next to their English meaning.
+
+## Requirements
+
+- Unity 2022.3
+- Built-in Render Pipeline (the bundled materials use the Standard shader)
+
+No other packages are needed. It also works in projects without the VRChat SDK.
+
+If your project has the VRC Light Volumes or Mochie shaders, you can choose materials that use them from "マテリアル" (Material) on the first screen of the window.
+
+## Installation
+
+Use any one of these. Each of them installs the tool to `Packages/works.tokage.cable-generator`.
+
+| Method | Steps |
+|---|---|
+| VCC (VRChat Creator Companion, ALCOM) | Add the listing `https://khlizard.github.io/unity-cable-generator/index.json`, then add "Procedural Cable Generator" on the project's manage screen |
+| unitypackage | Download the `.unitypackage` from [Releases](https://github.com/khlizard/unity-cable-generator/releases) and drag it into the Unity window |
+| Unity Package Manager | Enter `https://github.com/khlizard/unity-cable-generator.git?path=/Packages/works.tokage.cable-generator` in "Add package from git URL" |
+
+## Usage
+
+1. Open `Tools > TokageWorks > Cable Generator` from the Unity menu
+2. Press "＋ 新しいケーブルを作る" (Create a new cable) and choose the cable type from "種類" (Type)
+3. Click the start point and the end point in the Scene view
+4. Press "なじませる" (Settle), and when the shape has settled, press "保存" (Save)
+
+Meshes are saved to `Assets/GeneratedCables`. To change a saved cable, press "編集" (Edit) in the list in the window.
+
+Other buttons you will use often:
+
+| Label | Meaning |
+|---|---|
+| きれいめ / 無造作 / 束ねて置く | Layout style: Tidy / Casual / Bundled |
+| 別の形にする | Try another shape |
+| 離れているケーブルを合わせ直す | Re-fit cables whose equipment has been moved |
+| 巻きつけ / 棒を 2 か所クリックして追加 | Wrap around a pole: click the pole twice (where the wrap starts and ends) |
+
+Details are in the [manual](Packages/works.tokage.cable-generator/Manual/CableGenerator_Manual.md) (Japanese, with pictures).
+
+### Bundled props
+
+The package includes three models: a 6-outlet power strip, a black household power strip (5 outlets on top and 1 on the end), and a cable reel. Place them with "小物を置く" (Place a prop) on the first screen of the window: "電源タップ" is the power strip, "家庭用タップ" is the household power strip, and "ケーブルリール" is the cable reel. Their outlets carry markers (`Port_Outlet1` and so on) that you can set as the "つなぐ先" (Connect to) of a cable end.
+
+![The bundled power strip, household power strip, and cable reel](Packages/works.tokage.cable-generator/Manual/Images~/props.jpg)
+
+## Development
+
+This repository is a project that opens directly in Unity 2022.3.
+
+| Folder | Contents |
+|---|---|
+| `Packages/works.tokage.cable-generator` | The package that is distributed |
+| `Assets/CableGeneratorDev` | Tests, scenes for checking behavior, and the scene and direction scripts for the demo video (not included in releases) |
+| `tools` | A script that builds the `.unitypackage`, and a script that records the demo video |
+
+Run the tests in the Test Runner (EditMode). From the command line:
+
+```
+Unity.exe -batchmode -projectPath . -runTests -testPlatform EditMode -testResults results.xml
+```
+
+The demo video is recorded with `pwsh tools/record-demo.ps1 -Cut 4` (`-All` for every cut), which operates Unity automatically while recording. It needs Windows and ffmpeg. The cuts are described in the [storyboard](docs/video/storyboard.md) (Japanese).
+
+The "first screen" picture in the manual is taken with `Unity.exe -projectPath . -executeMethod TokageWorks.ManualShots.Run` (it writes `recordings/manual-shots/win_home.png` and closes Unity by itself).
+
+To make a release, update `version` in `package.json` and `CHANGELOG.md`, then push a tag in the form `v1.0.0`.
+
+## License
+
+[MIT License](LICENSE)

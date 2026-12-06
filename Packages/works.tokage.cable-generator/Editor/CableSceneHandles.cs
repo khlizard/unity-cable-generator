@@ -1,0 +1,788 @@
+#if UNITY_EDITOR
+using System;
+using UnityEditor;
+using UnityEngine;
+
+namespace TokageWorks
+{
+    /// <summary>
+    /// Scene ビュー上の操作。制御点の配置・移動と、できあがった形を手でつまんで直す操作を受け持つ。
+    /// </summary>
+    public class CableSceneHandles
+    {
+        public enum Mode
+        {
+            None,
+            PlaceStart,
+            PlaceEnd,
+            AddPoint,
+            Grab,
+            // 棒を 2 か所クリックして、巻きつけの中間点を足す（既存の値の後ろに足している）
+            PickWrap,
+        }
+
+        public Mode mode = Mode.None;
+        public int selectedPoint = -1;
+        public int grabbedParticle = -1;
+        // つまんだとき一緒に動く範囲（ケーブルに沿った長さ, m）
+        public float grabRadius = 0.15f;
+        // つなぐ先に従っている端。位置・向き・回転を Scene ビューから変えさせない
+        public bool startLocked;
+        public bool endLocked;
+        // つなぐ先に従っている端の、つなぐ先そのもの。端を選ぶと、ここに移動・回転のハンドルを出して、つなぐ先を直接動かす
+        // （null なら出さない。端とつなぐ先がずれていて、どちらへ合わせるか決めていないあいだも null）
+        public Transform startTerminal;
+        public Transform endTerminal;
+
+        // 制御点が変わった（形の作り直しが必要）
+        public event Action ControlPointsChanged;
+        // 形を直接動かした（メッシュの更新だけでよい）
+        public event Action ShapeEdited;
+        // ウィンドウ側の表示を更新してほしい
+        public event Action StateChanged;
+        // クリックして置いた端のすぐ近くに、つなぐ先にできる目印があった（始点なら true、見つけた目印）
+        public event Action<bool, Transform> TerminalFound;
+
+        // クリックした所からこの距離までにある目印を、つなぐ先にする (m)
+        public const float TERMINAL_SNAP_DISTANCE = 0.03f;
+
+        private static readonly Color START_COLOR = new Color(0.3f, 0.9f, 0.4f);
+        private static readonly Color END_COLOR = new Color(1f, 0.4f, 0.35f);
+        private static readonly Color PINNED_COLOR = new Color(1f, 0.85f, 0.2f);
+        private static readonly Color GUIDE_COLOR = new Color(0.3f, 0.8f, 1f);
+        private static readonly Color WRAP_COLOR = new Color(1f, 0.55f, 0.9f);
+
+        // 棒を選んでいる途中の状態。1 か所目（巻き始め）を置いたら wrapStartPicked が true になる
+        private bool wrapStartPicked;
+        private Vector3 wrapAxisStart;
+        private float wrapStartRadius;
+        // マウスの下の棒（マウスが動いたときだけ調べ直す）
+        private bool rodHover;
+        private Vector3 rodAxisPoint;
+        private float rodRadius;
+        private Vector3 rodSurfacePoint;
+        // 最後にマウスの下を調べた時刻。マウスを動かしているあいだ、調べる回数を抑える
+        private double rodPickTime;
+        private const double ROD_PICK_INTERVAL = 0.08;
+        // 受け付けなかったクリックの理由。案内の場所に、しばらく出す
+        private string notice;
+        private double noticeUntil;
+        private const double NOTICE_SECONDS = 4.0;
+        // 巻き始めと巻き終わりで、棒の太さがこの倍率より違ったら、別の物をクリックしたとみなす
+        private const float ROD_RADIUS_RATIO = 3f;
+
+        // 点の名前の札。明るい床の上でも読めるよう、背景つきにする
+        private static GUIStyle labelStyle;
+        private static Texture2D labelBackground;
+        private static GUIStyle LabelStyle
+        {
+            get
+            {
+                // テクスチャはドメインリロードやシーンの切り替えで消えることがあるので、無ければ作り直す
+                if (labelStyle == null || labelBackground == null)
+                {
+                    labelBackground = new Texture2D(1, 1) { hideFlags = HideFlags.HideAndDontSave };
+                    labelBackground.SetPixel(0, 0, new Color(0f, 0f, 0f, 0.7f));
+                    labelBackground.Apply();
+                    labelStyle = new GUIStyle(EditorStyles.miniLabel)
+                    {
+                        fontSize = 11,
+                        padding = new RectOffset(4, 4, 1, 2),
+                    };
+                    labelStyle.normal.textColor = Color.white;
+                    labelStyle.normal.background = labelBackground;
+                }
+                return labelStyle;
+            }
+        }
+
+        public void OnSceneGUI(SceneView view, CableData data)
+        {
+            if (data == null) return;
+            Event e = Event.current;
+
+            DrawBasePath(data);
+            if (mode == Mode.Grab) DrawGrab(data);
+            else DrawControlPoints(data, IsPlacing);
+
+            if (mode == Mode.PickWrap)
+            {
+                HandleWrapPick(view, data, e);
+            }
+            else if (IsPlacing)
+            {
+                HandlePlacement(view, data, e);
+            }
+            if (mode != Mode.None && e.type == EventType.KeyDown && e.keyCode == KeyCode.Escape)
+            {
+                SetMode(Mode.None);
+                e.Use();
+            }
+            DrawHint(view, data);
+        }
+
+        private bool IsPlacing => mode == Mode.PlaceStart || mode == Mode.PlaceEnd || mode == Mode.AddPoint || mode == Mode.PickWrap;
+
+        public void SetMode(Mode next)
+        {
+            mode = next;
+            notice = null;
+            wrapStartPicked = false;
+            rodHover = false;
+            if (mode != Mode.Grab) grabbedParticle = -1;
+            if (StateChanged != null) StateChanged();
+            SceneView.RepaintAll();
+        }
+
+        // ---------- 表示 ----------
+
+        private static void DrawBasePath(CableData data)
+        {
+            var cps = data.controlPoints;
+            if (cps.Count < 2) return;
+            Handles.color = new Color(1f, 1f, 1f, 0.35f);
+            Vector3 prev = cps[0].position;
+            for (int i = 1; i < cps.Count; i++)
+            {
+                Handles.DrawDottedLine(prev, cps[i].position, 4f);
+                prev = cps[i].position;
+                if (i < cps.Count - 1 && CableWrap.IsValid(cps[i]))
+                {
+                    // 巻きつけは、棒の軸に沿って巻き終わりまで進む
+                    Handles.DrawDottedLine(prev, cps[i].wrapEnd, 4f);
+                    prev = cps[i].wrapEnd;
+                }
+            }
+        }
+
+        /// <summary>巻きつけの範囲（棒の軸と、両端の輪）を描く</summary>
+        private static void DrawWrapRange(Vector3 start, Vector3 end, float radius)
+        {
+            Vector3 axis = end - start;
+            if (axis.sqrMagnitude < 1e-10f) return;
+            Handles.DrawLine(start, end);
+            Handles.DrawWireDisc(start, axis, radius);
+            Handles.DrawWireDisc(end, axis, radius);
+        }
+
+        /// <param name="placing">クリックで点を置いている最中。点のハンドルがクリックを奪わないよう、表示だけにする</param>
+        private void DrawControlPoints(CableData data, bool placing)
+        {
+            var cps = data.controlPoints;
+            for (int i = 0; i < cps.Count; i++)
+            {
+                CableControlPoint cp = cps[i];
+                bool isStart = i == 0;
+                bool isEnd = i == cps.Count - 1 && cps.Count > 1;
+                Vector3 pos = cp.position;
+                float size = HandleUtility.GetHandleSize(pos) * 0.09f;
+                bool isWrap = !isStart && !isEnd && cp.wrap;
+                Handles.color = isStart ? START_COLOR : isEnd ? END_COLOR : isWrap ? WRAP_COLOR : cp.pinned ? PINNED_COLOR : GUIDE_COLOR;
+                if (isWrap && Event.current.type == EventType.Repaint) DrawWrapRange(cp.position, cp.wrapEnd, cp.wrapRadius);
+
+                bool locked = (isStart && startLocked) || (isEnd && endLocked);
+                if (placing)
+                {
+                    if (Event.current.type == EventType.Repaint)
+                    {
+                        Handles.SphereHandleCap(0, pos, Quaternion.identity, size, EventType.Repaint);
+                    }
+                }
+                else if (i == selectedPoint)
+                {
+                    if (Event.current.type == EventType.Repaint)
+                    {
+                        Handles.SphereHandleCap(0, pos, Quaternion.identity, size, EventType.Repaint);
+                    }
+                    Transform terminal = isStart ? startTerminal : isEnd ? endTerminal : null;
+                    if (locked && terminal != null && !Selection.Contains(terminal.gameObject))
+                    {
+                        // つなぐ先を選び直さなくても、ここで動かせる（選んでいるときは Unity のハンドルが出るので、重ねない）
+                        Vector3 p = terminal.position;
+                        Quaternion r = terminal.rotation;
+                        EditorGUI.BeginChangeCheck();
+                        Handles.TransformHandle(ref p, ref r);
+                        if (EditorGUI.EndChangeCheck())
+                        {
+                            Undo.RecordObject(terminal, "Move Cable Terminal");
+                            terminal.SetPositionAndRotation(p, r);
+                        }
+                    }
+                    if (!locked)
+                    {
+                        EditorGUI.BeginChangeCheck();
+                        Vector3 moved = Handles.PositionHandle(pos, Quaternion.identity);
+                        if (EditorGUI.EndChangeCheck())
+                        {
+                            Undo.RecordObject(data, "Move Cable Point");
+                            cp.position = moved;
+                            // 動かしたら、置いたときの面の法線はもう当てにならない
+                            cp.surfaceNormal = Vector3.zero;
+                            if (ControlPointsChanged != null) ControlPointsChanged();
+                        }
+                    }
+                    if ((isStart || isEnd) && cp.useDirection)
+                    {
+                        DrawDirectionHandle(data, cp, size, locked);
+                        DrawRollHandle(data, cp, isStart, size, locked);
+                    }
+                    if (isWrap)
+                    {
+                        // 巻き終わりの位置も動かせる
+                        EditorGUI.BeginChangeCheck();
+                        Vector3 movedEnd = Handles.PositionHandle(cp.wrapEnd, Quaternion.identity);
+                        if (EditorGUI.EndChangeCheck())
+                        {
+                            Undo.RecordObject(data, "Move Cable Wrap");
+                            cp.wrapEnd = movedEnd;
+                            if (ControlPointsChanged != null) ControlPointsChanged();
+                        }
+                        Handles.Label(cp.wrapEnd + Vector3.up * size * 4f, "巻き終わり", LabelStyle);
+                    }
+                }
+                else if (Handles.Button(pos, Quaternion.identity, size, size * 1.4f, Handles.SphereHandleCap))
+                {
+                    selectedPoint = i;
+                    if (StateChanged != null) StateChanged();
+                }
+
+                string label = isStart ? "始点" : isEnd ? "終点" : (isWrap ? "巻きつけ " : cp.pinned ? "固定 " : "ガイド ") + i;
+                if (locked) label += "（つなぐ先）";
+                Handles.Label(pos + Vector3.up * size * 4f, label, LabelStyle);
+            }
+        }
+
+        /// <summary>端点からケーブルが出ていく向きを、矢印の先をつまんで変える</summary>
+        private void DrawDirectionHandle(CableData data, CableControlPoint cp, float size, bool locked)
+        {
+            Vector3 dir = cp.direction.sqrMagnitude > 1e-8f ? cp.direction.normalized : Vector3.forward;
+            float len = size * 6f;
+            Vector3 tip = cp.position + dir * len;
+            Handles.DrawLine(cp.position, tip);
+            if (locked)
+            {
+                if (Event.current.type == EventType.Repaint)
+                {
+                    Handles.ConeHandleCap(0, tip, Quaternion.LookRotation(dir), size * 0.8f, EventType.Repaint);
+                }
+                return;
+            }
+            EditorGUI.BeginChangeCheck();
+            Vector3 movedTip = Handles.FreeMoveHandle(tip, size * 0.6f, Vector3.zero, Handles.SphereHandleCap);
+            if (EditorGUI.EndChangeCheck())
+            {
+                Vector3 d = movedTip - cp.position;
+                if (d.sqrMagnitude > 1e-8f)
+                {
+                    Undo.RecordObject(data, "Rotate Cable End");
+                    cp.direction = d.normalized;
+                    if (ControlPointsChanged != null) ControlPointsChanged();
+                }
+            }
+        }
+
+        /// <summary>
+        /// 端子の回転を、端点のまわりの輪で変える。向きを指定した端で、端子が付いているときだけ出す
+        /// （向きを指定していない端は、端子の軸がケーブルの形で決まるので、輪を出す軸が定まらない）。
+        /// </summary>
+        private void DrawRollHandle(CableData data, CableControlPoint cp, bool isStart, float size, bool locked)
+        {
+            CableSettings s = data.settings;
+            CableConnectorType connector = isStart ? s.startConnector : s.endConnector;
+            if (connector == CableConnectorType.None || cp.direction.sqrMagnitude < 1e-8f) return;
+            // 端子の軸は「端点へ入っていく向き」
+            Vector3 axis = -cp.direction.normalized;
+            float roll = isStart ? s.startConnectorRoll : s.endConnectorRoll;
+            Vector3 baseUp = CableConnectorBuilder.RollBaseUp(axis);
+            Quaternion rotation = Quaternion.AngleAxis(roll, axis);
+            // 移動ハンドルの面のつまみ（内側）と矢印の先（外側）のあいだに輪を出す。重なると輪をつかめない
+            float radius = size * 8f;
+
+            // 端子の上を示す線
+            Color old = Handles.color;
+            Handles.color = Color.yellow;
+            Handles.DrawLine(cp.position, cp.position + rotation * baseUp * radius);
+            if (!locked)
+            {
+                EditorGUI.BeginChangeCheck();
+                Quaternion rotated = Handles.Disc(rotation, cp.position, axis, radius, false, 0f);
+                if (EditorGUI.EndChangeCheck())
+                {
+                    float next = Vector3.SignedAngle(baseUp, rotated * baseUp, axis);
+                    Undo.RecordObject(data, "Roll Cable Connector");
+                    if (isStart) s.startConnectorRoll = next;
+                    else s.endConnectorRoll = next;
+                    if (ShapeEdited != null) ShapeEdited();
+                    if (StateChanged != null) StateChanged();
+                }
+            }
+            Handles.color = old;
+        }
+
+        private void ShowNotice(string text)
+        {
+            notice = text;
+            noticeUntil = EditorApplication.timeSinceStartup + NOTICE_SECONDS;
+            SceneView.RepaintAll();
+        }
+
+        /// <summary>端子の付いた端なら、どの端子の側を置くのかを案内に足す</summary>
+        private static string PlaceHint(string what, CableConnectorType connector)
+        {
+            string side = connector != CableConnectorType.None ? "：" + CableConnectorBuilder.DisplayName(connector) : "";
+            return "クリックで" + what + "を置く" + side + "（Esc で終了）";
+        }
+
+        private void DrawHint(SceneView view, CableData data)
+        {
+            string text = null;
+            switch (mode)
+            {
+                case Mode.PlaceStart: text = PlaceHint("始点", data.settings.startConnector); break;
+                case Mode.PlaceEnd: text = PlaceHint("終点", data.settings.endConnector); break;
+                case Mode.AddPoint: text = "クリックで中間点を追加（Esc で終了）"; break;
+                case Mode.Grab: text = "点をクリックしてつまみ、矢印で動かす（Esc で終了）"; break;
+                case Mode.PickWrap:
+                    text = wrapStartPicked ? "棒の、巻き終わりの位置をクリック（Esc で終了）" : "棒の、巻き始めの位置をクリック（Esc で終了）";
+                    break;
+            }
+            if (text == null) return;
+            bool warn = notice != null && EditorApplication.timeSinceStartup < noticeUntil;
+            if (warn) text = "⚠ " + notice;
+            else notice = null;
+            Handles.BeginGUI();
+            var content = new GUIContent("Cable: " + text);
+            float width = Mathf.Max(380f, GUI.skin.label.CalcSize(content).x + 16f);
+            GUILayout.BeginArea(new Rect(50f, 8f, width, 24f), EditorStyles.helpBox);
+            GUILayout.Label(content);
+            GUILayout.EndArea();
+            Handles.EndGUI();
+            // 出しているあいだは描き直して、時間が来たら元の案内に戻す
+            if (warn) view.Repaint();
+        }
+
+        // ---------- 配置 ----------
+
+        private void HandlePlacement(SceneView view, CableData data, Event e)
+        {
+            int id = GUIUtility.GetControlID(FocusType.Passive);
+            if (e.type == EventType.Layout) HandleUtility.AddDefaultControl(id);
+
+            Vector3 point;
+            Vector3 normal;
+            bool onCollider;
+            bool picked = TryPick(e.mousePosition, data.settings, out point, out normal, out onCollider);
+            if (picked && e.type == EventType.Repaint)
+            {
+                Handles.color = Color.white;
+                float size = HandleUtility.GetHandleSize(point) * 0.12f;
+                Handles.DrawWireDisc(point, normal, size);
+                Handles.DrawLine(point, point + normal * size);
+            }
+            if (e.type == EventType.MouseMove) view.Repaint();
+
+            if (picked && e.type == EventType.MouseDown && e.button == 0 && !e.alt)
+            {
+                Undo.RecordObject(data, "Place Cable Point");
+                var cps = data.controlPoints;
+                Vector3 surfaceNormal = onCollider ? normal : Vector3.zero;
+                // 端を置いた所のすぐ近くに目印（Transform だけの空オブジェクト）があれば、つなぐ先にする
+                Transform found = null;
+                bool foundForStart = false;
+                if (onCollider && (mode == Mode.PlaceStart || mode == Mode.PlaceEnd))
+                {
+                    found = FindNearbyTerminal(PickTarget(e.mousePosition, data.settings), point - normal * data.settings.Radius, TERMINAL_SNAP_DISTANCE);
+                    foundForStart = mode == Mode.PlaceStart || cps.Count == 0;
+                }
+                if (mode == Mode.PlaceStart)
+                {
+                    if (cps.Count == 0) cps.Add(new CableControlPoint { pinned = true });
+                    PlaceEndpoint(data, cps[0], true, point, surfaceNormal);
+                    selectedPoint = 0;
+                    SetMode(cps.Count < 2 && !endLocked ? Mode.PlaceEnd : Mode.None);
+                }
+                else if (mode == Mode.PlaceEnd)
+                {
+                    if (cps.Count == 0)
+                    {
+                        // 始点がまだなら、まず始点として置く
+                        cps.Add(new CableControlPoint { pinned = true });
+                        PlaceEndpoint(data, cps[0], true, point, surfaceNormal);
+                        selectedPoint = 0;
+                    }
+                    else
+                    {
+                        if (cps.Count == 1) cps.Add(new CableControlPoint { pinned = true });
+                        PlaceEndpoint(data, cps[cps.Count - 1], false, point, surfaceNormal);
+                        selectedPoint = cps.Count - 1;
+                        SetMode(Mode.None);
+                    }
+                }
+                else if (mode == Mode.AddPoint && cps.Count >= 2)
+                {
+                    int index = FindInsertIndex(data, point);
+                    cps.Insert(index, new CableControlPoint { position = point, pinned = false });
+                    selectedPoint = index;
+                }
+                if (ControlPointsChanged != null) ControlPointsChanged();
+                if (found != null && TerminalFound != null) TerminalFound(foundForStart, found);
+                if (StateChanged != null) StateChanged();
+                e.Use();
+            }
+        }
+
+        /// <summary>マウスの下の物。見えている物を優先し、取れなければ Collider の持ち主</summary>
+        private static GameObject PickTarget(Vector2 mousePosition, CableSettings settings)
+        {
+            GameObject picked = PickVisible(mousePosition);
+            if (picked != null) return picked;
+            RaycastHit hit;
+            Ray ray = HandleUtility.GUIPointToWorldRay(mousePosition);
+            return Physics.Raycast(ray, out hit, 2000f, settings.collisionMask, QueryTriggerInteraction.Ignore) ? hit.collider.gameObject : null;
+        }
+
+        // つなぐ先の目印を探すとき、クリックした物から親をたどる段数
+        private const int TERMINAL_SEARCH_PARENTS = 3;
+
+        /// <summary>
+        /// クリックした物の近くにある、つなぐ先の目印（Transform だけで、子も無い空オブジェクト）。
+        /// クリックした物の子から探し、無ければ親を 1 段ずつ上がって探す。point から maxDistance 以内で、いちばん近いものを返す。
+        /// </summary>
+        public static Transform FindNearbyTerminal(GameObject picked, Vector3 point, float maxDistance)
+        {
+            if (picked == null) return null;
+            Transform scope = picked.transform;
+            for (int level = 0; level <= TERMINAL_SEARCH_PARENTS && scope != null; level++, scope = scope.parent)
+            {
+                Transform best = null;
+                float bestDistance = maxDistance * maxDistance;
+                foreach (Transform t in scope.GetComponentsInChildren<Transform>(false))
+                {
+                    if (t == scope || t.childCount > 0) continue;
+                    float d = (t.position - point).sqrMagnitude;
+                    if (d > bestDistance) continue;
+                    if (t.GetComponents<Component>().Length != 1) continue;
+                    best = t;
+                    bestDistance = d;
+                }
+                if (best != null) return best;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// 端点をクリックした位置に置く。point は面からケーブルの半径ぶん浮かせた位置。
+        /// 端子の付いた端を壁や機材の側面に置いたときは、端子が面に挿さるよう面の上に置き、ケーブルが面に垂直に出るよう向きを指定する。
+        /// 床や机の上のような上向きの面では、端子ごと寝かせて置く（挿したいときは、ウィンドウの「面に垂直」を押す）。
+        /// </summary>
+        private static void PlaceEndpoint(CableData data, CableControlPoint cp, bool isStart, Vector3 point, Vector3 surfaceNormal)
+        {
+            CableSettings s = data.settings;
+            CableConnectorType connector = isStart ? s.startConnector : s.endConnector;
+            cp.surfaceNormal = surfaceNormal;
+            cp.surfacePoint = point - surfaceNormal * s.Radius;
+            if (connector != CableConnectorType.None && cp.HasSurfaceNormal)
+            {
+                if (cp.SurfaceFacesUp) cp.LayOnSurface(s.Radius);
+                else cp.StandOnSurface(s.Radius, true);
+            }
+            else
+            {
+                cp.position = point;
+            }
+        }
+
+        /// <summary>マウスの下の面を探す。Collider がなければ仮の床（なければ高さ 0 の平面）に置く。</summary>
+        public static bool TryPick(Vector2 mousePosition, CableSettings settings, out Vector3 point, out Vector3 normal)
+        {
+            bool onCollider;
+            return TryPick(mousePosition, settings, out point, out normal, out onCollider);
+        }
+
+        /// <param name="onCollider">Collider の面に当たったら true（仮の床や高さ 0 の平面なら false）</param>
+        public static bool TryPick(Vector2 mousePosition, CableSettings settings, out Vector3 point, out Vector3 normal, out bool onCollider)
+        {
+            onCollider = false;
+            Ray ray = HandleUtility.GUIPointToWorldRay(mousePosition);
+            float radius = settings.Radius;
+            RaycastHit hit;
+            if (settings.environmentCollision &&
+                Physics.Raycast(ray, out hit, 2000f, settings.collisionMask, QueryTriggerInteraction.Ignore))
+            {
+                normal = hit.normal;
+                point = hit.point + hit.normal * radius;
+                onCollider = true;
+                return true;
+            }
+            float height = settings.useFloorPlane ? settings.floorHeight : 0f;
+            var plane = new Plane(Vector3.up, new Vector3(0f, height, 0f));
+            float enter;
+            if (plane.Raycast(ray, out enter))
+            {
+                normal = Vector3.up;
+                point = ray.GetPoint(enter) + Vector3.up * radius;
+                return true;
+            }
+            point = Vector3.zero;
+            normal = Vector3.up;
+            return false;
+        }
+
+        // ---------- 棒に巻きつける ----------
+
+        private void HandleWrapPick(SceneView view, CableData data, Event e)
+        {
+            int id = GUIUtility.GetControlID(FocusType.Passive);
+            if (e.type == EventType.Layout) HandleUtility.AddDefaultControl(id);
+
+            bool click = e.type == EventType.MouseDown && e.button == 0 && !e.alt;
+            double now = EditorApplication.timeSinceStartup;
+            if (click || (e.type == EventType.MouseMove && now - rodPickTime >= ROD_PICK_INTERVAL))
+            {
+                // マウスの下の物を調べるのは重い。クリックのときと、動いているあいだは間をあけて調べる
+                rodPickTime = now;
+                Ray ray = HandleUtility.GUIPointToWorldRay(e.mousePosition);
+                rodHover = TryPickRod(ray, PickVisible(e.mousePosition), data.settings,
+                    out rodAxisPoint, out rodRadius, out rodSurfacePoint);
+                view.Repaint();
+            }
+            if (e.type == EventType.Repaint)
+            {
+                Handles.color = WRAP_COLOR;
+                if (wrapStartPicked)
+                {
+                    DrawWrapRange(wrapAxisStart, rodHover ? rodAxisPoint : wrapAxisStart, wrapStartRadius);
+                    Handles.DrawWireDisc(wrapAxisStart, view.camera.transform.forward, HandleUtility.GetHandleSize(wrapAxisStart) * 0.05f);
+                }
+                if (rodHover)
+                {
+                    Handles.DrawLine(rodSurfacePoint, rodAxisPoint);
+                    Handles.SphereHandleCap(0, rodSurfacePoint, Quaternion.identity, HandleUtility.GetHandleSize(rodSurfacePoint) * 0.06f, EventType.Repaint);
+                }
+            }
+            if (!click) return;
+            if (!rodHover)
+            {
+                ShowNotice("ここは棒として測れません。棒の上をクリックしてください（細い棒は、寄ると当てやすい）");
+            }
+            else
+            {
+                if (!wrapStartPicked)
+                {
+                    notice = null;
+                    wrapStartPicked = true;
+                    wrapAxisStart = rodAxisPoint;
+                    wrapStartRadius = rodRadius;
+                    if (StateChanged != null) StateChanged();
+                }
+                else if ((rodAxisPoint - wrapAxisStart).sqrMagnitude <= 1e-4f)
+                {
+                    ShowNotice("巻き始めと同じ所です。棒の、離れた所をクリックしてください");
+                }
+                else if (rodRadius > wrapStartRadius * ROD_RADIUS_RATIO || rodRadius * ROD_RADIUS_RATIO < wrapStartRadius)
+                {
+                    ShowNotice("巻き始めと太さが大きく違います。同じ棒の上をクリックしてください");
+                }
+                else
+                {
+                    Undo.RecordObject(data, "Add Cable Wrap");
+                    selectedPoint = AddWrap(data, wrapAxisStart, rodAxisPoint, (wrapStartRadius + rodRadius) * 0.5f);
+                    SetMode(Mode.None);
+                    if (ControlPointsChanged != null) ControlPointsChanged();
+                }
+            }
+            e.Use();
+        }
+
+        /// <summary>
+        /// 巻きつけの中間点を足す。入れる位置は、巻きの中ほどにいちばん近い区間のあいだ。
+        /// 巻き始めは、ひとつ前の点（ケーブルが来る側）のほうを向ける。戻り値は足した位置。
+        /// </summary>
+        public static int AddWrap(CableData data, Vector3 axisStart, Vector3 axisEnd, float rodRadius)
+        {
+            var cps = data.controlPoints;
+            int index = FindInsertIndex(data, (axisStart + axisEnd) * 0.5f);
+            Vector3 toward = cps[index - 1].position;
+            if (index - 1 > 0 && CableWrap.IsValid(cps[index - 1])) toward = cps[index - 1].wrapEnd;
+            // クリックの順が逆（ケーブルが来る側から遠いほうを先にクリックした）なら入れ替える。
+            // そのままだと、ケーブルが棒の向こうの端まで行ってから巻きながら戻り、もう一度同じ所を通って次の点へ向かう
+            Vector3 next = cps[index].position;
+            float asClicked = Vector3.Distance(toward, axisStart) + Vector3.Distance(axisEnd, next);
+            float swapped = Vector3.Distance(toward, axisEnd) + Vector3.Distance(axisStart, next);
+            if (swapped < asClicked - 1e-4f)
+            {
+                Vector3 keep = axisStart;
+                axisStart = axisEnd;
+                axisEnd = keep;
+            }
+            cps.Insert(index, CableWrap.Create(axisStart, axisEnd, rodRadius, toward));
+            return index;
+        }
+
+        /// <summary>マウスの下に見えている物。このツールのプレビューのような、隠しオブジェクトは飛ばす</summary>
+        private static GameObject PickVisible(Vector2 mousePosition)
+        {
+            GameObject picked = HandleUtility.PickGameObject(mousePosition, false);
+            if (picked != null && (picked.hideFlags & HideFlags.HideInHierarchy) != 0)
+            {
+                picked = HandleUtility.PickGameObject(mousePosition, false, new[] { picked });
+            }
+            return picked;
+        }
+
+        // HandleUtility.IntersectRayMesh（Unity の内部メソッド）。Collider の無い物でも、見えているメッシュの面を取れる
+        private static System.Reflection.MethodInfo intersectRayMesh;
+        private static bool intersectRayMeshSearched;
+
+        private static bool RaycastMesh(Ray ray, Mesh mesh, Matrix4x4 matrix, float maxDistance, out Vector3 point, out Vector3 normal)
+        {
+            point = Vector3.zero;
+            normal = Vector3.up;
+            if (!intersectRayMeshSearched)
+            {
+                intersectRayMeshSearched = true;
+                intersectRayMesh = typeof(HandleUtility).GetMethod("IntersectRayMesh",
+                    System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+            }
+            if (intersectRayMesh == null || mesh == null) return false;
+            var args = new object[] { ray, mesh, matrix, null };
+            if (!(bool)intersectRayMesh.Invoke(null, args)) return false;
+            var hit = (RaycastHit)args[3];
+            if (Vector3.Distance(ray.origin, hit.point) > maxDistance) return false;
+            point = hit.point;
+            normal = hit.normal;
+            return true;
+        }
+
+        /// <summary>
+        /// レイの先の棒を調べ、軸の上の点と半径を返す。
+        /// picked（マウスの下に見えている物）にメッシュがあればその面を使い、なければ Collider を使う。
+        /// </summary>
+        public static bool TryPickRod(Ray ray, GameObject picked, CableSettings settings,
+            out Vector3 axisPoint, out float radius, out Vector3 surfacePoint)
+        {
+            axisPoint = Vector3.zero;
+            surfacePoint = Vector3.zero;
+            radius = 0f;
+            Vector3 normal;
+            CableWrap.SurfaceCast cast = null;
+
+            MeshFilter filter = picked != null ? picked.GetComponent<MeshFilter>() : null;
+            if (filter != null && filter.sharedMesh != null)
+            {
+                Mesh mesh = filter.sharedMesh;
+                Matrix4x4 matrix = filter.transform.localToWorldMatrix;
+                if (RaycastMesh(ray, mesh, matrix, 2000f, out surfacePoint, out normal))
+                {
+                    cast = (Ray r, float max, out Vector3 p, out Vector3 n) => RaycastMesh(r, mesh, matrix, max, out p, out n);
+                    if (CableWrap.MeasureRod(cast, surfacePoint, normal, out axisPoint, out radius)) return true;
+                }
+            }
+
+            RaycastHit hit;
+            if (!Physics.Raycast(ray, out hit, 2000f, settings.collisionMask, QueryTriggerInteraction.Ignore)) return false;
+            Collider collider = hit.collider;
+            surfacePoint = hit.point;
+            cast = (Ray r, float max, out Vector3 p, out Vector3 n) =>
+            {
+                RaycastHit h;
+                bool ok = collider.Raycast(r, out h, max);
+                p = h.point;
+                n = h.normal;
+                return ok;
+            };
+            return CableWrap.MeasureRod(cast, surfacePoint, hit.normal, out axisPoint, out radius);
+        }
+
+        /// <summary>新しい中間点を入れる位置（いちばん近い区間のあいだ）</summary>
+        private static int FindInsertIndex(CableData data, Vector3 point)
+        {
+            var cps = data.controlPoints;
+            int best = cps.Count - 1;
+            float bestDistance = float.PositiveInfinity;
+            for (int i = 0; i < cps.Count - 1; i++)
+            {
+                float t;
+                Vector3 closest = CableMath.ClosestPointOnSegment(point, cps[i].position, cps[i + 1].position, out t);
+                float d = (closest - point).sqrMagnitude;
+                if (d < bestDistance)
+                {
+                    bestDistance = d;
+                    best = i + 1;
+                }
+            }
+            return best;
+        }
+
+        // ---------- つまんで直す ----------
+
+        private void DrawGrab(CableData data)
+        {
+            if (!data.HasShape) return;
+            Vector3[] pos = data.positions;
+            int count = pos.Length;
+            float segLen = data.settings.cableLength / Mathf.Max(count - 1, 1);
+            int stride = Mathf.Max(1, Mathf.RoundToInt(0.06f / segLen));
+
+            for (int i = 0; i < count; i += stride)
+            {
+                if (i == grabbedParticle) continue;
+                bool pinned = data.IsPinned(i);
+                Handles.color = pinned ? PINNED_COLOR : new Color(1f, 1f, 1f, 0.8f);
+                float size = HandleUtility.GetHandleSize(pos[i]) * 0.03f;
+                if (Handles.Button(pos[i], Quaternion.identity, size, size * 1.8f, Handles.DotHandleCap))
+                {
+                    grabbedParticle = i;
+                    if (StateChanged != null) StateChanged();
+                }
+            }
+            // 手動で固定した粒子は、間引き表示に当たらなくても見せる
+            if (data.userPinned != null && Event.current.type == EventType.Repaint)
+            {
+                Handles.color = PINNED_COLOR;
+                for (int i = 0; i < count && i < data.userPinned.Length; i++)
+                {
+                    if (!data.userPinned[i] || i == grabbedParticle) continue;
+                    float size = HandleUtility.GetHandleSize(pos[i]) * 0.045f;
+                    Handles.DotHandleCap(0, pos[i], Quaternion.identity, size, EventType.Repaint);
+                }
+            }
+
+            if (grabbedParticle < 0 || grabbedParticle >= count) return;
+            Vector3 p = pos[grabbedParticle];
+            Handles.color = data.IsPinned(grabbedParticle) ? PINNED_COLOR : Color.cyan;
+            if (Event.current.type == EventType.Repaint)
+            {
+                Handles.SphereHandleCap(0, p, Quaternion.identity, HandleUtility.GetHandleSize(p) * 0.07f, EventType.Repaint);
+            }
+            EditorGUI.BeginChangeCheck();
+            Vector3 moved = Handles.PositionHandle(p, Quaternion.identity);
+            if (EditorGUI.EndChangeCheck())
+            {
+                Undo.RecordObject(data, "Move Cable");
+                MoveWithFalloff(data, grabbedParticle, moved - p, segLen);
+                if (ShapeEdited != null) ShapeEdited();
+            }
+        }
+
+        /// <summary>つまんだ粒子を動かし、近くの粒子も離れるほど小さく一緒に動かす</summary>
+        private void MoveWithFalloff(CableData data, int index, Vector3 delta, float segLen)
+        {
+            Vector3[] pos = data.positions;
+            float range = Mathf.Max(grabRadius, segLen);
+            int reach = Mathf.CeilToInt(range * 2f / segLen);
+            for (int k = index - reach; k <= index + reach; k++)
+            {
+                if (k < 0 || k >= pos.Length) continue;
+                // 端子につながっている端は、つなぐ先だけで位置を決める。つまんでも動かさない
+                if ((k == 0 && startLocked) || (k == pos.Length - 1 && endLocked)) continue;
+                if (k != index && data.IsPinned(k)) continue;
+                if (k == index && data.anchorPinned != null && data.anchorPinned[k]) continue;
+                float d = Mathf.Abs(k - index) * segLen / range;
+                float w = Mathf.Exp(-2f * d * d);
+                pos[k] += delta * w;
+            }
+        }
+    }
+}
+#endif

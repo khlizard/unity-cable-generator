@@ -1,0 +1,22 @@
+{
+  "name": "works.tokage.cable-generator",
+  "displayName": "Procedural Cable Generator",
+  "version": "1.0.0",
+  "unity": "2022.3",
+  "description": "床や机に沿って自然にたるむケーブルを、Unity エディター上で作ってメッシュとして保存するツール。保存後に残るのは MeshFilter と MeshRenderer だけです。",
+  "author": {
+    "name": "tokage works",
+    "url": "https://github.com/khlizard"
+  },
+  "license": "MIT",
+  "documentationUrl": "https://github.com/khlizard/unity-cable-generator/blob/main/Packages/works.tokage.cable-generator/Manual/CableGenerator_Manual.md",
+  "changelogUrl": "https://github.com/khlizard/unity-cable-generator/blob/main/Packages/works.tokage.cable-generator/CHANGELOG.md",
+  "licensesUrl": "https://github.com/khlizard/unity-cable-generator/blob/main/Packages/works.tokage.cable-generator/LICENSE.md",
+  "keywords": [
+    "cable",
+    "procedural",
+    "editor",
+    "vrchat"
+  ],
+  "vpmDependencies": {}
+}

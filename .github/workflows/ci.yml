@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  PACKAGE_NAME: works.tokage.cable-generator
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: package.json を読む
+        run: |
+          version=$(jq -er .version "Packages/$PACKAGE_NAME/package.json")
+          name=$(jq -er .name "Packages/$PACKAGE_NAME/package.json")
+          test "$name" = "$PACKAGE_NAME"
+          echo "version=$version" >> "$GITHUB_ENV"
+
+      - name: CHANGELOG にこの版の節がある
+        run: bash tools/changelog-section.sh "Packages/$PACKAGE_NAME/CHANGELOG.md" "$version" > /dev/null
+
+      - name: すべてのアセットに .meta がある
+        run: bash tools/check-meta.sh "Packages/$PACKAGE_NAME"
+
+      - name: unitypackage を作れる
+        run: python3 tools/make-unitypackage.py "Packages/$PACKAGE_NAME" "$RUNNER_TEMP/check.unitypackage"

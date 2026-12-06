@@ -1,0 +1,188 @@
+#if UNITY_EDITOR
+using System;
+
+namespace TokageWorks
+{
+    /// <summary>
+    /// よく使うケーブルの種類と置き方のプリセット。全長・制御点・シードは変えない。
+    /// </summary>
+    public static class CablePresets
+    {
+        public class Preset
+        {
+            public string name;
+            public Action<CableSettings> apply;
+            // true なら置き方だけを変えるプリセット（太さ・硬さ・端子は変えない）
+            public bool isStyle;
+            // 置き方のボタンに出す短い名前
+            public string shortName;
+            // 種類の一覧で、名前のあとに足す一言（端子が付くかどうかなど）。name は保存したケーブルの記録に使うので変えない
+            public string menuNote;
+            // 置き方のボタンの下に出す、ひとことの説明
+            public string summary;
+
+            /// <summary>種類の一覧に出す文字</summary>
+            public string MenuLabel => string.IsNullOrEmpty(menuNote) ? name : name + "　— " + menuNote;
+        }
+
+        private const string NOTE_BARE = "線だけ・端子なし";
+
+        public static readonly Preset[] ALL =
+        {
+            new Preset
+            {
+                name = "電源ケーブル（標準）", menuNote = NOTE_BARE,
+                apply = s =>
+                {
+                    s.diameter = 0.008f; s.segmentLength = 0.02f; s.bendStiffness = 0.5f; s.shapeMemory = 0.6f;
+                    s.meanderStrength = 0.55f; s.meanderWavelength = 0.9f; s.loopAmount = 0.3f; s.loopRadius = 0.12f; s.curlStrength = 0.25f;
+                },
+            },
+            new Preset
+            {
+                name = "電源ケーブル（太・硬い）", menuNote = NOTE_BARE,
+                apply = s =>
+                {
+                    s.diameter = 0.011f; s.segmentLength = 0.025f; s.bendStiffness = 0.75f; s.shapeMemory = 0.7f;
+                    s.meanderStrength = 0.4f; s.meanderWavelength = 1.4f; s.loopAmount = 0.2f; s.loopRadius = 0.18f; s.curlStrength = 0.3f;
+                },
+            },
+            new Preset
+            {
+                name = "マイク・音響ケーブル (XLR)", menuNote = NOTE_BARE,
+                apply = s =>
+                {
+                    s.diameter = 0.006f; s.segmentLength = 0.018f; s.bendStiffness = 0.4f; s.shapeMemory = 0.65f;
+                    s.meanderStrength = 0.6f; s.meanderWavelength = 0.8f; s.loopAmount = 0.4f; s.loopRadius = 0.11f; s.curlStrength = 0.4f;
+                },
+            },
+            new Preset
+            {
+                name = "細いケーブル (USB・RCA)", menuNote = NOTE_BARE,
+                apply = s =>
+                {
+                    s.diameter = 0.004f; s.segmentLength = 0.012f; s.bendStiffness = 0.25f; s.shapeMemory = 0.5f;
+                    s.meanderStrength = 0.7f; s.meanderWavelength = 0.45f; s.loopAmount = 0.35f; s.loopRadius = 0.06f; s.curlStrength = 0.35f;
+                },
+            },
+            new Preset
+            {
+                name = "RCA ケーブル（両端に端子）",
+                apply = s =>
+                {
+                    s.diameter = 0.005f; s.segmentLength = 0.014f; s.bendStiffness = 0.3f; s.shapeMemory = 0.55f;
+                    s.meanderStrength = 0.65f; s.meanderWavelength = 0.5f; s.loopAmount = 0.35f; s.loopRadius = 0.07f; s.curlStrength = 0.35f;
+                    s.startConnector = CableConnectorType.Rca; s.endConnector = CableConnectorType.Rca;
+                },
+            },
+            new Preset
+            {
+                name = "USB ケーブル（Type-A → Type-B）",
+                apply = s =>
+                {
+                    s.diameter = 0.004f; s.segmentLength = 0.012f; s.bendStiffness = 0.25f; s.shapeMemory = 0.5f;
+                    s.meanderStrength = 0.7f; s.meanderWavelength = 0.45f; s.loopAmount = 0.35f; s.loopRadius = 0.06f; s.curlStrength = 0.35f;
+                    s.startConnector = CableConnectorType.UsbA; s.endConnector = CableConnectorType.UsbB;
+                },
+            },
+            new Preset
+            {
+                name = "XLR ケーブル（メス → オス）",
+                apply = s =>
+                {
+                    s.diameter = 0.006f; s.segmentLength = 0.018f; s.bendStiffness = 0.4f; s.shapeMemory = 0.65f;
+                    s.meanderStrength = 0.6f; s.meanderWavelength = 0.8f; s.loopAmount = 0.4f; s.loopRadius = 0.11f; s.curlStrength = 0.4f;
+                    s.startConnector = CableConnectorType.XlrFemale; s.endConnector = CableConnectorType.XlrMale;
+                },
+            },
+            new Preset
+            {
+                name = "フォーンケーブル（両端 6.3mm）",
+                apply = s =>
+                {
+                    s.diameter = 0.006f; s.segmentLength = 0.018f; s.bendStiffness = 0.4f; s.shapeMemory = 0.65f;
+                    s.meanderStrength = 0.6f; s.meanderWavelength = 0.8f; s.loopAmount = 0.4f; s.loopRadius = 0.11f; s.curlStrength = 0.4f;
+                    s.startConnector = CableConnectorType.Phone; s.endConnector = CableConnectorType.Phone;
+                },
+            },
+            new Preset
+            {
+                name = "機材の電源ケーブル（平行 2P → IEC C13）", menuNote = "両端に端子",
+                apply = s =>
+                {
+                    s.diameter = 0.007f; s.segmentLength = 0.02f; s.bendStiffness = 0.5f; s.shapeMemory = 0.6f;
+                    s.meanderStrength = 0.55f; s.meanderWavelength = 0.9f; s.loopAmount = 0.3f; s.loopRadius = 0.12f; s.curlStrength = 0.25f;
+                    s.startConnector = CableConnectorType.AcPlug2P; s.endConnector = CableConnectorType.IecC13;
+                },
+            },
+            new Preset
+            {
+                name = "延長コード・リール（接地 2P プラグ）", menuNote = "片側だけ端子",
+                apply = s =>
+                {
+                    s.diameter = 0.010f; s.segmentLength = 0.025f; s.bendStiffness = 0.7f; s.shapeMemory = 0.7f;
+                    s.meanderStrength = 0.4f; s.meanderWavelength = 1.4f; s.loopAmount = 0.2f; s.loopRadius = 0.18f; s.curlStrength = 0.3f;
+                    s.startConnector = CableConnectorType.AcPlug2PE; s.endConnector = CableConnectorType.None;
+                },
+            },
+            new Preset
+            {
+                name = "幹線（C 型 30A、太い）", menuNote = "片側だけ端子",
+                apply = s =>
+                {
+                    s.diameter = 0.018f; s.segmentLength = 0.04f; s.bendStiffness = 0.9f; s.shapeMemory = 0.75f;
+                    s.meanderStrength = 0.3f; s.meanderWavelength = 2.2f; s.loopAmount = 0.15f; s.loopRadius = 0.3f; s.curlStrength = 0.2f;
+                    s.startConnector = CableConnectorType.CType30A; s.endConnector = CableConnectorType.None;
+                },
+            },
+            new Preset
+            {
+                name = "太い多芯ケーブル", menuNote = NOTE_BARE,
+                apply = s =>
+                {
+                    s.diameter = 0.016f; s.segmentLength = 0.035f; s.bendStiffness = 0.9f; s.shapeMemory = 0.75f;
+                    s.meanderStrength = 0.3f; s.meanderWavelength = 2.2f; s.loopAmount = 0.15f; s.loopRadius = 0.3f; s.curlStrength = 0.2f;
+                },
+            },
+            new Preset
+            {
+                name = "置き方: きれいめ（ゆるい蛇行）", isStyle = true, shortName = "きれいめ", summary = "ゆるく蛇行",
+                apply = s => { s.meanderStrength = 0.3f; s.loopAmount = 0f; s.curlStrength = 0.1f; s.spreadWidth = 0.35f; s.gatherLoops = false; },
+            },
+            new Preset
+            {
+                name = "置き方: 無造作", isStyle = true, shortName = "無造作", summary = "ばらけたループ",
+                apply = s => { s.meanderStrength = 0.7f; s.loopAmount = 0.35f; s.curlStrength = 0.3f; s.spreadWidth = 0.7f; s.gatherLoops = false; },
+            },
+            new Preset
+            {
+                name = "置き方: 余りを束ねて置いた", isStyle = true, shortName = "束ねて置く", summary = "余りを 1 か所に",
+                // 余りを 1 か所に巻いて束ね、束ねた所のほかは素直に流す
+                apply = s => { s.meanderStrength = 0.3f; s.loopAmount = 0.85f; s.curlStrength = 0.15f; s.spreadWidth = 0.45f; s.gatherLoops = true; },
+            },
+        };
+
+        /// <summary>ケーブルの種類のプリセット（太さ・硬さ・端子など）</summary>
+        public static readonly Preset[] TYPES = Array.FindAll(ALL, p => !p.isStyle);
+        /// <summary>置き方のプリセット</summary>
+        public static readonly Preset[] STYLES = Array.FindAll(ALL, p => p.isStyle);
+
+        private const string OLD_GATHER_NAME = "置き方: 余りを巻いて置いた";
+        // 新旧の名前で同じなのは「置き方: 余りを」まで
+        private const int OLD_GATHER_COMMON = 8;
+
+        /// <summary>名前の前方一致で探す。なければ null</summary>
+        public static Preset Find(string namePrefix)
+        {
+            if (string.IsNullOrEmpty(namePrefix)) return null;
+            // 以前の名前（「巻いて置く」は、棒への巻きつけと紛らわしいので変えた）
+            if (OLD_GATHER_NAME.StartsWith(namePrefix, StringComparison.Ordinal) && namePrefix.Length > OLD_GATHER_COMMON) namePrefix = "置き方: 余りを束ねて置いた";
+            foreach (Preset p in ALL)
+            {
+                if (p.name.StartsWith(namePrefix, StringComparison.Ordinal)) return p;
+            }
+            return null;
+        }
+    }
+}
+#endif

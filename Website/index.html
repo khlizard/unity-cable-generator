@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ listingInfo.Name }}</title>
+<style>
+  body { font-family: system-ui, sans-serif; line-height: 1.7; max-width: 720px; margin: 0 auto; padding: 32px 16px; color: #1f2328; background: #fff; }
+  h1 { font-size: 1.5rem; }
+  h2 { font-size: 1.1rem; margin-top: 2em; }
+  code { background: #f0f1f3; padding: 2px 6px; border-radius: 4px; word-break: break-all; }
+  .button { display: inline-block; padding: 8px 16px; border-radius: 6px; background: #1f6feb; color: #fff; text-decoration: none; }
+  .button:focus-visible, a:focus-visible, button:focus-visible { outline: 3px solid #f0883e; outline-offset: 2px; }
+  button { font: inherit; padding: 4px 12px; }
+  li { margin: 0.5em 0; }
+  @media (prefers-color-scheme: dark) {
+    body { color: #e6edf3; background: #0d1117; }
+    code { background: #21262d; }
+    a { color: #79c0ff; }
+    .button { color: #fff; }
+  }
+</style>
+</head>
+<body>
+<h1>{{ listingInfo.Name }}</h1>
+<p>VCC（VRChat Creator Companion）や ALCOM に追加する、パッケージの一覧です。</p>
+
+<p><a class="button" href="vcc://vpm/addRepo?url={{ listingInfo.Url }}">VCC に追加する</a></p>
+<p>ボタンで開かないときは、次の URL を VCC の「Settings &gt; Packages &gt; Add Repository」に入れます。</p>
+<p><code id="listing-url">{{ listingInfo.Url }}</code> <button type="button" id="copy-url">コピー</button></p>
+
+<h2>パッケージ</h2>
+<ul>
+{{~ for package in packages ~}}
+  <li><b>{{ package.DisplayName }}</b> {{ package.Version }}（<code>{{ package.Name }}</code>）<br>{{ package.Description }}<br><a href="{{ package.ZipUrl }}">zip を取る</a></li>
+{{~ end ~}}
+</ul>
+
+<p><a href="{{ listingInfo.Author.Url }}">{{ listingInfo.Author.Name }}</a></p>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,508 @@
+#if UNITY_EDITOR
+using System.IO;
+using UnityEditor;
+using UnityEngine;
+
+namespace TokageWorks
+{
+    /// <summary>
+    /// 全種類の端子で共有するアトラス（ノーマル、メタリック＋スムースネス、色別アルベド）とマテリアルをコードで生成して保存する。
+    /// u は円周方向（左右でつながる）、v は軸方向（y = 0 が下）。
+    /// 下側（v 0.00〜0.70）は u 方向に周回する帯、上側（v 0.70〜0.95）は u を 4 等分した面の絵。
+    /// </summary>
+    public static class CableConnectorTextures
+    {
+        public const int WIDTH = 512;
+        public const int HEIGHT = 512;
+
+        private const string NORMAL_NAME = "Connector_Normal";
+        private const string METALLIC_NAME = "Connector_MetallicSmoothness";
+
+        // 帯の番号
+        private const int BAND_KNURL = 0;
+        private const int BAND_GROOVE = 1;
+        private const int BAND_RING = 2;
+        private const int BAND_GOLD = 3;
+        private const int BAND_GOLD_SLIT = 4;
+        private const int BAND_NICKEL = 5;
+        private const int BAND_PLASTIC = 6;
+        private const int BAND_RUBBER = 7;
+        private const int BAND_BRASS = 8;
+        private const int BAND_GRIP = 9;
+        private const int BAND_COUNT = 10;
+
+        // 帯の v 範囲 [下端, 上端)
+        private static readonly float[] BAND_MIN = { 0.00f, 0.25f, 0.31f, 0.34f, 0.37f, 0.45f, 0.48f, 0.51f, 0.59f, 0.62f };
+        private static readonly float[] BAND_MAX = { 0.25f, 0.31f, 0.34f, 0.37f, 0.45f, 0.48f, 0.51f, 0.59f, 0.62f, 0.66f };
+        // 帯ごとのノーマルの強さ
+        private static readonly float[] BAND_STRENGTH = { 4.0f, 3.0f, 0f, 0f, 3.0f, 0f, 0f, 3.0f, 0f, 3.0f };
+
+        // 領域 ID：帯は 0〜9、すき間埋めは 10 / 11、面のセルは 20〜23
+        private const int REGION_FILL_LOW = 10;
+        private const int REGION_FILL_HIGH = 11;
+        private const int REGION_CELL_BASE = 20;
+
+        // すき間埋め（PLASTIC と同じ値）の範囲
+        private const float FILL_LOW_MIN = 0.66f;
+        private const float FILL_LOW_MAX = 0.70f;
+        private const float FILL_HIGH_MIN = 0.95f;
+
+        // 面の絵の範囲
+        private const float CELL_V_MIN = 0.70f;
+        private const float CELL_V_MAX = 0.95f;
+        private const float CELL_V_CENTER = 0.825f;
+        private const float CELL_V_HALF = 0.125f;
+        private const float CELL_WIDTH = 0.25f;
+        private const float CELL_STRENGTH = 2.0f;
+        private const float HOLE_EDGE = 0.05f;
+
+        private static readonly float[] SLIT_CENTERS = { 0.125f, 0.375f, 0.625f, 0.875f };
+        private const float SLIT_HALF_WIDTH = 0.014f;
+        private const float SLIT_EDGE = 0.006f;
+        private const float SLIT_MIN_T = 0.35f;
+
+        private static readonly Color KNURL_ALBEDO = new Color(0.80f, 0.80f, 0.82f, 1f);
+        private static readonly Color GROOVE_ALBEDO = new Color(0.42f, 0.42f, 0.44f, 1f);
+        private static readonly Color GOLD_ALBEDO = new Color(1.00f, 0.78f, 0.36f, 1f);
+        private static readonly Color SLIT_ALBEDO = new Color(0.04f, 0.04f, 0.04f, 1f);
+        private static readonly Color NICKEL_ALBEDO = new Color(0.78f, 0.78f, 0.80f, 1f);
+        private static readonly Color PLASTIC_ALBEDO = new Color(0.035f, 0.035f, 0.04f, 1f);
+        private static readonly Color RUBBER_ALBEDO = new Color(0.03f, 0.03f, 0.03f, 1f);
+        private static readonly Color BRASS_ALBEDO = new Color(0.86f, 0.68f, 0.34f, 1f);
+        private static readonly Color HOLE_ALBEDO = new Color(0.01f, 0.01f, 0.01f, 1f);
+        private static readonly Color WHITE_RESIN_ALBEDO = new Color(0.85f, 0.85f, 0.83f, 1f);
+
+        /// <summary>1 画素ぶんの情報。</summary>
+        private struct Texel
+        {
+            public int region;
+            public float h;
+            public Color albedo;
+            public float metallic;
+            public float smooth;
+            public float strength;
+        }
+
+        /// <summary>端子のマテリアル（全種類で共有、色の輪の色だけ違う）を返す。ウィンドウで選んだ種類のものを返す。</summary>
+        public static Material GetMaterial(CableConnectorColor color)
+        {
+            return CableMaterialLibrary.GetConnector(CableMaterialLibrary.Selected, color);
+        }
+
+        /// <summary>Standard シェーダーの端子のマテリアルを、作らずに探す（同梱のもの → 前に作ったもの）。無ければ null。</summary>
+        public static Material LoadStandardMaterial(CableConnectorColor color)
+        {
+            var existing = AssetDatabase.LoadAssetAtPath<Material>(MaterialPath(CablePaths.ConnectorFolder, color));
+            if (existing != null) return existing;
+            return AssetDatabase.LoadAssetAtPath<Material>(MaterialPath(CablePaths.GeneratedConnectorFolder, color));
+        }
+
+        /// <summary>Standard シェーダーの端子のマテリアル。なければテクスチャごと作る。</summary>
+        public static Material GetStandardMaterial(CableConnectorColor color)
+        {
+            // 同梱のもの → 前に作ったもの の順に探す
+            var existing = AssetDatabase.LoadAssetAtPath<Material>(MaterialPath(CablePaths.ConnectorFolder, color));
+            if (existing != null) return existing;
+            folder = CablePaths.GeneratedConnectorFolder;
+            string matPath = MaterialPath(folder, color);
+            existing = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            if (existing != null) return existing;
+
+            Shader shader = Shader.Find("Standard");
+            if (shader == null) return null;
+            if (!CableAssetBaker.EnsureFolder(folder)) return null;
+
+            // 足りない PNG だけ作る
+            string normalPath = TexturePath(NORMAL_NAME);
+            string metallicPath = TexturePath(METALLIC_NAME);
+            string albedoPath = AlbedoPath(color);
+            bool needNormal = AssetDatabase.LoadAssetAtPath<Texture2D>(normalPath) == null;
+            bool needMetallic = AssetDatabase.LoadAssetAtPath<Texture2D>(metallicPath) == null;
+            bool needAlbedo = AssetDatabase.LoadAssetAtPath<Texture2D>(albedoPath) == null;
+            if (needNormal || needMetallic || needAlbedo)
+            {
+                Texel[] texels = BuildTexels(color);
+                if (needNormal) WriteNormal(texels);
+                if (needMetallic) WriteMetallic(texels);
+                if (needAlbedo) WriteAlbedo(texels, color);
+            }
+
+            var material = new Material(shader);
+            material.name = "Connector_" + color;
+            material.SetTexture("_MainTex", AssetDatabase.LoadAssetAtPath<Texture2D>(albedoPath));
+            material.SetColor("_Color", Color.white);
+            material.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>(normalPath));
+            material.SetFloat("_BumpScale", 1f);
+            material.EnableKeyword("_NORMALMAP");
+            material.SetTexture("_MetallicGlossMap", AssetDatabase.LoadAssetAtPath<Texture2D>(metallicPath));
+            material.SetFloat("_GlossMapScale", 1f);
+            material.EnableKeyword("_METALLICGLOSSMAP");
+            AssetDatabase.CreateAsset(material, matPath);
+            // SaveAssets は使わない（無関係なアセットまで書き出してしまう）
+            AssetDatabase.SaveAssetIfDirty(material);
+            return material;
+        }
+
+        // ---- パス ----
+
+        // 作るときの書き込み先。GetMaterial が入れる
+        private static string folder;
+
+        private static string TexturePath(string name)
+        {
+            return folder + "/" + name + ".png";
+        }
+
+        private static string AlbedoPath(CableConnectorColor color)
+        {
+            return TexturePath("Connector_Albedo_" + color);
+        }
+
+        private static string MaterialPath(string inFolder, CableConnectorColor color)
+        {
+            return inFolder + "/Connector_" + color + ".mat";
+        }
+
+        // ---- 数学の補助 ----
+
+        private static float Frac(float x)
+        {
+            return x - Mathf.Floor(x);
+        }
+
+        private static float Smoothstep(float e0, float e1, float x)
+        {
+            float t = Mathf.Clamp01((x - e0) / (e1 - e0));
+            return t * t * (3f - 2f * t);
+        }
+
+        private static float Tri(float x)
+        {
+            return 1f - Mathf.Abs(2f * x - 1f);
+        }
+
+        /// <summary>スリットの内側度合い s（0〜1）。縁はなめらかにつなぐ。</summary>
+        private static float SlitAmount(float u, float t)
+        {
+            if (t <= SLIT_MIN_T) return 0f;
+            float s = 0f;
+            for (int i = 0; i < SLIT_CENTERS.Length; i++)
+            {
+                float d = Mathf.Abs(Frac(u - SLIT_CENTERS[i] + 0.5f) - 0.5f);
+                float a = 1f - Smoothstep(SLIT_HALF_WIDTH - SLIT_EDGE, SLIT_HALF_WIDTH, d);
+                if (a > s) s = a;
+            }
+            return s;
+        }
+
+        // ---- 素材の値 ----
+
+        private static Texel Make(int region, float h, Color albedo, float metallic, float smooth, float strength)
+        {
+            albedo.a = 1f;
+            Texel t;
+            t.region = region;
+            t.h = h;
+            t.albedo = albedo;
+            t.metallic = metallic;
+            t.smooth = smooth;
+            t.strength = strength;
+            return t;
+        }
+
+        private static Texel Plastic(int region, float strength)
+        {
+            return Make(region, 1f, PLASTIC_ALBEDO, 0f, 0.35f, strength);
+        }
+
+        private static Texel Nickel(int region, float strength)
+        {
+            return Make(region, 1f, NICKEL_ALBEDO, 1f, 0.78f, strength);
+        }
+
+        private static Texel WhiteResin(int region, float strength)
+        {
+            return Make(region, 1f, WHITE_RESIN_ALBEDO, 0f, 0.4f, strength);
+        }
+
+        private static Texel Hole(int region, float strength)
+        {
+            return Make(region, 0f, HOLE_ALBEDO, 0f, 0.1f, strength);
+        }
+
+        /// <summary>a から b へ k（0〜1）で補間する。領域と強さは a のものを使う。</summary>
+        private static Texel Blend(Texel a, Texel b, float k)
+        {
+            return Make(
+                a.region,
+                Mathf.Lerp(a.h, b.h, k),
+                Color.Lerp(a.albedo, b.albedo, k),
+                Mathf.Lerp(a.metallic, b.metallic, k),
+                Mathf.Lerp(a.smooth, b.smooth, k),
+                a.strength);
+        }
+
+        /// <summary>符号付き距離 sd（負が内側）から、縁をなめらかにした内側度合い（0〜1）を返す。</summary>
+        private static float InsideAmount(float sd)
+        {
+            return 1f - Smoothstep(-HOLE_EDGE * 0.5f, HOLE_EDGE * 0.5f, sd);
+        }
+
+        private static float CircleSd(float fx, float fy, float cx, float cy, float radius)
+        {
+            float dx = fx - cx;
+            float dy = fy - cy;
+            return Mathf.Sqrt(dx * dx + dy * dy) - radius;
+        }
+
+        private static float BoxSd(float fx, float fy, float cx, float cy, float halfW, float halfH)
+        {
+            return Mathf.Max(Mathf.Abs(fx - cx) - halfW, Mathf.Abs(fy - cy) - halfH);
+        }
+
+        // ---- 画素の計算 ----
+
+        private static Color RingColor(CableConnectorColor color)
+        {
+            switch (color)
+            {
+                case CableConnectorColor.Red: return new Color(0.75f, 0.05f, 0.05f, 1f);
+                case CableConnectorColor.White: return new Color(0.90f, 0.90f, 0.88f, 1f);
+                case CableConnectorColor.Yellow: return new Color(0.90f, 0.72f, 0.05f, 1f);
+                default: return new Color(0.03f, 0.03f, 0.03f, 1f);
+            }
+        }
+
+        private static Texel[] BuildTexels(CableConnectorColor color)
+        {
+            Color ring = RingColor(color);
+            var texels = new Texel[WIDTH * HEIGHT];
+            for (int y = 0; y < HEIGHT; y++)
+            {
+                float v = (y + 0.5f) / HEIGHT;
+                for (int x = 0; x < WIDTH; x++)
+                {
+                    float u = (x + 0.5f) / WIDTH;
+                    texels[y * WIDTH + x] = Evaluate(u, v, ring);
+                }
+            }
+            return texels;
+        }
+
+        private static Texel Evaluate(float u, float v, Color ring)
+        {
+            if (v < FILL_LOW_MAX)
+            {
+                if (v >= FILL_LOW_MIN) return Plastic(REGION_FILL_LOW, 0f);
+                return EvaluateBand(u, v, ring);
+            }
+            if (v < CELL_V_MAX) return EvaluateCell(u, v);
+            return Plastic(REGION_FILL_HIGH, 0f);
+        }
+
+        private static Texel EvaluateBand(float u, float v, Color ring)
+        {
+            int band = 0;
+            for (int i = BAND_COUNT - 1; i > 0; i--)
+            {
+                if (v >= BAND_MIN[i]) { band = i; break; }
+            }
+            float t = (v - BAND_MIN[band]) / (BAND_MAX[band] - BAND_MIN[band]);
+            float strength = BAND_STRENGTH[band];
+
+            switch (band)
+            {
+                case BAND_KNURL:
+                    {
+                        float h = 1f;
+                        if (t >= 0.04f && t <= 0.96f)
+                        {
+                            float a = Frac(20f * u + 14f * t);
+                            float b = Frac(20f * u - 14f * t);
+                            h = Smoothstep(0f, 0.6f, Mathf.Min(Tri(a), Tri(b)));
+                        }
+                        float k = Mathf.Lerp(0.7f, 1f, h);
+                        var c = new Color(KNURL_ALBEDO.r * k, KNURL_ALBEDO.g * k, KNURL_ALBEDO.b * k, 1f);
+                        return Make(band, h, c, 1f, Mathf.Lerp(0.5f, 0.75f, h), strength);
+                    }
+                case BAND_GROOVE:
+                    return Make(band, 0.5f + 0.5f * Mathf.Cos(2f * Mathf.PI * 4f * t), GROOVE_ALBEDO, 1f, 0.55f, strength);
+                case BAND_RING:
+                    return Make(band, 1f, ring, 0f, 0.5f, strength);
+                case BAND_GOLD:
+                    return Make(band, 1f, GOLD_ALBEDO, 1f, 0.82f, strength);
+                case BAND_GOLD_SLIT:
+                    {
+                        float s = SlitAmount(u, t);
+                        return Make(band, 1f - s, Color.Lerp(GOLD_ALBEDO, SLIT_ALBEDO, s),
+                            Mathf.Lerp(1f, 0f, s), Mathf.Lerp(0.8f, 0.2f, s), strength);
+                    }
+                case BAND_NICKEL:
+                    return Nickel(band, strength);
+                case BAND_PLASTIC:
+                    return Plastic(band, strength);
+                case BAND_RUBBER:
+                    {
+                        float h = 0.5f + 0.5f * Mathf.Cos(2f * Mathf.PI * 5f * t);
+                        float k = Mathf.Lerp(0.6f, 1f, h);
+                        var c = new Color(RUBBER_ALBEDO.r * k, RUBBER_ALBEDO.g * k, RUBBER_ALBEDO.b * k, 1f);
+                        return Make(band, h, c, 0f, 0.25f, strength);
+                    }
+                case BAND_BRASS:
+                    return Make(band, 1f, BRASS_ALBEDO, 1f, 0.7f, strength);
+                default:
+                    {
+                        float h = 0.5f + 0.5f * Mathf.Cos(2f * Mathf.PI * 24f * u);
+                        float k = Mathf.Lerp(0.6f, 1f, h);
+                        var c = new Color(RUBBER_ALBEDO.r * k, RUBBER_ALBEDO.g * k, RUBBER_ALBEDO.b * k, 1f);
+                        return Make(band, h, c, 0f, 0.25f, strength);
+                    }
+            }
+        }
+
+        private static Texel EvaluateCell(float u, float v)
+        {
+            int cell = Mathf.Clamp((int)(u / CELL_WIDTH), 0, 3);
+            int region = REGION_CELL_BASE + cell;
+            float fx = (u - (cell * CELL_WIDTH + CELL_WIDTH * 0.5f)) / 0.125f;
+            float fy = (v - CELL_V_CENTER) / CELL_V_HALF;
+
+            switch (cell)
+            {
+                case 0:
+                    {
+                        // XLR メスの面：外周はニッケルの筒、内側は黒い樹脂に穴 3 つ
+                        float r = Mathf.Sqrt(fx * fx + fy * fy);
+                        if (r > 0.9f) return Nickel(region, CELL_STRENGTH);
+                        Texel tex = Plastic(region, CELL_STRENGTH);
+                        Texel hole = Hole(region, CELL_STRENGTH);
+                        float sd = Mathf.Min(CircleSd(fx, fy, -0.34f, 0.20f, 0.15f),
+                            Mathf.Min(CircleSd(fx, fy, 0.34f, 0.20f, 0.15f), CircleSd(fx, fy, 0f, -0.38f, 0.15f)));
+                        return Blend(tex, hole, InsideAmount(sd));
+                    }
+                case 1:
+                    {
+                        // IEC C13 の面：黒い樹脂にスロット 3 つ
+                        Texel tex = Plastic(region, CELL_STRENGTH);
+                        Texel hole = Hole(region, CELL_STRENGTH);
+                        float sd = Mathf.Min(BoxSd(fx, fy, -0.5f, -0.2f, 0.07f, 0.30f),
+                            Mathf.Min(BoxSd(fx, fy, 0.5f, -0.2f, 0.07f, 0.30f), BoxSd(fx, fy, 0f, 0.35f, 0.07f, 0.30f)));
+                        return Blend(tex, hole, InsideAmount(sd));
+                    }
+                case 2:
+                    {
+                        // USB-A の先：ニッケルの殻、内側は暗い穴で、下寄りに白い樹脂の舌
+                        if (Mathf.Abs(fx) > 0.92f || Mathf.Abs(fy) > 0.80f) return Nickel(region, CELL_STRENGTH);
+                        Texel hole = Hole(region, CELL_STRENGTH);
+                        Texel tongue = WhiteResin(region, CELL_STRENGTH);
+                        float sd = BoxSd(fx, fy, 0f, -0.40f, 0.88f, 0.35f);
+                        return Blend(hole, tongue, InsideAmount(sd));
+                    }
+                default:
+                    {
+                        // USB-B の先：ニッケルの殻、内側は暗い穴で、中央に白い樹脂
+                        if (Mathf.Abs(fx) > 0.85f || Mathf.Abs(fy) > 0.85f) return Nickel(region, CELL_STRENGTH);
+                        Texel hole = Hole(region, CELL_STRENGTH);
+                        Texel tongue = WhiteResin(region, CELL_STRENGTH);
+                        float sd = BoxSd(fx, fy, 0f, 0f, 0.45f, 0.40f);
+                        return Blend(hole, tongue, InsideAmount(sd));
+                    }
+            }
+        }
+
+        // ---- テクスチャの書き出し ----
+
+        private static void WriteNormal(Texel[] texels)
+        {
+            var pixels = new Color[WIDTH * HEIGHT];
+            for (int y = 0; y < HEIGHT; y++)
+            {
+                for (int x = 0; x < WIDTH; x++)
+                {
+                    int i = y * WIDTH + x;
+                    Texel self = texels[i];
+                    // 差分は同じ領域の中だけで取る（隣が別の領域なら自分の値を使う）
+                    int xl = (x - 1 + WIDTH) % WIDTH;
+                    int xr = (x + 1) % WIDTH;
+                    int yd = y > 0 ? y - 1 : y;
+                    int yu = y < HEIGHT - 1 ? y + 1 : y;
+                    float hl = SameOrSelf(texels[y * WIDTH + xl], self);
+                    float hr = SameOrSelf(texels[y * WIDTH + xr], self);
+                    float hd = SameOrSelf(texels[yd * WIDTH + x], self);
+                    float hu = SameOrSelf(texels[yu * WIDTH + x], self);
+                    float dx = (hr - hl) * 0.5f;
+                    float dy = (hu - hd) * 0.5f;
+                    var n = new Vector3(-dx * self.strength, -dy * self.strength, 1f).normalized;
+                    pixels[i] = new Color(n.x * 0.5f + 0.5f, n.y * 0.5f + 0.5f, n.z * 0.5f + 0.5f, 1f);
+                }
+            }
+            WriteTexture(TexturePath(NORMAL_NAME), pixels, true, importer =>
+            {
+                importer.textureType = TextureImporterType.NormalMap;
+            });
+        }
+
+        private static float SameOrSelf(Texel neighbor, Texel self)
+        {
+            return neighbor.region == self.region ? neighbor.h : self.h;
+        }
+
+        private static void WriteMetallic(Texel[] texels)
+        {
+            var pixels = new Color[WIDTH * HEIGHT];
+            for (int i = 0; i < pixels.Length; i++)
+            {
+                pixels[i] = new Color(texels[i].metallic, 0f, 0f, texels[i].smooth);
+            }
+            WriteTexture(TexturePath(METALLIC_NAME), pixels, true, importer =>
+            {
+                importer.textureType = TextureImporterType.Default;
+                importer.sRGBTexture = false;
+                importer.alphaSource = TextureImporterAlphaSource.FromInput;
+                importer.alphaIsTransparency = false;
+            });
+        }
+
+        private static void WriteAlbedo(Texel[] texels, CableConnectorColor color)
+        {
+            var pixels = new Color[WIDTH * HEIGHT];
+            for (int i = 0; i < pixels.Length; i++)
+            {
+                Color c = texels[i].albedo;
+                c.a = 1f;
+                pixels[i] = c;
+            }
+            WriteTexture(AlbedoPath(color), pixels, false, importer =>
+            {
+                importer.textureType = TextureImporterType.Default;
+                importer.sRGBTexture = true;
+            });
+        }
+
+        /// <summary>PNG として書き出して取り込み、共通の importer 設定と個別の設定を適用する。</summary>
+        private static void WriteTexture(string assetPath, Color[] pixels, bool linear, System.Action<TextureImporter> configure)
+        {
+            var tex = new Texture2D(WIDTH, HEIGHT, TextureFormat.RGBA32, false, linear);
+            tex.SetPixels(pixels);
+            tex.Apply();
+            byte[] png = tex.EncodeToPNG();
+            Object.DestroyImmediate(tex);
+
+            File.WriteAllBytes(Path.GetFullPath(assetPath), png);
+            AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceUpdate);
+
+            var importer = AssetImporter.GetAtPath(assetPath) as TextureImporter;
+            if (importer == null) return;
+            importer.mipmapEnabled = true;
+            importer.wrapModeU = TextureWrapMode.Repeat;
+            importer.wrapModeV = TextureWrapMode.Clamp;
+            importer.filterMode = FilterMode.Trilinear;
+            importer.anisoLevel = 4;
+            importer.textureCompression = TextureImporterCompression.CompressedHQ;
+            importer.maxTextureSize = 512;
+            if (configure != null) configure(importer);
+            importer.SaveAndReimport();
+        }
+    }
+}
+#endif

@@ -1,0 +1,75 @@
+# Procedural Cable Generator
+
+床や机に沿って自然にたるむケーブルを、Unity エディター上で作るツール。両端をクリックして置き、重力と衝突でなじませて、メッシュとして保存します。
+
+日本語 | [English](README.en.md)
+
+![床に置いた 1 本の RCA ケーブル](Packages/works.tokage.cable-generator/Manual/Images~/quick_result.jpg)
+
+保存したあとシーンに残るのは MeshFilter と MeshRenderer だけです。独自のコンポーネントやスクリプトは残らないので、VRChat のワールドにもそのまま使えます。
+
+## 必要なもの
+
+- Unity 2022.3
+- Built-in Render Pipeline（同梱のマテリアルは Standard シェーダー）
+
+ほかのパッケージは要りません。VRChat SDK が無いプロジェクトでも動きます。
+
+VRC Light Volumes や Mochie のシェーダーが入っていれば、それらを使ったマテリアルも選べます（ウィンドウの最初の画面の「マテリアル」）。
+
+## インストール
+
+次のどれか 1 つで入れます。どれで入れても、プロジェクトの `Packages/works.tokage.cable-generator` に入ります。
+
+| 方法 | 手順 |
+|---|---|
+| VCC（VRChat Creator Companion、ALCOM） | 一覧 `https://khlizard.github.io/unity-cable-generator/index.json` を追加し、プロジェクトの管理画面で「Procedural Cable Generator」を追加する |
+| unitypackage | [Releases](https://github.com/khlizard/unity-cable-generator/releases) から `.unitypackage` を取り、Unity のウィンドウにドラッグする |
+| Unity の Package Manager | 「Add package from git URL」に `https://github.com/khlizard/unity-cable-generator.git?path=/Packages/works.tokage.cable-generator` を入れる |
+
+## 使い方
+
+1. Unity のメニューから `Tools > TokageWorks > Cable Generator` を開く
+2. 「＋ 新しいケーブルを作る」を押し、ケーブルの種類を選ぶ
+3. Scene ビューで始点と終点をクリックする
+4. 「なじませる」を押し、形が落ち着いたら「保存」を押す
+
+メッシュは `Assets/GeneratedCables` に保存されます。保存したケーブルは、ウィンドウの一覧の「編集」で直せます。
+
+照明スタンドの支柱のような棒には、「巻きつけ」でケーブルを巻きつけられます。
+
+くわしい説明は [マニュアル](Packages/works.tokage.cable-generator/Manual/CableGenerator_Manual.md) にあります。
+
+### 同梱の小物
+
+電源タップ（6 口）、家庭用の電源タップ（5 口＋端に 1 口）、ケーブルリールのモデルが入っています。ウィンドウの最初の画面の「小物を置く」で置くと、差し込み口をケーブルのつなぐ先に使えます。
+
+![同梱の電源タップ、家庭用タップ、ケーブルリール](Packages/works.tokage.cable-generator/Manual/Images~/props.jpg)
+
+## 開発
+
+このリポジトリは、そのまま Unity 2022.3 で開けるプロジェクトです。
+
+| フォルダ | 中身 |
+|---|---|
+| `Packages/works.tokage.cable-generator` | 配布するパッケージ |
+| `Assets/CableGeneratorDev` | テスト、動作確認用のシーン、紹介動画の撮影用のシーンと演出（配布物には入らない） |
+| `tools` | `.unitypackage` を作るスクリプト、紹介動画を録画するスクリプト |
+
+テストは、Test Runner の EditMode で実行します。コマンドで実行するときは次のとおりです。
+
+```
+Unity.exe -batchmode -projectPath . -runTests -testPlatform EditMode -testResults results.xml
+```
+
+紹介動画は、`pwsh tools/record-demo.ps1 -Cut 4`（全カットは `-All`）で、Unity を自動で操作しながら録画します。Windows と ffmpeg が要ります。カットの内容は [コンテ](docs/video/storyboard.md) にあります。
+
+`pwsh tools/ux-probe.ps1 shot`（ほかに `click X Y` など）は、開いている Unity の画面を画像で返し、カーソルを動かさずに操作します。使い方を知らない AI エージェントに操作させて、迷う所を調べるのに使いました。命令の一覧はスクリプトの先頭にあります。
+
+マニュアルの「最初の画面」の写真は、`Unity.exe -projectPath . -executeMethod TokageWorks.ManualShots.Run` で撮ります（`recordings/manual-shots/win_home.png` にでき、Unity は自動で閉じます）。
+
+リリースは、`package.json` の `version` と `CHANGELOG.md` を更新し、`v1.0.0` の形のタグを push すると作られます。
+
+## ライセンス
+
+[MIT License](LICENSE)

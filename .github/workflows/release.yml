@@ -1,0 +1,49 @@
+name: Release
+
+# v1.0.0 の形のタグを push すると、zip（VCC 用）と unitypackage を作って Release に付ける
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+env:
+  PACKAGE_NAME: works.tokage.cable-generator
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: タグと package.json の版が同じ
+        run: |
+          version=$(jq -er .version "Packages/$PACKAGE_NAME/package.json")
+          test "v$version" = "$GITHUB_REF_NAME"
+          echo "version=$version" >> "$GITHUB_ENV"
+
+      - name: CHANGELOG からこの版の説明を取り出す
+        run: bash tools/changelog-section.sh "Packages/$PACKAGE_NAME/CHANGELOG.md" "$version" > "$RUNNER_TEMP/notes.md"
+
+      - name: すべてのアセットに .meta がある
+        run: bash tools/check-meta.sh "Packages/$PACKAGE_NAME"
+
+      - name: zip を作る
+        working-directory: Packages/${{ env.PACKAGE_NAME }}
+        run: zip -r "$RUNNER_TEMP/$PACKAGE_NAME-$version.zip" .
+
+      - name: unitypackage を作る
+        run: python3 tools/make-unitypackage.py "Packages/$PACKAGE_NAME" "$RUNNER_TEMP/$PACKAGE_NAME-$version.unitypackage"
+
+      - name: Release を作る
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md" \
+            "$RUNNER_TEMP/$PACKAGE_NAME-$version.zip" \
+            "$RUNNER_TEMP/$PACKAGE_NAME-$version.unitypackage" \
+            "Packages/$PACKAGE_NAME/package.json"
