@@ -1079,6 +1079,9 @@ namespace TokageWorks
 
         // ---------- カーソル ----------
 
+        /// <summary>カーソルが置いた位置からこれより離れたら、人が動かしたとみなす（画素）</summary>
+        private const int ABORT_DISTANCE = 80;
+
         /// <summary>Esc が押されたか、誰かがマウスを動かしたら、そこでやめる</summary>
         private static void CheckAbort()
         {
@@ -1086,7 +1089,11 @@ namespace TokageWorks
             if (!cursorKnown) return;
             POINT now;
             if (!GetCursorPos(out now)) return;
-            if (Mathf.Abs(now.x - cursorX) > 24 || Mathf.Abs(now.y - cursorY) > 24) throw new AbortException("マウスが動かされました。");
+            int dx = now.x - cursorX;
+            int dy = now.y - cursorY;
+            if (Mathf.Abs(dx) > ABORT_DISTANCE || Mathf.Abs(dy) > ABORT_DISTANCE) throw new AbortException("マウスが動かされました。（ずれ " + dx + ", " + dy + "）");
+            // 小さなずれ（マウスのセンサーの揺れなど）は、置いた位置へ戻して続ける。人が動かせば、すぐに上の距離を越える
+            if (dx != 0 || dy != 0) SetCursorPos(cursorX, cursorY);
         }
 
         private static void SetCursor(int x, int y)
