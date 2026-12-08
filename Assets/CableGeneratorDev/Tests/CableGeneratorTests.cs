@@ -832,13 +832,16 @@ namespace TokageWorks
                 Assert.AreEqual(1, hits.Count);
                 Assert.AreEqual("TestDeskTop", hits[0].objectName);
                 Assert.That(Mathf.Abs(hits[0].position.y - 0.75f), Is.LessThan(0.03f));
-                StringAssert.Contains("TestDeskTop", CablePenetrationCheck.Describe(hits));
+                StringAssert.Contains("TestDeskTop", CablePenetrationCheck.Describe(hits, true));
+                // なじませる前は、まずなじませるよう勧める。なじませたあとは、固定の中間点を勧める
+                StringAssert.Contains("重力でなじませる", CablePenetrationCheck.Describe(hits, false));
+                StringAssert.Contains("固定", CablePenetrationCheck.Describe(hits, true));
 
                 // 天板の上に載っている線（中心は面から半径ぶん上）は、突き抜けではない
                 float top = 0.75f + 0.02f + settings.Radius;
                 var lying = new[] { new Vector3(69.7f, top, 70f), new Vector3(70f, top, 70f), new Vector3(70.3f, top, 70f) };
                 Assert.AreEqual(0, CablePenetrationCheck.Find(lying, settings, 0.01f, 0.01f).Count);
-                Assert.IsNull(CablePenetrationCheck.Describe(new List<CablePenetrationCheck.Hit>()));
+                Assert.IsNull(CablePenetrationCheck.Describe(new List<CablePenetrationCheck.Hit>(), true));
 
                 // 端から除く長さの中なら、数えない（端子は機材の面に挿さっているのが正しい）
                 Assert.AreEqual(0, CablePenetrationCheck.Find(through, settings, 0.5f, 0.05f).Count);
@@ -846,6 +849,55 @@ namespace TokageWorks
             finally
             {
                 Object.DestroyImmediate(desk);
+            }
+        }
+
+        [Test]
+        public void Penetration_IgnoresACableDrapedOverTheEdge_ForBoxAndMeshColliders()
+        {
+            var settings = new CableSettings();
+            settings.diameter = 0.006f;
+            float r = settings.Radius;
+            foreach (bool useMesh in new[] { false, true })
+            {
+                var desk = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                desk.name = "TestDeskTop";
+                desk.transform.position = new Vector3(70f, 0.75f, 70f);
+                desk.transform.localScale = new Vector3(1f, 0.04f, 1f);
+                if (useMesh)
+                {
+                    // 凸でないメッシュの Collider（ワールドの家具に多い）
+                    Object.DestroyImmediate(desk.GetComponent<BoxCollider>());
+                    var mesh = desk.AddComponent<MeshCollider>();
+                    mesh.sharedMesh = desk.GetComponent<MeshFilter>().sharedMesh;
+                    mesh.convex = false;
+                }
+                try
+                {
+                    string label = useMesh ? "MeshCollider" : "BoxCollider";
+                    // 天板（上面 0.77、縁 x = 70.5）の上を進み、縁をまたいで垂れる。粒子は 2 cm おきで、面から半径ぶん離れている。
+                    // 縁の前後の粒子を結んだ線は、角を 2 mm ほどかすめるが、突き抜けではない
+                    var draped = new List<Vector3>();
+                    for (float x = 70.29f; x < 70.495f; x += 0.02f) draped.Add(new Vector3(x, 0.77f + r, 70f));
+                    for (float y = 0.77f - 0.0065f; y > 0.5f; y -= 0.02f) draped.Add(new Vector3(70.5f + r, y, 70f));
+                    Assert.AreEqual(0, CablePenetrationCheck.Find(draped.ToArray(), settings, 0.01f, 0.01f).Count, label + " の縁をまたいだ線");
+
+                    // 床から天板の上へ、まっすぐ突き抜ける線は見つける
+                    var through = new Vector3[21];
+                    for (int i = 0; i <= 20; i++) through[i] = new Vector3(70f, 0.4f + 0.7f * i / 20f, 70f);
+                    List<CablePenetrationCheck.Hit> hits = CablePenetrationCheck.Find(through, settings, 0.05f, 0.05f);
+                    Assert.AreEqual(1, hits.Count, label + " を突き抜ける線");
+                    Assert.AreEqual("TestDeskTop", hits[0].objectName);
+
+                    // 上に載っているだけの線は数えない
+                    float top = 0.77f + r;
+                    var lying = new[] { new Vector3(69.7f, top, 70f), new Vector3(70f, top, 70f), new Vector3(70.3f, top, 70f) };
+                    Assert.AreEqual(0, CablePenetrationCheck.Find(lying, settings, 0.01f, 0.01f).Count, label + " の上に載った線");
+                }
+                finally
+                {
+                    Object.DestroyImmediate(desk);
+                }
             }
         }
 

@@ -688,13 +688,18 @@ namespace TokageWorks
 
             foreach (GameObject root in EditorSceneManager.GetActiveScene().GetRootGameObjects())
             {
-                if (root.name == DemoSceneBuilder.STAND) root.SetActive(number == 2);
+                if (root.name == DemoSceneBuilder.STAND) root.SetActive(number == 2 || number == 9);
             }
             Physics.SyncTransforms();
 
             switch (number)
             {
+                case 8:
+                    // 床の電源タップと、机の上のミキサーの背面が両方見える所から
+                    view.LookAtDirect(new Vector3(0.00f, 0.45f, 0.55f), Quaternion.Euler(22f, 200f, 0f), 1.30f);
+                    break;
                 case 2:
+                case 9:
                     view.LookAtDirect(new Vector3(1.10f, 0.85f, 0.60f), Quaternion.Euler(18f, 200f, 0f), 1.25f);
                     break;
                 case 4:
@@ -794,6 +799,8 @@ namespace TokageWorks
                     " end=" + m.MultiplyPoint3x4(data.controlPoints[data.controlPoints.Count - 1].position).ToString("F3") +
                     " points=" + data.controlPoints.Count + " wraps=" + wraps +
                     " length=" + data.settings.cableLength.ToString("F2") +
+                    " autoLength=" + data.autoLength + " slack=" + data.lengthSlack.ToString("F2") +
+                    " penetrations=" + CountPenetrations(data, m) +
                     " connectors=" + data.settings.startConnector + "/" + data.settings.endConnector +
                     " from=" + data.fromPath + " to=" + data.toPath);
             }
@@ -815,6 +822,17 @@ namespace TokageWorks
                 text.AppendLine();
             }
             return text.ToString();
+        }
+
+        /// <summary>保存したケーブルが Collider を突き抜けている所の数（ウィンドウの警告と同じ調べ方）。形が無ければ -1</summary>
+        private static int CountPenetrations(CableData data, Matrix4x4 m)
+        {
+            if (!data.HasShape) return -1;
+            var world = new Vector3[data.positions.Length];
+            for (int i = 0; i < world.Length; i++) world[i] = m.MultiplyPoint3x4(data.positions[i]);
+            CableSettings s = data.settings;
+            return CablePenetrationCheck.Find(world, s,
+                CableShapeInitializer.EndClearance(s, true), CableShapeInitializer.EndClearance(s, false)).Count;
         }
 
         /// <summary>端の向きと、L 字ならケーブルが出る向き（ワールド）</summary>

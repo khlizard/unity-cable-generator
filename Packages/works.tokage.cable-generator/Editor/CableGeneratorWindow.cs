@@ -533,16 +533,16 @@ namespace TokageWorks
             {
                 ShowMessage(warning, isNote ? MessageType.Info : MessageType.Warning);
             }
-            CheckPenetration();
+            CheckPenetration(false);
             handles.grabbedParticle = -1;
             UpdatePreview();
         }
 
         /// <summary>
         /// 中心線が物を突き抜けていないかを調べ、突き抜けていればお知らせの先頭に書き、Scene ビューに赤い印を出す。
-        /// 初期形状を作ったときと、なじませ終わったときに呼ぶ
+        /// 初期形状を作ったとき（settled = false）と、なじませ終わったとき（true）に呼ぶ
         /// </summary>
-        private void CheckPenetration()
+        private void CheckPenetration(bool settled)
         {
             handles.penetrations.Clear();
             if (working == null || !working.HasShape) return;
@@ -550,7 +550,7 @@ namespace TokageWorks
             List<CablePenetrationCheck.Hit> hits = CablePenetrationCheck.Find(working.positions, s,
                 CableShapeInitializer.EndClearance(s, true), CableShapeInitializer.EndClearance(s, false));
             foreach (CablePenetrationCheck.Hit hit in hits) handles.penetrations.Add(hit.position);
-            string text = CablePenetrationCheck.Describe(hits);
+            string text = CablePenetrationCheck.Describe(hits, settled);
             if (text != null) ShowMessage(string.IsNullOrEmpty(message) ? text : text + "\n" + message, MessageType.Warning);
             SceneView.RepaintAll();
         }
@@ -601,7 +601,7 @@ namespace TokageWorks
             {
                 simulationStatus = (solver.Converged ? "落ち着きました" : "停止") + $"（{solver.StepCount} ステップ）";
             }
-            CheckPenetration();
+            CheckPenetration(true);
             EditorUtility.SetDirty(working);
             Repaint();
         }

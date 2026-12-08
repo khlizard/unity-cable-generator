@@ -596,7 +596,10 @@ namespace TokageWorks
             using (new EditorGUILayout.HorizontalScope())
             {
                 EditorGUILayout.PrefixLabel(" ");
-                bool pressed = GUILayout.Button($"端子を {name} にする", EditorStyles.miniButton);
+                // ボタンは窓の幅に収まるよう、括弧の補足（「（機材の電源入口）」など）を落とす。補足は上の文に出ている
+                int paren = name.IndexOf('（');
+                string shortName = paren > 0 ? name.Substring(0, paren).TrimEnd() : name;
+                bool pressed = GUILayout.Button($"端子を {shortName} にする", EditorStyles.miniButton);
                 CableGuiProbe.Mark(isStart ? "suggestStart" : "suggestEnd");
                 if (pressed)
                 {
@@ -624,7 +627,9 @@ namespace TokageWorks
             using (new EditorGUILayout.HorizontalScope())
             {
                 EditorGUILayout.PrefixLabel(new GUIContent("中間点", "経路を寄せたい所に置く。「固定」を ON にすると、ケーブルが必ずそこを通る"));
-                ModeToggle("Scene でクリックして追加", CableSceneHandles.Mode.AddPoint, cps.Count >= 2);
+                // 追加しているあいだは、押すと終わることが分かる文字にする（Esc を押せない人もいる）
+                ModeToggle(handles.mode == CableSceneHandles.Mode.AddPoint ? "追加を終える" : "Scene でクリックして追加",
+                    CableSceneHandles.Mode.AddPoint, cps.Count >= 2);
                 CableGuiProbe.Mark("addpoint");
             }
             using (new EditorGUILayout.HorizontalScope())
