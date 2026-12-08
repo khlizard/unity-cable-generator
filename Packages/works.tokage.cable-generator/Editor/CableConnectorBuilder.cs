@@ -394,6 +394,75 @@ namespace TokageWorks
             return type == CableConnectorType.DcPlugL || type == CableConnectorType.MiniPhoneL;
         }
 
+        /// <summary>L字とまっすぐの違いを除いて、同じ端子か（DC プラグと DC プラグ（L字）は同じ差し込み口に挿さる）</summary>
+        public static bool SameFamily(CableConnectorType a, CableConnectorType b)
+        {
+            return Straight(a) == Straight(b);
+        }
+
+        private static CableConnectorType Straight(CableConnectorType type)
+        {
+            if (type == CableConnectorType.DcPlugL) return CableConnectorType.DcPlug;
+            if (type == CableConnectorType.MiniPhoneL) return CableConnectorType.MiniPhone;
+            return type;
+        }
+
+        /// <summary>
+        /// つなぐ先（差し込み口の目印）の名前から、挿さる端子を推し量る。分からなければ None。
+        /// 例：Port_RCA_L → RCA、Mixer_XLR_In → XLR オス（入力の口はメスなので、挿す側はオス）、Port_Outlet1 → 電源プラグ 平行 2P。
+        /// 名前を語に分けて（_ - 空白・大文字の境目）、語で比べる
+        /// </summary>
+        public static CableConnectorType GuessFromPortName(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return CableConnectorType.None;
+            var words = new List<string>();
+            var current = new System.Text.StringBuilder();
+            for (int i = 0; i < name.Length; i++)
+            {
+                char c = name[i];
+                bool boundary = !char.IsLetterOrDigit(c) ||
+                                (i > 0 && char.IsUpper(c) && char.IsLower(name[i - 1]));
+                if (boundary && current.Length > 0)
+                {
+                    words.Add(current.ToString().ToLowerInvariant());
+                    current.Length = 0;
+                }
+                if (char.IsLetterOrDigit(c)) current.Append(c);
+            }
+            if (current.Length > 0) words.Add(current.ToString().ToLowerInvariant());
+            // 末尾の番号（Out2、Outlet1）を除いた語も見る
+            var bare = new List<string>();
+            foreach (string w in words) bare.Add(w.TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9'));
+            string compact = string.Concat(words);
+            System.Func<string, bool> has = w => words.Contains(w) || bare.Contains(w);
+            bool output = has("out") || has("output");
+
+            if (has("rca")) return CableConnectorType.Rca;
+            if (compact.Contains("usbc") || compact.Contains("typec")) return CableConnectorType.UsbC;
+            if (compact.Contains("usba")) return CableConnectorType.UsbA;
+            if (compact.Contains("usbb")) return CableConnectorType.UsbB;
+            if (has("hdmi")) return CableConnectorType.Hdmi;
+            if (has("dvi")) return CableConnectorType.Dvi;
+            if (has("vga")) return CableConnectorType.Vga;
+            if (has("lan") || has("rj45") || has("ethernet")) return CableConnectorType.Rj45;
+            if (has("speakon")) return CableConnectorType.Speakon;
+            if (has("bnc") || has("sdi")) return CableConnectorType.Bnc;
+            // DMX は出力の口がメス、入力の口がオス（挿す側はその逆）
+            if (has("dmx") || compact.Contains("xlr5")) return output ? CableConnectorType.Xlr5Male : CableConnectorType.Xlr5Female;
+            // XLR は入力の口がメス、出力の口がオス（挿す側はその逆）
+            if (has("xlr") || has("mic")) return output ? CableConnectorType.XlrFemale : CableConnectorType.XlrMale;
+            if (has("mini") || has("aux") || compact.Contains("35mm")) return CableConnectorType.MiniPhone;
+            if (has("phone") || has("phones") || has("headphone") || has("headphones") || has("trs") || has("guitar")) return CableConnectorType.Phone;
+            if (has("dc")) return CableConnectorType.DcPlug;
+            // 機材の電源入口（C14 の形）には C13 を挿し、C13 の口には C14 を挿す
+            if (has("c14") || has("iec") || has("inlet")) return CableConnectorType.IecC13;
+            if (has("c13")) return CableConnectorType.IecC14;
+            if (has("outlet") || has("コンセント")) return CableConnectorType.AcPlug2P;
+            if (has("centronics") || has("printer")) return CableConnectorType.Centronics36;
+            if (has("parallel") || compact.Contains("dsub25") || compact.Contains("db25")) return CableConnectorType.DSub25;
+            return CableConnectorType.None;
+        }
+
         /// <summary>L字の端子の、腕（ケーブルの入口から角まで）の実寸の長さ。L字でなければ 0</summary>
         public static float GetLArmLength(CableConnectorType type, float scale, float cableRadius)
         {

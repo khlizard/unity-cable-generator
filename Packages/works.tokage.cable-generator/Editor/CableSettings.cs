@@ -37,7 +37,7 @@ namespace TokageWorks
         [Range(0f, 1f)] public float curlStrength = 0.25f;
         [Tooltip("ケーブルが広がる範囲の目安 (m)。基準の経路からこの距離までに収まる形を選ぶ")]
         public float spreadWidth = 0.6f;
-        [Tooltip("ON にすると、ループを 1 か所に同じ向きで巻いて置く（余りを巻いて置いた形）。OFF では、ループを全体にばらして置く")]
+        [Tooltip("ON にすると、ループを 1 か所に同じ向きで巻いて置く（余った長さを巻いて置いた形）。OFF では、ループを全体にばらして置く")]
         public bool gatherLoops;
 
         // ---------- 物理 ----------

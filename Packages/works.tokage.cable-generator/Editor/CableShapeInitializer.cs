@@ -272,13 +272,13 @@ namespace TokageWorks
             if (actual > settings.cableLength * 1.05f)
             {
                 // 長すぎるぶんは、なじませると粒子の間隔が詰まって全長に合う
-                result.warning = $"初期形状 ({actual:0.00} m) は全長 ({settings.cableLength:0.00} m) より長めです。「なじませる」を押すと全長に合います。";
+                result.warning = $"初期形状 ({actual:0.00} m) は全長 ({settings.cableLength:0.00} m) より長めです。「重力でなじませる」を押すと全長に合います。";
                 result.warningIsNote = true;
             }
             else if (actual < settings.cableLength * 0.95f)
             {
-                result.warning = $"初期形状 ({actual:0.00} m) が全長 ({settings.cableLength:0.00} m) より短めです。「なじませる」を押すと伸びます。" +
-                                 "足りないままなら「余り」を減らすか、詳細の「3 置き方」で「広がる範囲」を広げてください。";
+                result.warning = $"初期形状 ({actual:0.00} m) が全長 ({settings.cableLength:0.00} m) より短めです。「重力でなじませる」を押すと伸びます。" +
+                                 "足りないままなら「たるみ」を減らすか、詳細の「3 置き方」で「広がる範囲」を広げてください。";
             }
             else if (settings.cableLength < result.requiredLength * 1.02f)
             {
@@ -384,6 +384,15 @@ namespace TokageWorks
             Vector3 corner = endpoint + direction * seat;
             Vector3 exit = CableConnectorBuilder.LExitDirection(-direction, isStart ? settings.startConnectorRoll : settings.endConnectorRoll);
             return new List<Vector3> { endpoint, corner, corner + exit * (plugLength - seat) };
+        }
+
+        /// <summary>
+        /// 突き抜けを調べないでよい、端からの長さ (m)。端子は機材の面に挿さっているのが正しいので、
+        /// まっすぐに保つ長さに、太さのぶんを足す
+        /// </summary>
+        public static float EndClearance(CableSettings settings, bool isStart)
+        {
+            return PlugLength(settings, isStart, Mathf.Max(settings.segmentLength, 0.001f)) + settings.diameter;
         }
 
         /// <summary>向き指定の端で、まっすぐに保つ長さ（セグメント長の整数倍）</summary>

@@ -353,7 +353,7 @@ namespace TokageWorks
             },
             new Preset
             {
-                name = "置き方: 余りを束ねて置いた", isStyle = true, shortName = "束ねて置く", summary = "余りを 1 か所に",
+                name = "置き方: 余りを束ねて置いた", isStyle = true, shortName = "束ねて置く", summary = "たるみを 1 か所に",
                 // 余りを 1 か所に巻いて束ね、束ねた所のほかは素直に流す
                 apply = s => { s.meanderStrength = 0.3f; s.loopAmount = 0.85f; s.curlStrength = 0.15f; s.spreadWidth = 0.45f; s.gatherLoops = true; },
             },

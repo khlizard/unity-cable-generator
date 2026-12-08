@@ -791,6 +791,64 @@ namespace TokageWorks
             Assert.AreEqual(-1, CablePresets.FindMatchingType(settings));
         }
 
+        [Test]
+        public void PortName_SuggestsTheConnector()
+        {
+            Assert.AreEqual(CableConnectorType.Rca, CableConnectorBuilder.GuessFromPortName("Port_RCA_L"));
+            Assert.AreEqual(CableConnectorType.Rca, CableConnectorBuilder.GuessFromPortName("PortRcaOut2"));
+            Assert.AreEqual(CableConnectorType.XlrMale, CableConnectorBuilder.GuessFromPortName("Mixer_XLR_In1"));
+            Assert.AreEqual(CableConnectorType.XlrFemale, CableConnectorBuilder.GuessFromPortName("Mixer_XLR_Out"));
+            Assert.AreEqual(CableConnectorType.Xlr5Male, CableConnectorBuilder.GuessFromPortName("Console_DMX_Out"));
+            Assert.AreEqual(CableConnectorType.UsbC, CableConnectorBuilder.GuessFromPortName("Laptop_USB-C"));
+            Assert.AreEqual(CableConnectorType.UsbB, CableConnectorBuilder.GuessFromPortName("Controller_USB_B"));
+            Assert.AreEqual(CableConnectorType.DcPlug, CableConnectorBuilder.GuessFromPortName("Port_DC_In"));
+            Assert.AreEqual(CableConnectorType.IecC13, CableConnectorBuilder.GuessFromPortName("Speaker_IEC"));
+            Assert.AreEqual(CableConnectorType.AcPlug2P, CableConnectorBuilder.GuessFromPortName("Port_Outlet3"));
+            Assert.AreEqual(CableConnectorType.Rj45, CableConnectorBuilder.GuessFromPortName("Router_LAN2"));
+            // 分からない名前、語の一部だけが合う名前は提案しない
+            Assert.AreEqual(CableConnectorType.None, CableConnectorBuilder.GuessFromPortName("Port_Mixer_In"));
+            Assert.AreEqual(CableConnectorType.None, CableConnectorBuilder.GuessFromPortName("Dock_Port"));
+            Assert.AreEqual(CableConnectorType.None, CableConnectorBuilder.GuessFromPortName("Port_Cord"));
+            // L字は同じ差し込み口に挿さる
+            Assert.IsTrue(CableConnectorBuilder.SameFamily(CableConnectorType.DcPlugL, CableConnectorType.DcPlug));
+            Assert.IsFalse(CableConnectorBuilder.SameFamily(CableConnectorType.DcPlug, CableConnectorType.MiniPhone));
+        }
+
+        [Test]
+        public void Penetration_FindsACableThroughADeskTop_ButNotOneLyingOnIt()
+        {
+            var desk = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            desk.name = "TestDeskTop";
+            desk.transform.position = new Vector3(70f, 0.75f, 70f);
+            desk.transform.localScale = new Vector3(1f, 0.04f, 1f);
+            try
+            {
+                var settings = new CableSettings();
+                settings.diameter = 0.006f;
+                // 床から天板の上へ、まっすぐ突き抜ける線
+                var through = new Vector3[21];
+                for (int i = 0; i <= 20; i++) through[i] = new Vector3(70f, 0.4f + 0.7f * i / 20f, 70f);
+                List<CablePenetrationCheck.Hit> hits = CablePenetrationCheck.Find(through, settings, 0.05f, 0.05f);
+                Assert.AreEqual(1, hits.Count);
+                Assert.AreEqual("TestDeskTop", hits[0].objectName);
+                Assert.That(Mathf.Abs(hits[0].position.y - 0.75f), Is.LessThan(0.03f));
+                StringAssert.Contains("TestDeskTop", CablePenetrationCheck.Describe(hits));
+
+                // 天板の上に載っている線（中心は面から半径ぶん上）は、突き抜けではない
+                float top = 0.75f + 0.02f + settings.Radius;
+                var lying = new[] { new Vector3(69.7f, top, 70f), new Vector3(70f, top, 70f), new Vector3(70.3f, top, 70f) };
+                Assert.AreEqual(0, CablePenetrationCheck.Find(lying, settings, 0.01f, 0.01f).Count);
+                Assert.IsNull(CablePenetrationCheck.Describe(new List<CablePenetrationCheck.Hit>()));
+
+                // 端から除く長さの中なら、数えない（端子は機材の面に挿さっているのが正しい）
+                Assert.AreEqual(0, CablePenetrationCheck.Find(through, settings, 0.5f, 0.05f).Count);
+            }
+            finally
+            {
+                Object.DestroyImmediate(desk);
+            }
+        }
+
         /// <summary>端子だけを、根元を原点、先端を +Z、上を +Y にして作る（頂点の x・y が、そのまま端子の右・上になる）</summary>
         private static List<Vector3> AppendConnectorAlone(CableConnectorType type)
         {

@@ -164,7 +164,7 @@ namespace TokageWorks
             {
                 SerializedProperty slack = serializedWorking.FindProperty("lengthSlack");
                 EditorGUI.BeginChangeCheck();
-                float percent = EditorGUILayout.Slider(new GUIContent("余り (%)", "点を順に結んだ長さに、この割合を足して全長にする。大きいほど、たるみやループが増える"),
+                float percent = EditorGUILayout.Slider(new GUIContent("たるみ (%)", "点を順に結んだ長さに、この割合の長さを足して全長にする（たるませる長さ）。大きいほど、うねりやループが増える"),
                     slack.floatValue * 100f, 0f, 200f);
                 CableGuiProbe.Mark("slack");
                 if (EditorGUI.EndChangeCheck())
@@ -455,6 +455,7 @@ namespace TokageWorks
 
                 // 端子
                 Field(isStart ? "settings.startConnector" : "settings.endConnector", "端子", Change.Shape);
+                DrawConnectorSuggestion(isStart, terminal);
                 // 「登録した端子」を選んだ端には、定義を入れる欄を出す
                 if ((isStart ? s.startConnector : s.endConnector) == CableConnectorType.Custom)
                 {
@@ -578,6 +579,39 @@ namespace TokageWorks
             return true;
         }
 
+        /// <summary>
+        /// つなぐ先の名前から挿さる端子が分かり、今の端子と違うときに、その端子にするボタンを出す
+        /// （つなぐ先は Transform だけの目印なので、端子の種類は名前でしか分からない）
+        /// </summary>
+        private void DrawConnectorSuggestion(bool isStart, Transform terminal)
+        {
+            if (terminal == null) return;
+            CableConnectorType guess = CableConnectorBuilder.GuessFromPortName(terminal.name);
+            if (guess == CableConnectorType.None) return;
+            CableSettings s = working.settings;
+            CableConnectorType current = isStart ? s.startConnector : s.endConnector;
+            if (CableConnectorBuilder.SameFamily(current, guess)) return;
+            string name = CableConnectorBuilder.DisplayName(guess);
+            EditorGUILayout.LabelField(" ", $"つなぐ先の名前「{terminal.name}」から、{name}が合いそうです。", EditorStyles.wordWrappedMiniLabel);
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                EditorGUILayout.PrefixLabel(" ");
+                bool pressed = GUILayout.Button($"端子を {name} にする", EditorStyles.miniButton);
+                CableGuiProbe.Mark(isStart ? "suggestStart" : "suggestEnd");
+                if (pressed)
+                {
+                    Edit("Set Cable Connector", () =>
+                    {
+                        if (isStart) s.startConnector = guess;
+                        else s.endConnector = guess;
+                    });
+                    typeIndex = CablePresets.FindMatchingType(s) + 1;
+                    RefreshShape();
+                    GUIUtility.ExitGUI();
+                }
+            }
+        }
+
         /// <summary>計算の端数（1e-7 など）が欄に出ないよう、表示用に丸める</summary>
         private static Vector3 RoundForDisplay(Vector3 v)
         {
@@ -595,7 +629,7 @@ namespace TokageWorks
             }
             using (new EditorGUILayout.HorizontalScope())
             {
-                EditorGUILayout.PrefixLabel(new GUIContent("巻きつけ", "スタンドの支柱のような棒に、ケーブルを巻きつける。棒の、巻き始めと巻き終わりの 2 か所をクリックする"));
+                EditorGUILayout.PrefixLabel(new GUIContent("棒に巻きつける", "スタンドの支柱のような棒に、ケーブルを巻きつける。棒の、巻き始めと巻き終わりの 2 か所をクリックする"));
                 ModeToggle(new GUIContent("棒を 2 か所クリックして追加", "押してから、Scene ビューで棒（スタンドの支柱など）の、巻き始めと巻き終わりをクリックする。順番はどちらが先でもよい。壁のような広い面は受け付けない"),
                     CableSceneHandles.Mode.PickWrap, cps.Count >= 2);
                 CableGuiProbe.Mark("addwrap");
@@ -789,15 +823,15 @@ namespace TokageWorks
                 {
                     if (runner.IsRunning)
                     {
-                        if (GUILayout.Button(new GUIContent("止める", "なじませるのを止める（形は残る）"), GUILayout.Height(28f))) runner.Stop();
+                        if (GUILayout.Button(new GUIContent("止める", "重力でなじませるのを止める（形は残る）"), GUILayout.Height(28f))) runner.Stop();
                     }
-                    else if (GUILayout.Button(new GUIContent("なじませる", "今の形から、重力と衝突でなじませる"), GUILayout.Height(28f)))
+                    else if (GUILayout.Button(new GUIContent("重力でなじませる", "今の形から、重力と衝突を計算して、床や机に沿わせる。両端を置いたら、まずこれを押す"), GUILayout.Height(28f)))
                     {
                         StartSimulation();
                     }
                     CableGuiProbe.Mark("simulate");
                 }
-                ModeToggle("つまんで修正", CableSceneHandles.Mode.Grab, working.HasShape && !runner.IsRunning, GUILayout.Height(28f), GUILayout.Width(110f));
+                ModeToggle(new GUIContent("点をつまんで直す", "押してから、Scene ビューでケーブルの気になる所をクリックしてつまみ、矢印で動かす。形の一部だけを直したいときに使う"), CableSceneHandles.Mode.Grab, working.HasShape && !runner.IsRunning, GUILayout.Height(28f), GUILayout.Width(132f));
             }
             // 進み具合の行は、空でも場所を取っておく（なじませ始めたときに下の「保存」がずれて、押し間違えないように）
             EditorGUILayout.LabelField(string.IsNullOrEmpty(simulationStatus) ? " " : simulationStatus, EditorStyles.miniLabel);
@@ -809,10 +843,10 @@ namespace TokageWorks
                 {
                     using (new EditorGUI.DisabledScope(!valid || runner.IsRunning))
                     {
-                        if (GUILayout.Button(new GUIContent("形を作り直す", "初期形状を作り直す（なじませる前の形になる）"))) Generate(true);
+                        if (GUILayout.Button(new GUIContent("形を作り直す", "初期形状を作り直す（重力でなじませる前の形になる）"))) Generate(true);
                         using (new EditorGUI.DisabledScope(!working.HasShape))
                         {
-                            if (GUILayout.Button(new GUIContent("初期形状に戻す", "なじませる前・つまむ前の形に戻す"))) ResetShape();
+                            if (GUILayout.Button(new GUIContent("初期形状に戻す", "重力でなじませる前・つまむ前の形に戻す"))) ResetShape();
                         }
                     }
                 }

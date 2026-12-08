@@ -533,8 +533,26 @@ namespace TokageWorks
             {
                 ShowMessage(warning, isNote ? MessageType.Info : MessageType.Warning);
             }
+            CheckPenetration();
             handles.grabbedParticle = -1;
             UpdatePreview();
+        }
+
+        /// <summary>
+        /// 中心線が物を突き抜けていないかを調べ、突き抜けていればお知らせの先頭に書き、Scene ビューに赤い印を出す。
+        /// 初期形状を作ったときと、なじませ終わったときに呼ぶ
+        /// </summary>
+        private void CheckPenetration()
+        {
+            handles.penetrations.Clear();
+            if (working == null || !working.HasShape) return;
+            CableSettings s = working.settings;
+            List<CablePenetrationCheck.Hit> hits = CablePenetrationCheck.Find(working.positions, s,
+                CableShapeInitializer.EndClearance(s, true), CableShapeInitializer.EndClearance(s, false));
+            foreach (CablePenetrationCheck.Hit hit in hits) handles.penetrations.Add(hit.position);
+            string text = CablePenetrationCheck.Describe(hits);
+            if (text != null) ShowMessage(string.IsNullOrEmpty(message) ? text : text + "\n" + message, MessageType.Warning);
+            SceneView.RepaintAll();
         }
 
         private void Randomize()
@@ -560,8 +578,9 @@ namespace TokageWorks
             changed = true;
             CableSimulationSolver solver = CablePipeline.CreateSolver(working);
             if (solver == null) return;
-            // 初期形状についての警告は、なじませ始めたら当てはまらなくなるので消す
+            // 初期形状についての警告と突き抜けの印は、なじませ始めたら当てはまらなくなるので消す
             ShowMessage(null, MessageType.None);
+            handles.penetrations.Clear();
             runner.Start(solver);
         }
 
@@ -582,6 +601,7 @@ namespace TokageWorks
             {
                 simulationStatus = (solver.Converged ? "落ち着きました" : "停止") + $"（{solver.StepCount} ステップ）";
             }
+            CheckPenetration();
             EditorUtility.SetDirty(working);
             Repaint();
         }

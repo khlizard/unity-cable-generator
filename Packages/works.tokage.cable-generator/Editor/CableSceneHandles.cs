@@ -1,5 +1,6 @@
 #if UNITY_EDITOR
 using System;
+using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
 
@@ -24,6 +25,8 @@ namespace TokageWorks
         public Mode mode = Mode.None;
         public int selectedPoint = -1;
         public int grabbedParticle = -1;
+        // 中心線が物を突き抜けている所（ウィンドウが調べて入れる）。赤い印を出す
+        public readonly List<Vector3> penetrations = new List<Vector3>();
         // つまんだとき一緒に動く範囲（ケーブルに沿った長さ, m）
         public float grabRadius = 0.15f;
         // つなぐ先に従っている端。位置・向き・回転を Scene ビューから変えさせない
@@ -102,6 +105,7 @@ namespace TokageWorks
             Event e = Event.current;
 
             DrawBasePath(data);
+            DrawPenetrations();
             if (mode == Mode.Grab) DrawGrab(data);
             else DrawControlPoints(data, IsPlacing);
 
@@ -119,6 +123,35 @@ namespace TokageWorks
                 e.Use();
             }
             DrawHint(view, data);
+        }
+
+        /// <summary>突き抜けている所に、赤い輪と「突き抜け」の字を出す</summary>
+        private void DrawPenetrations()
+        {
+            if (penetrations.Count == 0 || Event.current.type != EventType.Repaint) return;
+            Color old = Handles.color;
+            Handles.color = Color.red;
+            foreach (Vector3 p in penetrations)
+            {
+                float size = HandleUtility.GetHandleSize(p) * 0.15f;
+                Handles.DrawWireDisc(p, SceneView.currentDrawingSceneView != null ? SceneView.currentDrawingSceneView.camera.transform.forward : Vector3.up, size, 3f);
+                Handles.Label(p + Vector3.up * size * 1.4f, "突き抜け", PenetrationStyle);
+            }
+            Handles.color = old;
+        }
+
+        private static GUIStyle penetrationStyle;
+        private static GUIStyle PenetrationStyle
+        {
+            get
+            {
+                if (penetrationStyle == null)
+                {
+                    penetrationStyle = new GUIStyle(EditorStyles.boldLabel);
+                    penetrationStyle.normal.textColor = new Color(1f, 0.3f, 0.3f);
+                }
+                return penetrationStyle;
+            }
         }
 
         private bool IsPlacing => mode == Mode.PlaceStart || mode == Mode.PlaceEnd || mode == Mode.AddPoint || mode == Mode.PickWrap;
