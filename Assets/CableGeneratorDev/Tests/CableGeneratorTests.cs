@@ -1383,6 +1383,106 @@ namespace TokageWorks
         }
 
         [Test]
+        public void CoilNormalMap_Mesh_IsAThickTube_WithTheCoilInItsOwnSubmesh()
+        {
+            const float WIRE = 0.0015f, COIL = 0.0035f, PITCH = 0.006f, STRAIGHT = 0.15f;
+            var options = new CableMeshOptions
+            {
+                radius = WIRE, radialSegments = 8, sampleSpacing = 0.02f, simplifyTolerance = 0.0004f, maxBendAngle = 8f, capRings = 0,
+                coilRadius = COIL, coilPitch = PITCH, coilStraightLength = STRAIGHT, coilPointsPerTurn = 6, coilRadialSegments = 6,
+                connectorScale = 1f,
+            };
+            var points = new[] { Vector3.zero, new Vector3(0.5f, 0, 0), new Vector3(1f, 0, 0) };
+            CableMeshStats helixStats, tubeStats;
+            Mesh helix = CableMeshBuilder.Build(points, points.Length, options, null, out helixStats);
+            options.coilNormalMap = true;
+            Mesh tube = CableMeshBuilder.Build(points, points.Length, options, null, out tubeStats);
+            try
+            {
+                // らせんの形より、ずっと軽い
+                Assert.That(tubeStats.triangleCount * 5, Is.LessThan(helixStats.triangleCount));
+                // 端子が無いので、[まっすぐな部分, カールの部分] の 2 つ
+                Assert.AreEqual(2, tube.subMeshCount);
+                Assert.That(tube.GetTriangles(1).Length, Is.GreaterThan(0));
+
+                Vector3[] vertices = tube.vertices;
+                Vector2[] uv = tube.uv;
+                float maxStraight = 0f, minMiddle = float.MaxValue, maxAll = 0f;
+                foreach (Vector3 v in vertices)
+                {
+                    float d = new Vector2(v.y, v.z).magnitude;
+                    maxAll = Mathf.Max(maxAll, d);
+                    if (v.x < STRAIGHT - 0.01f || v.x > 1f - STRAIGHT + 0.01f) maxStraight = Mathf.Max(maxStraight, d);
+                    // 太さを変え終わった所から先（まっすぐな経路は間引かれて、中ほどには輪が無いことがある）
+                    if (v.x > STRAIGHT + 2f * PITCH - 1e-4f && v.x < 1f - STRAIGHT - 2f * PITCH + 1e-4f) minMiddle = Mathf.Min(minMiddle, d);
+                }
+                Assert.That(minMiddle, Is.LessThan(1f), "カールの部分に頂点が無い");
+                // 両端は線の太さ、中ほどは外径（らせんの半径＋線の半径）の管
+                Assert.That(maxStraight, Is.LessThan(WIRE + 1e-4f));
+                Assert.AreEqual(COIL + WIRE, minMiddle, 1e-4f);
+                Assert.That(maxAll, Is.LessThan(COIL + WIRE + 1e-4f));
+
+                // カールの部分の v は、1 巻きで 1 進む
+                int[] coilTriangles = tube.GetTriangles(1);
+                float minV = float.MaxValue, maxV = float.MinValue;
+                foreach (int index in coilTriangles)
+                {
+                    minV = Mathf.Min(minV, uv[index].y);
+                    maxV = Mathf.Max(maxV, uv[index].y);
+                }
+                Assert.AreEqual(0f, minV, 1e-3f);
+                Assert.AreEqual((1f - 2f * STRAIGHT) / PITCH, maxV, 0.05f);
+
+                // 側面に裏返った面がない
+                Vector3[] normals = tube.normals;
+                for (int sub = 0; sub < tube.subMeshCount; sub++)
+                {
+                    int[] triangles = tube.GetTriangles(sub);
+                    for (int i = 0; i < triangles.Length; i += 3)
+                    {
+                        Vector3 a = vertices[triangles[i]];
+                        Vector3 face = Vector3.Cross(vertices[triangles[i + 1]] - a, vertices[triangles[i + 2]] - a);
+                        if (face.magnitude < 1e-12f) continue;
+                        Vector3 average = normals[triangles[i]] + normals[triangles[i + 1]] + normals[triangles[i + 2]];
+                        Assert.That(Vector3.Dot(face / face.magnitude, average.normalized), Is.GreaterThan(0f), "裏返った面がある: " + sub + "/" + i / 3);
+                    }
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(helix);
+                Object.DestroyImmediate(tube);
+            }
+        }
+
+        [Test]
+        public void CoilNormalMap_DoesNotChangeCablesWithoutCoil()
+        {
+            var s = new CableSettings();
+            Assert.IsFalse(s.coilNormalMap);
+            // カールでないケーブルは、ON にしても同じメッシュ
+            var points = new[] { Vector3.zero, new Vector3(0.3f, -0.1f, 0.2f), new Vector3(1f, 0, 0) };
+            CableMeshOptions options = s.ToMeshOptions();
+            CableMeshStats a, b;
+            Mesh off = CableMeshBuilder.Build(points, points.Length, options, null, out a);
+            s.coilNormalMap = true;
+            options = s.ToMeshOptions();
+            Mesh on = CableMeshBuilder.Build(points, points.Length, options, null, out b);
+            try
+            {
+                Assert.AreEqual(off.subMeshCount, on.subMeshCount);
+                CollectionAssert.AreEqual(off.vertices, on.vertices);
+                CollectionAssert.AreEqual(off.uv, on.uv);
+                CollectionAssert.AreEqual(off.triangles, on.triangles);
+            }
+            finally
+            {
+                Object.DestroyImmediate(off);
+                Object.DestroyImmediate(on);
+            }
+        }
+
+        [Test]
         public void Coil_Settings_DefaultIsOff_AndConnectorsFollowTheWire()
         {
             var s = new CableSettings();

@@ -113,12 +113,29 @@ namespace TokageWorks
             bool hasBuiltin;
             CableMeshBuilder.GetConnectorLayout(s.startConnector, s.startCustomConnector, s.endConnector, s.endCustomConnector,
                 out hasBuiltin, customMaterials);
+            int connectorCount = 1 + (hasBuiltin ? 1 : 0) + customMaterials.Count;
+            // 試作：カールを太い管で描いたときは、最後のサブメッシュがカールの部分（ノーマルマップ入りのマテリアル）
+            if (s.coil && s.coilNormalMap && mesh.subMeshCount == connectorCount + 1)
+            {
+                Material[] withoutCoil = GetMaterials(data, cable, hasBuiltin, connectorCount);
+                var result = new Material[connectorCount + 1];
+                withoutCoil.CopyTo(result, 0);
+                result[connectorCount] = CableCoilNormalMap.GetMaterial(cable);
+                return result;
+            }
             // 並びがメッシュと合わないとき（登録した端子の定義を消した、古いメッシュ、など）は、前と同じ [ケーブル, 端子] から始める
-            if (1 + (hasBuiltin ? 1 : 0) + customMaterials.Count != mesh.subMeshCount)
+            if (connectorCount != mesh.subMeshCount)
             {
                 hasBuiltin = true;
                 customMaterials.Clear();
             }
+            return GetMaterials(data, cable, hasBuiltin, mesh.subMeshCount);
+        }
+
+        /// <summary>[ケーブル, 同梱の端子, 登録した端子…] を count 個に並べる（customMaterials は呼ぶ前に埋めておく）</summary>
+        private static Material[] GetMaterials(CableData data, Material cable, bool hasBuiltin, int count)
+        {
+            CableSettings s = data.settings;
             // 同梱の端子のマテリアル。登録した端子でマテリアルが空の所にも使う。要らないときは作らない
             Material connector = null;
             if (hasBuiltin || customMaterials.Contains(null))
@@ -127,7 +144,7 @@ namespace TokageWorks
             }
             if (connector == null) connector = cable;
 
-            var result = new Material[mesh.subMeshCount];
+            var result = new Material[count];
             int index = 0;
             result[index++] = cable;
             if (hasBuiltin && index < result.Length) result[index++] = connector;

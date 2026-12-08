@@ -118,6 +118,8 @@ namespace TokageWorks
         [Range(4, 16)] public int coilPointsPerTurn = 6;
         [Tooltip("カールのときの、線の円周方向の分割数")]
         [Range(3, 12)] public int coilRadialSegments = 6;
+        // 試作：カールを、らせんの形ではなく「太い管＋ノーマルマップ」で描く。ウィンドウには出していない（比べて決めるまで）
+        [HideInInspector] public bool coilNormalMap = false;
 
         /// <summary>メッシュにする線の半径。カールのときは線の直径の半分、そうでなければケーブルの半径</summary>
         public float WireRadius => coil ? Mathf.Min(coilWireDiameter, diameter) * 0.5f : Radius;
@@ -265,6 +267,7 @@ namespace TokageWorks
                 coilStraightLength = coilStraightLength,
                 coilPointsPerTurn = coilPointsPerTurn,
                 coilRadialSegments = coilRadialSegments,
+                coilNormalMap = coilNormalMap,
                 sampleSpacing = meshSampleSpacing,
                 simplifyTolerance = simplifyTolerance,
                 maxBendAngle = maxBendAngle,
