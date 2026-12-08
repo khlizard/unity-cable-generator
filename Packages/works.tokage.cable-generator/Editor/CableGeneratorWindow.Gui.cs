@@ -192,8 +192,13 @@ namespace TokageWorks
                 string total = "—";
                 if (working.controlPoints.Count >= 2)
                 {
-                    // 点を順に結んだ長さ（巻きつけは螺旋の長さ）より、どれだけ長いか
-                    float added = working.settings.cableLength - CableShapeInitializer.RouteLength(working.controlPoints, working.settings);
+                    // 点を順に結んだ長さ（巻きつけは螺旋の長さ）より、どれだけ長いか。
+                    // 全長が、端子をまっすぐ出すのに最低限要る長さで決まっているときは出さない（たるみ 0 % でも、端子のぶんが「たるみ」に見えるため）
+                    float route = CableShapeInitializer.RouteLength(working.controlPoints, working.settings);
+                    float minimum = CableShapeInitializer.MinimumLength(working.settings, working.controlPoints);
+                    float added = slack.floatValue > 0f && working.settings.cableLength > minimum + 0.005f
+                        ? working.settings.cableLength - route
+                        : 0f;
                     total = added >= 0.005f
                         ? $"{working.settings.cableLength:0.00} m（たるみ +{added:0.00} m）"
                         : $"{working.settings.cableLength:0.00} m";
@@ -331,7 +336,7 @@ namespace TokageWorks
             CableSettings s = working.settings;
             if (CableConnectorBuilder.UsesColorRing(s.startConnector) || CableConnectorBuilder.UsesColorRing(s.endConnector))
             {
-                Field("settings.connectorColor", "端子の目印の色", Change.Mesh);
+                Field("settings.connectorColor", "左右を分ける帯の色", Change.Mesh);
             }
             if (detailed && s.HasConnector)
             {
