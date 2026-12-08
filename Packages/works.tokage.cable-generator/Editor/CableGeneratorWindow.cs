@@ -145,7 +145,7 @@ namespace TokageWorks
                 working.name = "CableWorking";
                 working.autoLength = true;
             }
-            if (working.material == null) working.material = CableAssetBaker.GetDefaultMaterial();
+            if (working.material == null) working.material = CableMaterialLibrary.GetCable(CableMaterialLibrary.Selected, working.settings.color);
             if (serializedWorking == null || serializedWorking.targetObject != working)
             {
                 serializedWorking = new SerializedObject(working);
@@ -231,7 +231,7 @@ namespace TokageWorks
                 return;
             }
             CableAutoRouter.EndOffset offset = CableAutoRouter.MeasureEnd(working, isStart, terminal);
-            if (working.HasShape && offset.distance <= CableAutoRouter.NUDGE_DISTANCE && offset.angle <= CableAutoRouter.NUDGE_ANGLE && offset.CanNudge)
+            if (working.HasShape && offset.distance <= CableAutoRouter.NUDGE_DISTANCE && offset.angle <= CableAutoRouter.NUDGE_ANGLE)
             {
                 CableAutoRouter.NudgeEnd(working, isStart, terminal);
                 serializedWorking.Update();
@@ -432,7 +432,7 @@ namespace TokageWorks
             editingObject = null;
             bakeName = CableAssetBaker.DEFAULT_NAME;
             // 前のケーブルから残っているツールのマテリアルは、いま選んでいる種類のものに取り替える（独自のマテリアルは残す）
-            if (working.material == null || CableMaterialLibrary.IsToolMaterial(working.material)) working.material = CableAssetBaker.GetDefaultMaterial();
+            if (working.material == null || CableMaterialLibrary.IsToolMaterial(working.material)) working.material = CableMaterialLibrary.GetCable(CableMaterialLibrary.Selected, working.settings.color);
             if (CableMaterialLibrary.IsToolMaterial(working.connectorMaterial)) working.connectorMaterial = null;
             handles.selectedPoint = -1;
             handles.SetMode(CableSceneHandles.Mode.PlaceStart);

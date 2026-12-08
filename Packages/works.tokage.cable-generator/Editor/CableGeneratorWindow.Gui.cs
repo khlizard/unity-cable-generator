@@ -218,7 +218,16 @@ namespace TokageWorks
                 wire.floatValue = mm / 1000f;
                 Mark(Change.Shape);
             }
-            EditorGUILayout.LabelField(" ", "「直径」がカールの外側の太さになります。", EditorStyles.wordWrappedMiniLabel);
+            EditorGUI.BeginChangeCheck();
+            SerializedProperty pitch = serializedWorking.FindProperty("settings.coilPitch");
+            float pitchMm = EditorGUILayout.FloatField(new GUIContent("巻きの間隔 (mm)", pitch.tooltip), pitch.floatValue * 1000f);
+            CableGuiProbe.Mark("coilPitch");
+            if (EditorGUI.EndChangeCheck())
+            {
+                pitch.floatValue = pitchMm / 1000f;
+                Mark(Change.Mesh);
+            }
+            EditorGUILayout.LabelField(" ", "「直径」がカールの外側の太さになります。間隔を広げると、伸びたカールになります。", EditorStyles.wordWrappedMiniLabel);
         }
 
         /// <summary>色の見本を並べて、押して選ぶ（ドロップダウンより一目で分かる）</summary>
@@ -245,6 +254,13 @@ namespace TokageWorks
                 if (GUI.Button(rect, new GUIContent(string.Empty, name), GUIStyle.none) && !selected)
                 {
                     property.intValue = (int)values[i];
+                    // 「マテリアル」の欄も、選んだ色のツールのマテリアルにする（独自のマテリアルはそのまま）
+                    SerializedProperty material = serializedWorking.FindProperty("material");
+                    var current = material != null ? material.objectReferenceValue as Material : null;
+                    if (material != null && !CableMaterialLibrary.IsCustomMaterial(current))
+                    {
+                        material.objectReferenceValue = CableMaterialLibrary.ResolveCable(current, values[i]);
+                    }
                     Mark(Change.Mesh);
                 }
             }
@@ -285,7 +301,7 @@ namespace TokageWorks
             CableSettings s = working.settings;
             if (CableConnectorBuilder.UsesColorRing(s.startConnector) || CableConnectorBuilder.UsesColorRing(s.endConnector))
             {
-                Field("settings.connectorColor", "端子の色の輪", Change.Mesh);
+                Field("settings.connectorColor", "端子の目印の色", Change.Mesh);
             }
             if (detailed && s.HasConnector)
             {
@@ -386,7 +402,6 @@ namespace TokageWorks
                     CableAutoRouter.EndOffset offset = CableAutoRouter.MeasureEnd(working, isStart, terminal);
                     string amount = offset.distance >= 0.01f ? $"{offset.distance * 100f:0} cm" : $"{offset.distance * 1000f:0.#} mm";
                     if (offset.angle > CableAutoRouter.END_ANGLE_TOLERANCE) amount += $"、向き {offset.angle:0} 度";
-                    if (offset.rollAngle > CableAutoRouter.END_ANGLE_TOLERANCE) amount += $"、回転 {offset.rollAngle:0} 度";
                     EditorGUILayout.HelpBox($"つなぐ先と {amount} 離れています。", MessageType.Warning);
                     using (new EditorGUILayout.HorizontalScope())
                     {
@@ -395,7 +410,7 @@ namespace TokageWorks
                             ResolveHeldEnd(isStart, true);
                             GUIUtility.ExitGUI();
                         }
-                        bool small = offset.distance <= CableAutoRouter.NUDGE_DISTANCE && offset.angle <= CableAutoRouter.NUDGE_ANGLE && offset.CanNudge;
+                        bool small = offset.distance <= CableAutoRouter.NUDGE_DISTANCE && offset.angle <= CableAutoRouter.NUDGE_ANGLE;
                         if (GUILayout.Button(new GUIContent("ケーブルを寄せる", small
                                 ? "つなぐ先は今のまま。ケーブルの形を残して、端だけ寄せる"
                                 : "つなぐ先は今のまま。ケーブルの形を作り直す（つまんで直した形は残らない）")))
@@ -501,10 +516,11 @@ namespace TokageWorks
                     }
                 }
 
-                // 回転
-                if (connector != CableConnectorType.None && !linked)
+                // 回転。つなぐ先に従う端は、つなぐ先の上の向きで決まる。L字だけは丸いプラグなので、つないでも選べる
+                bool lShaped = CableConnectorBuilder.IsLShaped(s.ResolvedConnector(isStart));
+                if (connector != CableConnectorType.None && (!linked || lShaped))
                 {
-                    if (CableConnectorBuilder.IsLShaped(s.ResolvedConnector(isStart)))
+                    if (lShaped)
                     {
                         // L字は、回すとケーブルの出る向きが変わるので、形から作り直す
                         Field(isStart ? "settings.startConnectorRoll" : "settings.endConnectorRoll", "ケーブルの出る向き (度)", Change.Shape);
@@ -693,7 +709,6 @@ namespace TokageWorks
             if (s.coil)
             {
                 // カールのときは、らせんの点の数と線の分割数で形が決まる（間引きは使わない）
-                Field("settings.coilPitch", "カールの 1 巻きの長さ (m)", Change.Mesh);
                 Field("settings.coilStraightLength", "両端のまっすぐな長さ (m)", Change.Mesh);
                 Field("settings.coilPointsPerTurn", "1 巻きの点の数", Change.Mesh);
                 Field("settings.coilRadialSegments", "線の円周の分割数", Change.Mesh);

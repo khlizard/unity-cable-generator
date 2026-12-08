@@ -246,7 +246,7 @@ namespace TokageWorks
                     if (StateChanged != null) StateChanged();
                 }
 
-                string label = isStart ? "始点" : isEnd ? "終点" : (isWrap ? "巻きつけ " : cp.pinned ? "固定 " : "ガイド ") + i;
+                string label = isStart ? "始点" : isEnd ? "終点" : (isWrap ? "巻きつけ " : cp.pinned ? "固定 " : "中間 ") + i;
                 if (locked) label += "（つなぐ先）";
                 Handles.Label(pos + Vector3.up * size * 4f, label, LabelStyle);
             }
@@ -302,7 +302,8 @@ namespace TokageWorks
             Color old = Handles.color;
             Handles.color = Color.yellow;
             Handles.DrawLine(cp.position, cp.position + rotation * baseUp * radius);
-            if (!locked)
+            // つなぐ先に従う端の回転は、つなぐ先で決まる。L字だけは丸いプラグなので、つないでも回せる
+            if (!locked || CableConnectorBuilder.IsLShaped(connector))
             {
                 EditorGUI.BeginChangeCheck();
                 Quaternion rotated = Handles.Disc(rotation, cp.position, axis, radius, false, 0f);

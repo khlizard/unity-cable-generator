@@ -87,7 +87,7 @@ namespace TokageWorks
         public CableConnectorType startConnector = CableConnectorType.None;
         [Tooltip("終点側の端子")]
         public CableConnectorType endConnector = CableConnectorType.None;
-        [Tooltip("端子の色の輪の色（両端で共通）。色の輪があるのは RCA・XLR・フォーン")]
+        [Tooltip("RCA・XLR・フォーンの端子に付く、色の帯の色（両端で共通。左右の区別などに使う）")]
         public CableConnectorColor connectorColor = CableConnectorColor.Red;
         [Tooltip("端子の倍率。ケーブルが太くて入口に通らないときは、自動で大きくなる")]
         [Range(0.5f, 3f)] public float connectorScale = 1f;
@@ -110,7 +110,7 @@ namespace TokageWorks
         public bool coil = false;
         [Tooltip("カールの線の直径 (m)。「直径」はカールの外径になる")]
         public float coilWireDiameter = 0.003f;
-        [Tooltip("らせん 1 巻きで進む長さ (m)。線の直径より大きくする")]
+        [Tooltip("らせん 1 巻きで進む長さ（巻きの間隔）。線の直径より大きくする。広げると、伸びたカールになる")]
         public float coilPitch = 0.006f;
         [Tooltip("両端の、巻かずにまっすぐにしておく長さ (m)")]
         public float coilStraightLength = 0.15f;

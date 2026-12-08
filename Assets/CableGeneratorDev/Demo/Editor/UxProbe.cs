@@ -666,6 +666,8 @@ namespace TokageWorks
             SetWindowPos(mainWindow, IntPtr.Zero, 0, 0, MAIN_WIDTH, MAIN_HEIGHT, SWP_NOZORDER | SWP_NOACTIVATE);
 
             foreach (CableGeneratorWindow window in Resources.FindObjectsOfTypeAll<CableGeneratorWindow>()) window.Close();
+            // 前の課題で「詳細」にしたままにならないよう、「かんたん」から始める
+            EditorPrefs.SetBool("TokageWorks.CableGenerator.Detailed", false);
             EditorSceneManager.OpenScene(DemoSceneBuilder.SCENE_PATH, OpenSceneMode.Single);
             if (AssetDatabase.IsValidFolder(CableAssetBaker.DEFAULT_FOLDER)) AssetDatabase.DeleteAsset(CableAssetBaker.DEFAULT_FOLDER);
             if (Directory.Exists(CableBackup.RootFolder)) Directory.Delete(CableBackup.RootFolder, true);
@@ -694,6 +696,17 @@ namespace TokageWorks
             {
                 case 2:
                     view.LookAtDirect(new Vector3(1.10f, 0.85f, 0.60f), Quaternion.Euler(18f, 200f, 0f), 1.25f);
+                    break;
+                case 4:
+                    // 白い DJ コントローラーに見立てて、ミキサーの本体を白くする（シーンは保存しないので、開き直すと戻る）
+                    var whiteMaterial = AssetDatabase.LoadAssetAtPath<Material>(DemoSceneBuilder.FOLDER + "/Materials/Demo_White.mat");
+                    GameObject whiteMixer = GameObject.Find(DemoSceneBuilder.MIXER);
+                    if (whiteMaterial != null && whiteMixer != null) whiteMixer.GetComponent<MeshRenderer>().sharedMaterial = whiteMaterial;
+                    view.LookAtDirect(new Vector3(-0.10f, 0.70f, 0.20f), Quaternion.Euler(24f, 198f, 0f), 0.80f);
+                    break;
+                case 5:
+                    // ミキサーの背面の電源の差し込み口に寄る
+                    view.LookAtDirect(new Vector3(-0.26f, 0.78f, 0.13f), Quaternion.Euler(20f, 200f, 0f), 0.55f);
                     break;
                 case 3:
                     BuildCables();
@@ -772,7 +785,11 @@ namespace TokageWorks
                 Matrix4x4 m = filter.transform.localToWorldMatrix;
                 int wraps = 0;
                 foreach (CableControlPoint cp in data.controlPoints) if (cp.wrap) wraps++;
+                CableSettings cs = data.settings;
                 text.AppendLine("saved " + filter.name + " type-diameter=" + data.settings.diameter.ToString("F4") +
+                    " color=" + cs.color + " coil=" + cs.coil + (cs.coil ? " coilWire=" + cs.coilWireDiameter.ToString("F4") : "") +
+                    " startEnd=" + DescribeEnd(cs, data.controlPoints[0], true, m) +
+                    " endEnd=" + DescribeEnd(cs, data.controlPoints[data.controlPoints.Count - 1], false, m) +
                     " start=" + m.MultiplyPoint3x4(data.controlPoints[0].position).ToString("F3") +
                     " end=" + m.MultiplyPoint3x4(data.controlPoints[data.controlPoints.Count - 1].position).ToString("F3") +
                     " points=" + data.controlPoints.Count + " wraps=" + wraps +
@@ -798,6 +815,26 @@ namespace TokageWorks
                 text.AppendLine();
             }
             return text.ToString();
+        }
+
+        /// <summary>端の向きと、L 字ならケーブルが出る向き（ワールド）</summary>
+        private static string DescribeEnd(CableSettings s, CableControlPoint cp, bool isStart, Matrix4x4 m)
+        {
+            CableConnectorType type = s.ResolvedConnector(isStart);
+            float roll = isStart ? s.startConnectorRoll : s.endConnectorRoll;
+            string text = "[" + type + " useDirection=" + cp.useDirection;
+            if (cp.useDirection && cp.direction.sqrMagnitude > 1e-8f)
+            {
+                Vector3 direction = m.MultiplyVector(cp.direction).normalized;
+                text += " direction=" + direction.ToString("F2");
+                if (CableConnectorBuilder.IsLShaped(type))
+                {
+                    Vector3 exit = CableConnectorBuilder.LExitDirection(-direction, roll);
+                    text += " exit=" + exit.ToString("F2");
+                }
+            }
+            text += " roll=" + roll.ToString("F0") + "]";
+            return text;
         }
 
         // ---------- Windows のメニューとダイアログ（どのスレッドからでも） ----------

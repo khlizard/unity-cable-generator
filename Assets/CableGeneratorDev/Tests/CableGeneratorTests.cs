@@ -722,44 +722,37 @@ namespace TokageWorks
         }
 
         [Test]
-        public void Router_LPlug_RollMismatch_IsNotMatchedAndNotNudged()
+        public void Router_LPlug_KeepsItsOwnRoll_WhenLinked()
         {
             CableData data = CreateData(new Vector3(60, 0, 60), new Vector3(61, 0, 60), 1.5f, 5);
             data.settings.endConnector = CableConnectorType.DcPlugL;
-            data.settings.endConnectorRoll = 0f;
+            data.settings.endConnectorRoll = -90f;
             CableControlPoint end = data.controlPoints[1];
             end.useDirection = true;
             end.direction = Vector3.forward;
             var terminal = new GameObject("TestLTerminal");
             try
             {
+                // つなぐ先の上はワールドの上（回転 0 度）。ケーブルは横（-90 度）へ出したい
                 terminal.transform.position = end.position;
-                // 回転 0 度は、端子の上がワールドの上
                 terminal.transform.rotation = Quaternion.LookRotation(end.direction, Vector3.up);
-                Assert.That(CableConnectorBuilder.ComputeRoll(-terminal.transform.forward, terminal.transform.up), Is.EqualTo(0f).Within(0.01f));
-                CableAutoRouter.EndOffset offset = CableAutoRouter.MeasureEnd(data, false, terminal.transform);
-                Assert.IsTrue(offset.Matches);
-                Assert.IsTrue(offset.CanNudge);
-
-                // 端子を向きの軸のまわりに 90 度回す。位置と向きは合っているが、ケーブルの出る向きが違う
-                terminal.transform.rotation = Quaternion.AngleAxis(90f, end.direction) * terminal.transform.rotation;
-                offset = CableAutoRouter.MeasureEnd(data, false, terminal.transform);
-                Assert.That(offset.distance, Is.LessThan(1e-4f));
-                Assert.That(offset.angle, Is.LessThan(0.01f));
-                Assert.That(offset.rollAngle, Is.EqualTo(90f).Within(0.5f));
-                Assert.IsFalse(offset.Matches);
-                Assert.IsFalse(offset.CanNudge);
-
-                // 直線の端子は、回転がずれても端子の見た目が変わるだけで、ケーブルの形は変わらないので一致のまま
-                data.settings.endConnector = CableConnectorType.DcPlug;
-                offset = CableAutoRouter.MeasureEnd(data, false, terminal.transform);
-                Assert.IsTrue(offset.Matches);
-                Assert.IsTrue(offset.CanNudge);
-
-                // 保存した回転を合わせると、L字も一致する
-                data.settings.endConnector = CableConnectorType.DcPlugL;
-                data.settings.endConnectorRoll = CableConnectorBuilder.ComputeRoll(-terminal.transform.forward, terminal.transform.up);
                 Assert.IsTrue(CableAutoRouter.MeasureEnd(data, false, terminal.transform).Matches);
+
+                // L字のプラグは丸いので、つなぐ先に合わせても回転（ケーブルの出る向き）は変えない
+                Assert.IsFalse(CableAutoRouter.ApplyTerminal(data, false, terminal.transform));
+                Assert.AreEqual(-90f, data.settings.endConnectorRoll, 1e-4f);
+
+                // つなぐ先を軸のまわりに回しても、一致のまま
+                terminal.transform.rotation = Quaternion.AngleAxis(90f, end.direction) * terminal.transform.rotation;
+                Assert.IsTrue(CableAutoRouter.MeasureEnd(data, false, terminal.transform).Matches);
+                CableAutoRouter.ApplyTerminal(data, false, terminal.transform);
+                Assert.AreEqual(-90f, data.settings.endConnectorRoll, 1e-4f);
+
+                // 直線の端子は、今までどおりつなぐ先の上の向きに合わせる
+                data.settings.endConnector = CableConnectorType.DcPlug;
+                data.settings.endConnectorRoll = 30f;
+                Assert.IsTrue(CableAutoRouter.ApplyTerminal(data, false, terminal.transform));
+                Assert.AreEqual(CableConnectorBuilder.ComputeRoll(-terminal.transform.forward, terminal.transform.up), data.settings.endConnectorRoll, 1e-3f);
             }
             finally
             {

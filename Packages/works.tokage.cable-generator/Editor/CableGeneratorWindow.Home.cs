@@ -58,7 +58,7 @@ namespace TokageWorks
                         case CableAutoRouter.RegenerateKind.Rebuild:
                             row.note = plan.MaxDistance > CableAutoRouter.END_TOLERANCE
                                 ? (plan.MaxDistance >= 0.01f ? $"端が {plan.MaxDistance * 100f:0} cm 離れている" : $"端が {plan.MaxDistance * 1000f:0.#} mm 離れている")
-                                : plan.MaxAngle > CableAutoRouter.END_ANGLE_TOLERANCE ? $"向きが {plan.MaxAngle:0} 度ずれている" : "端子の回転がずれている";
+                                : $"向きが {plan.MaxAngle:0} 度ずれている";
                             row.canAlign = true;
                             break;
                     }
