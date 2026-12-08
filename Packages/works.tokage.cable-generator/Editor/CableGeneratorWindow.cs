@@ -63,6 +63,7 @@ namespace TokageWorks
         private string simulationStatus;
         // なじませ終わった形か（設定を変えて形が作り直されたとき、なじませ直すよう知らせるため）
         private bool shapeSettled;
+        private const string SHAPE_RESET_NOTICE = "設定が変わったので、なじませる前の形に戻しました。もう一度「重力でなじませる」を押してください";
         private bool hidEditingObject;
 
         [MenuItem(MENU_PATH)]
@@ -511,8 +512,10 @@ namespace TokageWorks
         private void Generate(bool recordUndo)
         {
             runner.Stop();
-            // なじませた形が、設定の変更で作り直される。黙って戻すと、なじませ直すことに気づかない
-            simulationStatus = shapeSettled ? "設定が変わったので、なじませる前の形に戻しました。もう一度「重力でなじませる」を押してください" : null;
+            // なじませた形が、設定の変更で作り直される。黙って戻すと、なじませ直すことに気づかない。
+            // 1 回の変更で続けて作り直されることがあるので、知らせはなじませ直すか形を戻すまで残す
+            if (shapeSettled) simulationStatus = SHAPE_RESET_NOTICE;
+            else if (simulationStatus != SHAPE_RESET_NOTICE) simulationStatus = null;
             shapeSettled = false;
             if (recordUndo) Undo.RecordObject(working, "Generate Cable");
             if (working.ApplyAutoLength()) serializedWorking.Update();
