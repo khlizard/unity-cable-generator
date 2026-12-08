@@ -18,6 +18,18 @@ namespace TokageWorks
         [InspectorName("電源プラグ 接地 2P")] AcPlug2PE = 8,
         [InspectorName("IEC C13（機材の電源入口）")] IecC13 = 9,
         [InspectorName("C 型 30A（分電盤）")] CType30A = 10,
+        [InspectorName("HDMI")] Hdmi = 11,
+        [InspectorName("USB Type-C")] UsbC = 12,
+        [InspectorName("LAN (RJ45)")] Rj45 = 13,
+        [InspectorName("ミニプラグ 3.5mm")] MiniPhone = 14,
+        [InspectorName("スピコン")] Speakon = 15,
+        [InspectorName("DMX (XLR 5 ピン) オス")] Xlr5Male = 16,
+        [InspectorName("DMX (XLR 5 ピン) メス")] Xlr5Female = 17,
+        [InspectorName("BNC")] Bnc = 18,
+        [InspectorName("IEC C14（機材から出る側）")] IecC14 = 19,
+        [InspectorName("DC プラグ（AC アダプター）")] DcPlug = 20,
+        // 自分で登録した端子（CableConnectorDefinition）。形は定義のメッシュから取る
+        [InspectorName("登録した端子")] Custom = 100,
     }
 
     /// <summary>端子の色の輪の色</summary>
@@ -49,12 +61,19 @@ namespace TokageWorks
         private static readonly Vector2 BAND_RUBBER = new Vector2(0.516f, 0.584f);
         private static readonly Vector2 BAND_BRASS = new Vector2(0.602f, 0.608f);
         private static readonly Vector2 BAND_GRIP = new Vector2(0.632f, 0.648f);
+        // 単色の帯（穴の奥の暗い色、白い樹脂）
+        private static readonly Vector2 BAND_HOLE = new Vector2(0.666f, 0.674f);
+        private static readonly Vector2 BAND_WHITE = new Vector2(0.686f, 0.694f);
 
         // テクスチャの面の絵（先端の面に平面で貼る）
-        private static readonly Rect FACE_XLR_FEMALE = new Rect(0.01f, 0.71f, 0.23f, 0.23f);
+        // いちばん左のセル（XLR メスの面の絵）は、1.0.0 で保存したケーブルが使っている。今の XLR メスは穴を形で作るので使わない
         private static readonly Rect FACE_IEC_C13 = new Rect(0.26f, 0.71f, 0.23f, 0.23f);
         private static readonly Rect FACE_USB_A = new Rect(0.51f, 0.71f, 0.23f, 0.23f);
         private static readonly Rect FACE_USB_B = new Rect(0.76f, 0.71f, 0.23f, 0.23f);
+        // 小さな面の絵（テクスチャのいちばん上の細い帯に、横へ並べてある）
+        private static readonly Rect FACE_HDMI = new Rect(0.005f, 0.954f, 0.115f, 0.042f);
+        private static readonly Rect FACE_RJ45 = new Rect(0.130f, 0.954f, 0.115f, 0.042f);
+        private static readonly Rect FACE_USB_C = new Rect(0.255f, 0.954f, 0.115f, 0.042f);
 
         // ケーブルを端子の中へ差し込んでおく長さ（つなぎ目が曲がっていても隙間が見えない）
         private const float INSERT_DEPTH = 0.003f;
@@ -69,6 +88,18 @@ namespace TokageWorks
             {
                 if (circleSection == null) circleSection = Section.CreateCircle(RADIAL_SEGMENTS);
                 return circleSection;
+            }
+        }
+
+        private static Section smallCircleSection;
+
+        /// <summary>穴などの小さな円に使う、分割の少ない円</summary>
+        private static Section SmallCircle
+        {
+            get
+            {
+                if (smallCircleSection == null) smallCircleSection = Section.CreateCircle(12);
+                return smallCircleSection;
             }
         }
 
@@ -87,6 +118,16 @@ namespace TokageWorks
                 case CableConnectorType.AcPlug2PE: return 0.050f;
                 case CableConnectorType.IecC13: return 0.040f;
                 case CableConnectorType.CType30A: return 0.090f;
+                case CableConnectorType.Hdmi: return 0.040f;
+                case CableConnectorType.UsbC: return 0.030f;
+                case CableConnectorType.Rj45: return 0.034f;
+                case CableConnectorType.MiniPhone: return 0.030f;
+                case CableConnectorType.Speakon: return 0.052f;
+                case CableConnectorType.Xlr5Male: return 0.047f;
+                case CableConnectorType.Xlr5Female: return 0.047f;
+                case CableConnectorType.Bnc: return 0.032f;
+                case CableConnectorType.IecC14: return 0.040f;
+                case CableConnectorType.DcPlug: return 0.026f;
                 default: return 0f;
             }
         }
@@ -106,6 +147,16 @@ namespace TokageWorks
                 case CableConnectorType.AcPlug2PE: return 0.0060f;
                 case CableConnectorType.IecC13: return 0.0045f;
                 case CableConnectorType.CType30A: return 0.0110f;
+                case CableConnectorType.Hdmi: return 0.0036f;
+                case CableConnectorType.UsbC: return 0.0024f;
+                case CableConnectorType.Rj45: return 0.0034f;
+                case CableConnectorType.MiniPhone: return 0.0026f;
+                case CableConnectorType.Speakon: return 0.0075f;
+                case CableConnectorType.Xlr5Male: return 0.0045f;
+                case CableConnectorType.Xlr5Female: return 0.0045f;
+                case CableConnectorType.Bnc: return 0.0033f;
+                case CableConnectorType.IecC14: return 0.0045f;
+                case CableConnectorType.DcPlug: return 0.0026f;
                 default: return 1f;
             }
         }
@@ -123,6 +174,119 @@ namespace TokageWorks
         {
             if (type == CableConnectorType.None) return 0f;
             return BaseSeatLength(type) * GetEffectiveScale(type, scale, cableRadius);
+        }
+
+        // ---------------------------------------------------------------
+        // 登録した端子（CableConnectorDefinition）
+        // ---------------------------------------------------------------
+
+        /// <summary>種類が「登録した端子」なのに定義が使えないときは、端子なしとして扱う</summary>
+        public static CableConnectorType Resolve(CableConnectorType type, CableConnectorDefinition definition)
+        {
+            if (type != CableConnectorType.Custom) return type;
+            return definition != null && definition.IsUsable ? CableConnectorType.Custom : CableConnectorType.None;
+        }
+
+        /// <summary>実際の倍率（登録した端子も含む）</summary>
+        public static float GetEffectiveScale(CableConnectorType type, CableConnectorDefinition definition, float scale, float cableRadius)
+        {
+            if (type != CableConnectorType.Custom) return GetEffectiveScale(type, scale, cableRadius);
+            scale = Mathf.Max(scale, 0.01f);
+            if (definition == null) return scale;
+            float max = definition.MaxCableRadiusMeters;
+            return max > 1e-6f ? Mathf.Max(scale, cableRadius / max) : scale;
+        }
+
+        /// <summary>端子の根元から、端点に合わせる面までの長さ（登録した端子も含む）</summary>
+        public static float GetSeatLength(CableConnectorType type, CableConnectorDefinition definition, float scale, float cableRadius)
+        {
+            if (type != CableConnectorType.Custom) return GetSeatLength(type, scale, cableRadius);
+            if (definition == null) return 0f;
+            return definition.SeatLengthMeters * GetEffectiveScale(type, definition, scale, cableRadius);
+        }
+
+        /// <summary>ケーブルのメッシュを端から切り詰める長さ（登録した端子も含む）</summary>
+        public static float GetTrimLength(CableConnectorType type, CableConnectorDefinition definition, float scale, float cableRadius)
+        {
+            if (type != CableConnectorType.Custom) return GetTrimLength(type, scale, cableRadius);
+            float s = GetEffectiveScale(type, definition, scale, cableRadius);
+            return Mathf.Max(GetSeatLength(type, definition, scale, cableRadius) - INSERT_DEPTH * s, 0f);
+        }
+
+        /// <summary>端子の、画面に出す名前（登録した端子は、定義の名前）</summary>
+        public static string DisplayName(CableConnectorType type, CableConnectorDefinition definition)
+        {
+            if (type != CableConnectorType.Custom) return DisplayName(type);
+            return definition != null ? definition.Label : "登録した端子（未設定）";
+        }
+
+        private static readonly List<Vector3> customVertices = new List<Vector3>();
+        private static readonly List<Vector3> customNormals = new List<Vector3>();
+        private static readonly List<Vector4> customTangents = new List<Vector4>();
+        private static readonly List<Vector2> customUvs = new List<Vector2>();
+        private static readonly List<int> customIndices = new List<int>();
+
+        /// <summary>
+        /// 登録した端子のメッシュを、向きと位置を合わせて追加する。
+        /// origin は端子の根元（ケーブルが入る点）、axis は先端へ向かう向き、roll は軸まわりの回転（度）。
+        /// trianglesBySubMesh[i] は、定義のメッシュの i 番目のサブメッシュの三角形を入れる先。
+        /// </summary>
+        public static void AppendCustom(CableConnectorDefinition definition, List<Vector3> vertices, List<Vector3> normals,
+            List<Vector4> tangents, List<Vector2> uvs, IList<List<int>> trianglesBySubMesh, Vector3 origin, Vector3 axis,
+            float cableRadius, float scale, float roll = 0f)
+        {
+            if (definition == null || !definition.IsUsable) return;
+            if (axis.sqrMagnitude < 1e-12f) return;
+            axis = axis.normalized;
+            Mesh mesh = definition.mesh;
+            float s = GetEffectiveScale(CableConnectorType.Custom, definition, scale, cableRadius) * Mathf.Max(definition.meshScale, 1e-6f);
+
+            // メッシュの中の基準（右・上・前）と、置く先の基準（右・上・軸）。どちらも 右 = 上 × 前 なので、裏返らない
+            Vector3 modelForward = definition.Forward;
+            Vector3 modelUp = definition.Up;
+            Vector3 modelRight = Vector3.Cross(modelUp, modelForward);
+            Vector3 up = Quaternion.AngleAxis(roll, axis) * RollBaseUp(axis);
+            Vector3 right = Vector3.Cross(up, axis);
+
+            mesh.GetVertices(customVertices);
+            mesh.GetNormals(customNormals);
+            mesh.GetTangents(customTangents);
+            mesh.GetUVs(0, customUvs);
+            int count = customVertices.Count;
+            bool hasNormals = customNormals.Count == count;
+            bool hasTangents = customTangents.Count == count;
+            bool hasUvs = customUvs.Count == count;
+
+            int baseIndex = vertices.Count;
+            for (int i = 0; i < count; i++)
+            {
+                Vector3 local = customVertices[i] - definition.cableEntry;
+                vertices.Add(origin + (right * Vector3.Dot(local, modelRight) + up * Vector3.Dot(local, modelUp) +
+                    axis * Vector3.Dot(local, modelForward)) * s);
+                Vector3 n = hasNormals ? customNormals[i] : modelForward;
+                Vector3 normal = right * Vector3.Dot(n, modelRight) + up * Vector3.Dot(n, modelUp) + axis * Vector3.Dot(n, modelForward);
+                normals.Add(normal.sqrMagnitude > 1e-12f ? normal.normalized : axis);
+                if (hasTangents)
+                {
+                    Vector4 t4 = customTangents[i];
+                    var t = new Vector3(t4.x, t4.y, t4.z);
+                    Vector3 tangent = right * Vector3.Dot(t, modelRight) + up * Vector3.Dot(t, modelUp) + axis * Vector3.Dot(t, modelForward);
+                    tangents.Add(new Vector4(tangent.x, tangent.y, tangent.z, t4.w));
+                }
+                else
+                {
+                    tangents.Add(new Vector4(right.x, right.y, right.z, 1f));
+                }
+                uvs.Add(hasUvs ? customUvs[i] : Vector2.zero);
+            }
+            int subMeshCount = Mathf.Min(mesh.subMeshCount, trianglesBySubMesh.Count);
+            for (int sub = 0; sub < subMeshCount; sub++)
+            {
+                if (mesh.GetTopology(sub) != MeshTopology.Triangles) continue;
+                mesh.GetTriangles(customIndices, sub);
+                List<int> target = trianglesBySubMesh[sub];
+                for (int i = 0; i < customIndices.Count; i++) target.Add(baseIndex + customIndices[i]);
+            }
         }
 
         /// <summary>端子の、画面に出す名前（「端子」の欄と同じ）。どちらに挿す側かが名前から分からないものには、それを足す</summary>
@@ -144,7 +308,8 @@ namespace TokageWorks
         public static bool UsesColorRing(CableConnectorType type)
         {
             return type == CableConnectorType.Rca || type == CableConnectorType.XlrMale ||
-                   type == CableConnectorType.XlrFemale || type == CableConnectorType.Phone;
+                   type == CableConnectorType.XlrFemale || type == CableConnectorType.Phone ||
+                   type == CableConnectorType.Xlr5Male || type == CableConnectorType.Xlr5Female;
         }
 
         /// <summary>
@@ -194,8 +359,18 @@ namespace TokageWorks
                 case CableConnectorType.Rca: AppendRca(loft, cable); break;
                 case CableConnectorType.UsbA: AppendUsbA(loft, cable); break;
                 case CableConnectorType.UsbB: AppendUsbB(loft, cable); break;
-                case CableConnectorType.XlrMale: AppendXlr(loft, cable, true); break;
-                case CableConnectorType.XlrFemale: AppendXlr(loft, cable, false); break;
+                case CableConnectorType.XlrMale: AppendXlr(loft, cable, true, false); break;
+                case CableConnectorType.XlrFemale: AppendXlr(loft, cable, false, false); break;
+                case CableConnectorType.Xlr5Male: AppendXlr(loft, cable, true, true); break;
+                case CableConnectorType.Xlr5Female: AppendXlr(loft, cable, false, true); break;
+                case CableConnectorType.Hdmi: AppendHdmi(loft, cable); break;
+                case CableConnectorType.UsbC: AppendUsbC(loft, cable); break;
+                case CableConnectorType.Rj45: AppendRj45(loft, cable); break;
+                case CableConnectorType.MiniPhone: AppendMiniPhone(loft, cable); break;
+                case CableConnectorType.Speakon: AppendSpeakon(loft, cable); break;
+                case CableConnectorType.Bnc: AppendBnc(loft, cable); break;
+                case CableConnectorType.IecC14: AppendIecC14(loft, cable); break;
+                case CableConnectorType.DcPlug: AppendDcPlug(loft, cable); break;
                 case CableConnectorType.Phone: AppendPhone(loft, cable); break;
                 case CableConnectorType.AcPlug2P: AppendAcPlug2P(loft, cable); break;
                 case CableConnectorType.AcPlug2PE: AppendAcPlug2PE(loft, cable); break;
@@ -312,40 +487,81 @@ namespace TokageWorks
             loft.Face(shell, SHELL_END, FACE_USB_B);
         }
 
-        /// <summary>
-        /// XLR（ケーブル側）。オスは筒の中にピン 3 本、メスは穴 3 つの面とラッチのつまみ。
-        /// 先の 15mm が機材の中へ入る。
-        /// </summary>
-        private static void AppendXlr(Loft loft, float cable, bool male)
+        /// <summary>XLR のピン（メスは穴）の位置。3 ピンは正三角形、5 ピンは上を空けて 60 度おき。</summary>
+        private static Vector2 XlrPinOffset(bool fivePin, int index)
         {
-            const float BOOT_END = 0.020f, RING_END = 0.023f, BODY_END = 0.062f;
+            float angle = (fivePin ? 150f + 60f * index : 30f + 120f * index) * Mathf.Deg2Rad;
+            float circle = fivePin ? XLR5_PIN_CIRCLE : XLR3_PIN_CIRCLE;
+            return new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * circle;
+        }
+
+        /// <summary>
+        /// XLR（ケーブル側）。3 ピンと 5 ピン（DMX）で共通。
+        /// オスは筒の中にピンが並び、筒の上にメスのラッチが掛かる窓がある。
+        /// メスは先の 15mm が一段細く（オスの筒に入る太さ）、胴の上にラッチの押しボタンが付く。
+        /// どちらも、先の 15mm が機材の中へ入る。
+        /// </summary>
+        private static void AppendXlr(Loft loft, float cable, bool male, bool fivePin)
+        {
+            const float BOOT_END = 0.020f, RING_END = 0.023f, SEAT = 0.047f, BODY_END = 0.062f;
             const float BOOT_RADIUS = 0.0068f, BODY_RADIUS = 0.0095f, c = 0.0006f;
+            int pinCount = fivePin ? 5 : 3;
+            float pinRadius = fivePin ? 0.0010f : 0.0012f;
             AppendBoot(loft, cable, BOOT_END, BOOT_RADIUS, BAND_RUBBER);
             // 色の輪をはさんで、金属の筒
             loft.Tube(BOOT_END, BOOT_RADIUS, BOOT_END, BODY_RADIUS - 0.0008f, BAND_NICKEL);
             loft.Tube(BOOT_END, BODY_RADIUS - 0.0008f, RING_END, BODY_RADIUS - 0.0008f, BAND_RING);
             loft.Tube(RING_END, BODY_RADIUS - 0.0008f, RING_END, BODY_RADIUS - c, BAND_NICKEL);
             loft.Tube(RING_END, BODY_RADIUS - c, RING_END + c, BODY_RADIUS, BAND_NICKEL);
-            loft.Tube(RING_END + c, BODY_RADIUS, BODY_END - c, BODY_RADIUS, BAND_NICKEL);
             if (male)
             {
                 const float INNER_RADIUS = 0.0083f, BOTTOM = 0.048f, PIN_END = 0.0605f;
+                loft.Tube(RING_END + c, BODY_RADIUS, BODY_END - c, BODY_RADIUS, BAND_NICKEL);
                 loft.Tube(BODY_END - c, BODY_RADIUS, BODY_END, BODY_RADIUS - c * 0.5f, BAND_NICKEL);
                 loft.Tube(BODY_END, BODY_RADIUS - c * 0.5f, BODY_END, INNER_RADIUS, BAND_NICKEL);
                 loft.Tube(BODY_END, INNER_RADIUS, BOTTOM, INNER_RADIUS, BAND_NICKEL);
                 loft.Tube(BOTTOM, INNER_RADIUS, BOTTOM, 0f, BAND_PLASTIC);
-                AppendRoundPin(loft, new Vector2(-0.0039f, 0.0022f), 0.0012f, BOTTOM, PIN_END, BAND_NICKEL);
-                AppendRoundPin(loft, new Vector2(0.0039f, 0.0022f), 0.0012f, BOTTOM, PIN_END, BAND_NICKEL);
-                AppendRoundPin(loft, new Vector2(0f, -0.0045f), 0.0012f, BOTTOM, PIN_END, BAND_NICKEL);
+                for (int i = 0; i < pinCount; i++)
+                {
+                    AppendRoundPin(loft, XlrPinOffset(fivePin, i), pinRadius, BOTTOM, PIN_END, BAND_NICKEL);
+                }
+                // メスのラッチが掛かる窓（上側）。筒の面のすぐ外に、暗い色の面を貼る
+                Section window = Section.CreateArc(0f, 13f, 4);
+                float windowRadius = BODY_RADIUS + DECAL_LIFT;
+                loft.Segment(window, 0.0515f, new Vector2(windowRadius, windowRadius), 0.0560f, new Vector2(windowRadius, windowRadius), BAND_HOLE);
             }
             else
             {
-                loft.Tube(BODY_END - c, BODY_RADIUS, BODY_END, BODY_RADIUS - c * 0.5f, BAND_NICKEL);
-                loft.Face(Circle, BODY_END, FACE_XLR_FEMALE, new Vector2(BODY_RADIUS - c * 0.5f, BODY_RADIUS - c * 0.5f));
-                // ラッチのつまみ（上側）
-                Section latch = Section.CreateRoundedRect(0.003f, 0.0011f, 0.0004f, 0.0004f, 1);
-                loft.Offset = new Vector2(0f, BODY_RADIUS + 0.0004f);
-                AppendPrism(loft, latch, 0.032f, 0.043f, BAND_PLASTIC, true, true);
+                const float NOSE_RADIUS = 0.0079f, FACE_RADIUS = 0.0070f, FACE = BODY_END - 0.0006f;
+                // 太い胴は機材の面まで。そこから先は、オスの筒に入る細い筒
+                loft.Tube(RING_END + c, BODY_RADIUS, SEAT - c, BODY_RADIUS, BAND_NICKEL);
+                loft.Tube(SEAT - c, BODY_RADIUS, SEAT, BODY_RADIUS - c, BAND_NICKEL);
+                loft.Tube(SEAT, BODY_RADIUS - c, SEAT, NOSE_RADIUS, BAND_NICKEL);
+                loft.Tube(SEAT, NOSE_RADIUS, BODY_END - c, NOSE_RADIUS, BAND_NICKEL);
+                loft.Tube(BODY_END - c, NOSE_RADIUS, BODY_END, NOSE_RADIUS - c * 0.5f, BAND_NICKEL);
+                // 先の面：金属の縁の内側に、少し引っ込んだ黒い樹脂。穴は樹脂の面のすぐ手前に、金属の縁と暗い色の円を貼る
+                loft.Tube(BODY_END, NOSE_RADIUS - c * 0.5f, BODY_END, FACE_RADIUS, BAND_NICKEL);
+                loft.Tube(BODY_END, FACE_RADIUS, FACE, FACE_RADIUS, BAND_NICKEL);
+                loft.Tube(FACE, FACE_RADIUS, FACE, 0f, BAND_PLASTIC);
+                float holeRadius = pinRadius + 0.0004f;
+                for (int i = 0; i < pinCount; i++)
+                {
+                    // 向かい合わせに挿すので、左右はオスと逆になる
+                    Vector2 offset = XlrPinOffset(fivePin, i);
+                    loft.Offset = new Vector2(-offset.x, offset.y);
+                    // 穴の縁には、中の金属の受けが見える
+                    float rim = holeRadius + 0.00035f;
+                    loft.Segment(SmallCircle, FACE + DECAL_LIFT, new Vector2(rim, rim), FACE + DECAL_LIFT, new Vector2(holeRadius, holeRadius), BAND_NICKEL);
+                    loft.Segment(SmallCircle, FACE + DECAL_LIFT, new Vector2(holeRadius, holeRadius), FACE + DECAL_LIFT, Vector2.zero, BAND_HOLE);
+                }
+                loft.Offset = Vector2.zero;
+                // ラッチの押しボタン（胴の上）と、オスの窓に掛かるツメ（細い筒の上）
+                Section button = Section.CreateRoundedRect(0.0032f, 0.0013f, 0.0005f, 0.0005f, 1);
+                loft.Offset = new Vector2(0f, BODY_RADIUS + 0.0002f);
+                AppendPrism(loft, button, 0.0345f, 0.0445f, BAND_NICKEL, true, true);
+                Section hook = Section.CreateRoundedRect(0.0014f, 0.0008f, 0.0003f, 0.0003f, 1);
+                loft.Offset = new Vector2(0f, NOSE_RADIUS - 0.0002f);
+                AppendPrism(loft, hook, 0.0535f, 0.0575f, BAND_NICKEL, true, true);
                 loft.Offset = Vector2.zero;
             }
         }
@@ -440,6 +656,205 @@ namespace TokageWorks
             AppendRoundPin(loft, new Vector2(0f, -0.011f), 0.0035f, BODY_END, GROUND_END, BAND_BRASS);
         }
 
+        // XLR の、ピンが並ぶ円の半径
+        private const float XLR3_PIN_CIRCLE = 0.0045f;
+        private const float XLR5_PIN_CIRCLE = 0.0046f;
+        // 面のすぐ手前に貼る、色だけの面（穴や窓）を浮かせる量
+        private const float DECAL_LIFT = 0.0001f;
+
+        /// <summary>黒い樹脂の箱形の胴（USB や HDMI の持つ所）。後ろは少しすぼめ、前は平らにふさぐ。</summary>
+        private static void AppendBoxBody(Loft loft, Section body, float z0, float z1, Vector2 band)
+        {
+            loft.Segment(body, z0, Vector2.zero, z0, new Vector2(0.8f, 0.8f), band);
+            loft.Segment(body, z0, new Vector2(0.8f, 0.8f), z0 + 0.003f, Vector2.one, band);
+            loft.Segment(body, z0 + 0.003f, Vector2.one, z1, Vector2.one, band);
+            loft.Segment(body, z1, Vector2.one, z1, Vector2.zero, band);
+        }
+
+        /// <summary>HDMI（Type A）。黒い樹脂の胴と、下の角を斜めに落とした金属の殻。</summary>
+        private static void AppendHdmi(Loft loft, float cable)
+        {
+            const float BOOT_END = 0.012f, BODY_END = 0.040f, SHELL_END = 0.051f;
+            AppendBoot(loft, cable, BOOT_END, 0.0042f, BAND_RUBBER);
+            AppendBoxBody(loft, Section.CreateRoundedRect(0.0105f, 0.0055f, 0.0018f, 0.0018f, 2), BOOT_END, BODY_END, BAND_PLASTIC);
+            Section shell = Section.CreateRoundedRect(0.00695f, 0.00225f, 0.0003f, 0.0013f, 1);
+            loft.Segment(shell, BODY_END, Vector2.one, SHELL_END, Vector2.one, BAND_NICKEL);
+            loft.Face(shell, SHELL_END, FACE_HDMI);
+        }
+
+        /// <summary>USB Type-C。小さな樹脂の胴と、両端が丸い平たい殻。</summary>
+        private static void AppendUsbC(Loft loft, float cable)
+        {
+            const float BOOT_END = 0.010f, BODY_END = 0.030f, SHELL_END = 0.0367f;
+            AppendBoot(loft, cable, BOOT_END, 0.0030f, BAND_RUBBER);
+            AppendBoxBody(loft, Section.CreateRoundedRect(0.0062f, 0.0032f, 0.0014f, 0.0014f, 2), BOOT_END, BODY_END, BAND_PLASTIC);
+            Section shell = Section.CreateRoundedRect(0.00417f, 0.00128f, 0.00122f, 0.00122f, 3);
+            loft.Segment(shell, BODY_END, Vector2.one, SHELL_END, Vector2.one, BAND_NICKEL);
+            loft.Face(shell, SHELL_END, FACE_USB_C);
+        }
+
+        /// <summary>LAN（RJ45）。ゴムのブーツと、白っぽい樹脂のプラグ。上に爪、先の面の下寄りに金の接点が並ぶ。</summary>
+        private static void AppendRj45(Loft loft, float cable)
+        {
+            const float BOOT_END = 0.012f, HOOD_END = 0.026f, PLUG_END = 0.0475f;
+            const float PLUG_HALF_HEIGHT = 0.0040f;
+            AppendBoot(loft, cable, BOOT_END, 0.0040f, BAND_RUBBER);
+            AppendBoxBody(loft, Section.CreateRoundedRect(0.0064f, 0.0050f, 0.0012f, 0.0012f, 2), BOOT_END, HOOD_END, BAND_PLASTIC);
+            Section plug = Section.CreateRoundedRect(0.00585f, PLUG_HALF_HEIGHT, 0.0004f, 0.0004f, 1);
+            loft.Segment(plug, HOOD_END, Vector2.one, PLUG_END, Vector2.one, BAND_WHITE);
+            loft.Face(plug, PLUG_END, FACE_RJ45);
+            // 爪（上側）。付け根は先端寄りでプラグに埋まり、後ろへ向かって斜めに起き上がる
+            Section latch = Section.CreateRoundedRect(0.0021f, 0.00045f, 0.0002f, 0.0002f, 1);
+            const float LATCH_BACK = 0.0275f, LATCH_FRONT = 0.0440f, LATCH_RISE = 0.0019f;
+            float rootY = PLUG_HALF_HEIGHT + 0.0001f;
+            loft.Offset = new Vector2(0f, rootY + LATCH_RISE);
+            loft.OffsetDelta = Vector2.zero;
+            loft.Segment(latch, LATCH_BACK, Vector2.zero, LATCH_BACK, Vector2.one, BAND_WHITE);
+            loft.OffsetDelta = new Vector2(0f, -LATCH_RISE);
+            loft.Segment(latch, LATCH_BACK, Vector2.one, LATCH_FRONT, Vector2.one, BAND_WHITE);
+            loft.Offset = new Vector2(0f, rootY);
+            loft.OffsetDelta = Vector2.zero;
+            loft.Segment(latch, LATCH_FRONT, Vector2.one, LATCH_FRONT, Vector2.zero, BAND_WHITE);
+            loft.Offset = Vector2.zero;
+        }
+
+        /// <summary>ミニプラグ 3.5mm（TRS）。細い樹脂の胴の先に、絶縁の輪 2 本とくびれた先端を持つ軸。</summary>
+        private static void AppendMiniPhone(Loft loft, float cable)
+        {
+            const float BOOT_END = 0.010f, BODY_END = 0.028f, COLLAR_END = 0.030f;
+            const float BOOT_RADIUS = 0.0032f, BODY_RADIUS = 0.0043f, COLLAR = 0.0030f, SHAFT = 0.00175f, c = 0.0004f;
+            AppendBoot(loft, cable, BOOT_END, BOOT_RADIUS, BAND_RUBBER);
+            loft.Tube(BOOT_END, BOOT_RADIUS, BOOT_END, BODY_RADIUS - c, BAND_PLASTIC);
+            loft.Tube(BOOT_END, BODY_RADIUS - c, BOOT_END + c, BODY_RADIUS, BAND_PLASTIC);
+            loft.Tube(BOOT_END + c, BODY_RADIUS, BODY_END - c, BODY_RADIUS, BAND_GRIP);
+            loft.Tube(BODY_END - c, BODY_RADIUS, BODY_END, BODY_RADIUS - c, BAND_PLASTIC);
+            loft.Tube(BODY_END, BODY_RADIUS - c, BODY_END, COLLAR, BAND_PLASTIC);
+            loft.Tube(BODY_END, COLLAR, COLLAR_END, COLLAR, BAND_NICKEL);
+            loft.Tube(COLLAR_END, COLLAR, COLLAR_END, SHAFT, BAND_NICKEL);
+            // 軸：スリーブ → 絶縁 → リング → 絶縁 → チップ
+            loft.Tube(0.0300f, SHAFT, 0.0372f, SHAFT, BAND_NICKEL);
+            loft.Tube(0.0372f, SHAFT, 0.0380f, SHAFT, BAND_PLASTIC);
+            loft.Tube(0.0380f, SHAFT, 0.0405f, SHAFT, BAND_NICKEL);
+            loft.Tube(0.0405f, SHAFT, 0.0413f, SHAFT, BAND_PLASTIC);
+            loft.Tube(0.0413f, SHAFT, 0.0422f, SHAFT, BAND_NICKEL);
+            loft.Tube(0.0422f, SHAFT, 0.0429f, 0.0012f, BAND_NICKEL);
+            loft.Tube(0.0429f, 0.0012f, 0.0438f, 0.0017f, BAND_NICKEL);
+            loft.Tube(0.0438f, 0.0017f, 0.0450f, 0.0007f, BAND_NICKEL);
+            loft.Tube(0.0450f, 0.0007f, 0.0450f, 0f, BAND_NICKEL);
+        }
+
+        /// <summary>スピコン（スピーカー用）。太い樹脂の筒で、先は二重の筒。上にロックのつまみが付く。</summary>
+        private static void AppendSpeakon(Loft loft, float cable)
+        {
+            const float BOOT_END = 0.022f, BODY_END = 0.052f, FRONT_END = 0.071f, BOTTOM = 0.058f;
+            const float BOOT_RADIUS = 0.0090f, BODY_RADIUS = 0.0125f, FRONT_OUTER = 0.0108f, FRONT_INNER = 0.0092f;
+            const float CORE_RADIUS = 0.0062f, CORE_HOLE = 0.0030f, c = 0.0008f;
+            AppendBoot(loft, cable, BOOT_END, BOOT_RADIUS, BAND_GRIP);
+            loft.Tube(BOOT_END, BOOT_RADIUS, BOOT_END, BODY_RADIUS - c, BAND_PLASTIC);
+            loft.Tube(BOOT_END, BODY_RADIUS - c, BOOT_END + c, BODY_RADIUS, BAND_PLASTIC);
+            loft.Tube(BOOT_END + c, BODY_RADIUS, BODY_END - c, BODY_RADIUS, BAND_PLASTIC);
+            loft.Tube(BODY_END - c, BODY_RADIUS, BODY_END, BODY_RADIUS - c, BAND_PLASTIC);
+            loft.Tube(BODY_END, BODY_RADIUS - c, BODY_END, FRONT_OUTER, BAND_PLASTIC);
+            // 外の筒（外側 → 縁 → 内側 → 底）
+            loft.Tube(BODY_END, FRONT_OUTER, FRONT_END, FRONT_OUTER, BAND_PLASTIC);
+            loft.Tube(FRONT_END, FRONT_OUTER, FRONT_END, FRONT_INNER, BAND_PLASTIC);
+            loft.Tube(FRONT_END, FRONT_INNER, BOTTOM, FRONT_INNER, BAND_HOLE);
+            loft.Tube(BOTTOM, FRONT_INNER, BOTTOM, CORE_RADIUS, BAND_HOLE);
+            // 中の筒（外側 → 縁 → 穴）
+            loft.Tube(BOTTOM, CORE_RADIUS, FRONT_END, CORE_RADIUS, BAND_PLASTIC);
+            loft.Tube(FRONT_END, CORE_RADIUS, FRONT_END, CORE_HOLE, BAND_PLASTIC);
+            loft.Tube(FRONT_END, CORE_HOLE, FRONT_END - 0.006f, CORE_HOLE, BAND_HOLE);
+            loft.Tube(FRONT_END - 0.006f, CORE_HOLE, FRONT_END - 0.006f, 0f, BAND_HOLE);
+            // ロックのつまみ（上側）
+            Section latch = Section.CreateRoundedRect(0.0035f, 0.0012f, 0.0005f, 0.0005f, 1);
+            loft.Offset = new Vector2(0f, BODY_RADIUS + 0.0006f);
+            AppendPrism(loft, latch, 0.036f, 0.049f, BAND_NICKEL, true, true);
+            loft.Offset = Vector2.zero;
+        }
+
+        /// <summary>
+        /// BNC。回る輪は、後ろ半分がローレット、前半分がなめらかで、左右にバヨネットの溝がある。中に筒と中心のピン。
+        /// 輪は機材から突き出た受け口にかぶさるので、輪の先が機材の面の少し手前で止まる。
+        /// </summary>
+        private static void AppendBnc(Loft loft, float cable)
+        {
+            const float BOOT_END = 0.010f, SLEEVE_END = 0.017f, KNURL_END = 0.0235f, RING_END = 0.030f, RING_BOTTOM = 0.021f;
+            const float BOOT_RADIUS = 0.0037f, SLEEVE_RADIUS = 0.0042f, RING_RADIUS = 0.0072f, RING_INNER = 0.0063f;
+            const float FRONT_RADIUS = 0.0069f;
+            const float BARREL_OUTER = 0.0041f, BARREL_INNER = 0.0033f, BARREL_END = 0.0295f, BARREL_BOTTOM = 0.023f;
+            const float c = 0.0005f;
+            AppendBoot(loft, cable, BOOT_END, BOOT_RADIUS, BAND_RUBBER);
+            loft.Tube(BOOT_END, BOOT_RADIUS, BOOT_END, SLEEVE_RADIUS, BAND_NICKEL);
+            loft.Tube(BOOT_END, SLEEVE_RADIUS, SLEEVE_END, SLEEVE_RADIUS, BAND_NICKEL);
+            loft.Tube(SLEEVE_END, SLEEVE_RADIUS, SLEEVE_END, RING_RADIUS - c, BAND_NICKEL);
+            loft.Tube(SLEEVE_END, RING_RADIUS - c, SLEEVE_END + c, RING_RADIUS, BAND_NICKEL);
+            loft.Tube(SLEEVE_END + c, RING_RADIUS, KNURL_END, RING_RADIUS, BAND_KNURL);
+            loft.Tube(KNURL_END, RING_RADIUS, KNURL_END + 0.0004f, FRONT_RADIUS, BAND_NICKEL);
+            loft.Tube(KNURL_END + 0.0004f, FRONT_RADIUS, RING_END - c, FRONT_RADIUS, BAND_NICKEL);
+            loft.Tube(RING_END - c, FRONT_RADIUS, RING_END, FRONT_RADIUS - c * 0.6f, BAND_NICKEL);
+            // 輪の内側 → 底
+            loft.Tube(RING_END, FRONT_RADIUS - c * 0.6f, RING_END, RING_INNER, BAND_NICKEL);
+            loft.Tube(RING_END, RING_INNER, RING_BOTTOM, RING_INNER, BAND_NICKEL);
+            loft.Tube(RING_BOTTOM, RING_INNER, RING_BOTTOM, BARREL_OUTER, BAND_NICKEL);
+            // 中の筒（外側 → 縁 → 内側 → 白い絶縁の底）
+            loft.Tube(RING_BOTTOM, BARREL_OUTER, BARREL_END, BARREL_OUTER, BAND_NICKEL);
+            loft.Tube(BARREL_END, BARREL_OUTER, BARREL_END, BARREL_INNER, BAND_NICKEL);
+            loft.Tube(BARREL_END, BARREL_INNER, BARREL_BOTTOM, BARREL_INNER, BAND_NICKEL);
+            loft.Tube(BARREL_BOTTOM, BARREL_INNER, BARREL_BOTTOM, 0f, BAND_WHITE);
+            AppendRoundPin(loft, Vector2.zero, 0.0007f, BARREL_BOTTOM, 0.0288f, BAND_GOLD);
+            // バヨネットの溝（左右）。輪の面のすぐ外に、暗い色の面を貼る
+            float slotRadius = FRONT_RADIUS + DECAL_LIFT;
+            var slotScale = new Vector2(slotRadius, slotRadius);
+            for (int i = 0; i < 2; i++)
+            {
+                float center = 90f + 180f * i;
+                // 先端から奥へ入り、横へ折れる形
+                loft.Segment(Section.CreateArc(center, 7f, 2), 0.0268f, slotScale, RING_END - c, slotScale, BAND_HOLE);
+                loft.Segment(Section.CreateArc(center + 9f, 16f, 3), 0.0254f, slotScale, 0.0270f, slotScale, BAND_HOLE);
+            }
+        }
+
+        /// <summary>IEC C14（機材から出る側、延長の先）。黒い箱形で、先の囲いの中に平たいピンが 3 本。</summary>
+        private static void AppendIecC14(Loft loft, float cable)
+        {
+            const float BOOT_END = 0.016f, BODY_END = 0.040f, SHROUD_END = 0.057f, BOTTOM = 0.043f;
+            AppendBoot(loft, cable, BOOT_END, 0.0058f, BAND_RUBBER);
+            Section body = Section.CreateRoundedRect(0.014f, 0.010f, 0.002f, 0.002f, 2);
+            loft.Segment(body, BOOT_END, Vector2.zero, BOOT_END, new Vector2(0.55f, 0.7f), BAND_PLASTIC);
+            loft.Segment(body, BOOT_END, new Vector2(0.55f, 0.7f), BOOT_END + 0.010f, Vector2.one, BAND_PLASTIC);
+            loft.Segment(body, BOOT_END + 0.010f, Vector2.one, BODY_END, Vector2.one, BAND_PLASTIC);
+            loft.Segment(body, BODY_END, Vector2.one, BODY_END, Vector2.zero, BAND_PLASTIC);
+            // 囲い（外側 → 縁 → 内側 → 底）
+            Section shroud = Section.CreateRoundedRect(0.012f, 0.008f, 0.0035f, 0.0006f, 1);
+            var inner = new Vector2(0.86f, 0.80f);
+            loft.Segment(shroud, BODY_END, Vector2.one, SHROUD_END, Vector2.one, BAND_PLASTIC);
+            loft.Segment(shroud, SHROUD_END, Vector2.one, SHROUD_END, inner, BAND_PLASTIC);
+            loft.Segment(shroud, SHROUD_END, inner, BOTTOM, inner, BAND_HOLE);
+            loft.Segment(shroud, BOTTOM, inner, BOTTOM, Vector2.zero, BAND_HOLE);
+            AppendBlade(loft, new Vector2(-0.006f, -0.0016f), 0.0010f, 0.0020f, BOTTOM, 0.0555f, BAND_NICKEL);
+            AppendBlade(loft, new Vector2(0.006f, -0.0016f), 0.0010f, 0.0020f, BOTTOM, 0.0555f, BAND_NICKEL);
+            // 接地のピン（上）は、ほかの 2 本より少し長い
+            AppendBlade(loft, new Vector2(0f, 0.0028f), 0.0010f, 0.0020f, BOTTOM, 0.0565f, BAND_NICKEL);
+        }
+
+        /// <summary>DC プラグ（外径 5.5mm）。樹脂の胴の先に、穴の開いた金属の筒。</summary>
+        private static void AppendDcPlug(Loft loft, float cable)
+        {
+            const float BOOT_END = 0.010f, BODY_END = 0.026f, BARREL_END = 0.0355f, HOLE_BOTTOM = 0.029f;
+            const float BOOT_RADIUS = 0.0032f, BODY_RADIUS = 0.0046f, BARREL = 0.00275f, HOLE = 0.00105f, c = 0.0004f;
+            AppendBoot(loft, cable, BOOT_END, BOOT_RADIUS, BAND_RUBBER);
+            loft.Tube(BOOT_END, BOOT_RADIUS, BOOT_END, BODY_RADIUS - c, BAND_PLASTIC);
+            loft.Tube(BOOT_END, BODY_RADIUS - c, BOOT_END + c, BODY_RADIUS, BAND_PLASTIC);
+            loft.Tube(BOOT_END + c, BODY_RADIUS, BODY_END - c, BODY_RADIUS, BAND_GRIP);
+            loft.Tube(BODY_END - c, BODY_RADIUS, BODY_END, BODY_RADIUS - c, BAND_PLASTIC);
+            loft.Tube(BODY_END, BODY_RADIUS - c, BODY_END, BARREL, BAND_PLASTIC);
+            loft.Tube(BODY_END, BARREL, BARREL_END - c, BARREL, BAND_NICKEL);
+            loft.Tube(BARREL_END - c, BARREL, BARREL_END, BARREL - c * 0.5f, BAND_NICKEL);
+            loft.Tube(BARREL_END, BARREL - c * 0.5f, BARREL_END, HOLE, BAND_NICKEL);
+            loft.Tube(BARREL_END, HOLE, HOLE_BOTTOM, HOLE, BAND_HOLE);
+            loft.Tube(HOLE_BOTTOM, HOLE, HOLE_BOTTOM, 0f, BAND_HOLE);
+        }
+
         // ---------------------------------------------------------------
         // 断面と積み重ね
         // ---------------------------------------------------------------
@@ -466,6 +881,29 @@ namespace TokageWorks
                 for (int k = 0; k <= segments; k++)
                 {
                     float angle = 2f * Mathf.PI * k / segments;
+                    var p = new Vector2(-Mathf.Sin(angle), Mathf.Cos(angle));
+                    section.points[k] = p;
+                    section.normals[k] = p;
+                    section.u[k] = (float)k / segments;
+                }
+                return section;
+            }
+
+            /// <summary>
+            /// 半径 1 の円の一部（閉じていない）。centerDegrees は真上を 0 として反時計回り、halfDegrees は片側の広がり。
+            /// 筒の面に貼る、色だけの面（窓や溝）に使う。
+            /// </summary>
+            public static Section CreateArc(float centerDegrees, float halfDegrees, int segments)
+            {
+                var section = new Section
+                {
+                    points = new Vector2[segments + 1],
+                    normals = new Vector2[segments + 1],
+                    u = new float[segments + 1],
+                };
+                for (int k = 0; k <= segments; k++)
+                {
+                    float angle = (centerDegrees - halfDegrees + 2f * halfDegrees * k / segments) * Mathf.Deg2Rad;
                     var p = new Vector2(-Mathf.Sin(angle), Mathf.Cos(angle));
                     section.points[k] = p;
                     section.normals[k] = p;
@@ -527,6 +965,8 @@ namespace TokageWorks
             public readonly float Scale;
             /// <summary>断面の中心を軸からずらす量（倍率 1 の寸法。刃やピン用）</summary>
             public Vector2 Offset;
+            /// <summary>帯の終わり側だけ、さらにずらす量（斜めに起き上がる爪など。使ったら 0 に戻す）</summary>
+            public Vector2 OffsetDelta;
 
             private readonly List<Vector3> vertices;
             private readonly List<Vector3> normals;
@@ -593,6 +1033,7 @@ namespace TokageWorks
                         Vector3 around = right * -normal2.y + up * normal2.x;
 
                         Vector2 local = Vector2.Scale(point, s) + Offset;
+                        if (ring == 1) local += OffsetDelta;
                         vertices.Add(origin + (axis * z + right * local.x + up * local.y) * Scale);
                         normals.Add(normal3);
                         tangents.Add(new Vector4(around.x, around.y, around.z, handedness));

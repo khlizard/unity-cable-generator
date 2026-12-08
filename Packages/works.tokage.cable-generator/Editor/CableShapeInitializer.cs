@@ -147,8 +147,8 @@ namespace TokageWorks
                 CableSettings probe = settings.Clone();
                 probe.cableLength = Mathf.Max(length, 0.05f);
                 float segLen = probe.EffectiveSegmentLength;
-                float reserve = Mathf.Max(PlugLength(probe, probe.startConnector, segLen),
-                    PlugLength(probe, probe.endConnector, segLen)) * DIRECTION_RESERVE_FACTOR;
+                float reserve = Mathf.Max(PlugLength(probe, true, segLen),
+                    PlugLength(probe, false, segLen)) * DIRECTION_RESERVE_FACTOR;
                 length = required + reserve + segLen * 2f + 0.02f;
             }
             return length;
@@ -171,8 +171,8 @@ namespace TokageWorks
                           (cps[last].useDirection && cps[last].direction.sqrMagnitude > 1e-8f);
             if (!wanted) return 0f;
             float free = settings.cableLength - RequiredLength(cps, settings);
-            float reserve = Mathf.Max(PlugLength(settings, settings.startConnector, segLen),
-                PlugLength(settings, settings.endConnector, segLen)) * DIRECTION_RESERVE_FACTOR;
+            float reserve = Mathf.Max(PlugLength(settings, true, segLen),
+                PlugLength(settings, false, segLen)) * DIRECTION_RESERVE_FACTOR;
             return free <= reserve ? reserve - free : 0f;
         }
 
@@ -280,8 +280,8 @@ namespace TokageWorks
             var spans = new List<Span>();
             int last = cps.Count - 1;
             // 端子を付ける端は、端子の長さぶんまでまっすぐにする（端子の根元でケーブルが折れて見えないように）
-            float startPlugLength = PlugLength(settings, settings.startConnector, segLen);
-            float endPlugLength = PlugLength(settings, settings.endConnector, segLen);
+            float startPlugLength = PlugLength(settings, true, segLen);
+            float endPlugLength = PlugLength(settings, false, segLen);
             // 向き指定の区間で全長を使い切らないようにする
             float free = settings.cableLength - RequiredLength(cps, settings);
             float reserve = Mathf.Max(startPlugLength, endPlugLength) * DIRECTION_RESERVE_FACTOR;
@@ -333,12 +333,12 @@ namespace TokageWorks
         }
 
         /// <summary>向き指定の端で、まっすぐに保つ長さ（セグメント長の整数倍）</summary>
-        private static float PlugLength(CableSettings settings, CableConnectorType connector, float segLen)
+        private static float PlugLength(CableSettings settings, bool isStart, float segLen)
         {
             float length = PLUG_LENGTH_DIAMETERS * settings.diameter;
-            if (connector != CableConnectorType.None)
+            if (settings.ResolvedConnector(isStart) != CableConnectorType.None)
             {
-                float seat = CableConnectorBuilder.GetSeatLength(connector, settings.connectorScale, settings.Radius);
+                float seat = settings.ConnectorSeatLength(isStart);
                 length = Mathf.Max(length, seat + settings.diameter);
             }
             return Mathf.Max(1, Mathf.CeilToInt(length / segLen - 1e-4f)) * segLen;

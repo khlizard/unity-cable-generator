@@ -24,6 +24,8 @@ namespace TokageWorks
         public float connectorScale;                // 端子の倍率（0 以下は 1 とみなす）
         public float startConnectorRoll;            // 始点側の端子の、軸まわりの回転（度）
         public float endConnectorRoll;              // 終点側の端子の、軸まわりの回転（度）
+        public CableConnectorDefinition startCustomConnector;   // 始点側が「登録した端子」のときの定義
+        public CableConnectorDefinition endCustomConnector;     // 終点側が「登録した端子」のときの定義
     }
 
     /// <summary>生成したメッシュの統計情報。</summary>
@@ -62,6 +64,10 @@ namespace TokageWorks
         private static readonly List<Vector2> uvBuffer = new List<Vector2>();
         private static readonly List<int> triangleBuffer = new List<int>();
         private static readonly List<int> connectorTriangleBuffer = new List<int>();
+        // 登録した端子のサブメッシュ（マテリアルごとに 1 つ）
+        private static readonly List<Material> customMaterialBuffer = new List<Material>();
+        private static readonly List<List<int>> customTriangleBuffers = new List<List<int>>();
+        private static readonly List<List<int>> customTargetBuffer = new List<List<int>>();
         // 端子を付けたあとに、ケーブルとして最低限残す長さ (m)
         private const float MIN_LENGTH_WITH_CONNECTORS = 0.01f;
 
@@ -70,6 +76,43 @@ namespace TokageWorks
         {
             FillCenterline(points, count, options, centerBuffer);
             return new List<Vector3>(centerBuffer);
+        }
+
+        /// <summary>
+        /// 端子のサブメッシュの並びを求める。同梱の端子が 1 つでもあれば 2 つ目のサブメッシュ（hasBuiltin）、
+        /// そのあとに、登録した端子のマテリアルごとに 1 つずつ（customMaterials。始点の定義 → 終点の定義の順で、同じものはまとめる）。
+        /// メッシュを作る側と、マテリアルを並べる側（CablePipeline.GetMaterials）の両方が、これを使って並びをそろえる。
+        /// </summary>
+        public static void GetConnectorLayout(CableConnectorType start, CableConnectorDefinition startDefinition,
+            CableConnectorType end, CableConnectorDefinition endDefinition, out bool hasBuiltin, List<Material> customMaterials)
+        {
+            customMaterials.Clear();
+            start = CableConnectorBuilder.Resolve(start, startDefinition);
+            end = CableConnectorBuilder.Resolve(end, endDefinition);
+            hasBuiltin = (start != CableConnectorType.None && start != CableConnectorType.Custom) ||
+                         (end != CableConnectorType.None && end != CableConnectorType.Custom);
+            if (start == CableConnectorType.Custom) AddCustomMaterials(startDefinition, customMaterials);
+            if (end == CableConnectorType.Custom) AddCustomMaterials(endDefinition, customMaterials);
+        }
+
+        private static void AddCustomMaterials(CableConnectorDefinition definition, List<Material> customMaterials)
+        {
+            int count = definition.mesh.subMeshCount;
+            for (int i = 0; i < count; i++)
+            {
+                Material material = definition.MaterialAt(i);
+                if (IndexOfMaterial(customMaterials, material) < 0) customMaterials.Add(material);
+            }
+        }
+
+        // マテリアルが空の所（null）も 1 つの枠として数える
+        private static int IndexOfMaterial(List<Material> materials, Material material)
+        {
+            for (int i = 0; i < materials.Count; i++)
+            {
+                if (materials[i] == material) return i;
+            }
+            return -1;
         }
 
         /// <summary>メッシュを作る。reuse が null でなければ Clear() して使い回す。</summary>
@@ -101,13 +144,14 @@ namespace TokageWorks
             }
 
             // 端子を付ける端は、端子に隠れるぶんだけ中心線を切り詰める。端点（切る前の端）は端子の向きと位置に使う
-            CableConnectorType startConnector = options.startConnector;
-            CableConnectorType endConnector = options.endConnector;
+            // 「登録した端子」で定義が使えない端は、端子なしとして扱う
+            CableConnectorType startConnector = CableConnectorBuilder.Resolve(options.startConnector, options.startCustomConnector);
+            CableConnectorType endConnector = CableConnectorBuilder.Resolve(options.endConnector, options.endCustomConnector);
             float connectorScale = options.connectorScale > 0f ? options.connectorScale : 1f;
             Vector3 startPoint = centerBuffer[0];
             Vector3 endPoint = centerBuffer[n - 1];
-            float startTrim = CableConnectorBuilder.GetTrimLength(startConnector, connectorScale, radius);
-            float endTrim = CableConnectorBuilder.GetTrimLength(endConnector, connectorScale, radius);
+            float startTrim = CableConnectorBuilder.GetTrimLength(startConnector, options.startCustomConnector, connectorScale, radius);
+            float endTrim = CableConnectorBuilder.GetTrimLength(endConnector, options.endCustomConnector, connectorScale, radius);
             if (startTrim + endTrim > 0f)
             {
                 float fullLength = 0f;
@@ -139,6 +183,12 @@ namespace TokageWorks
             uvBuffer.Clear();
             triangleBuffer.Clear();
             connectorTriangleBuffer.Clear();
+            // 端子のサブメッシュの並び（短すぎて端子を外したあとの種類で決める）
+            bool hasBuiltin;
+            GetConnectorLayout(startConnector, options.startCustomConnector, endConnector, options.endCustomConnector,
+                out hasBuiltin, customMaterialBuffer);
+            while (customTriangleBuffers.Count < customMaterialBuffer.Count) customTriangleBuffers.Add(new List<int>());
+            for (int i = 0; i < customTriangleBuffers.Count; i++) customTriangleBuffers[i].Clear();
 
             int ringVerts = radial + 1;
 
@@ -198,8 +248,8 @@ namespace TokageWorks
             }
             else
             {
-                AddConnector(startConnector, centerBuffer[0], startPoint, -tangentFrames[0], radius, connectorScale,
-                    options.startConnectorRoll);
+                AddConnector(startConnector, options.startCustomConnector, centerBuffer[0], startPoint, -tangentFrames[0], radius,
+                    connectorScale, options.startConnectorRoll);
                 stats.connectorCount++;
             }
             if (endConnector == CableConnectorType.None)
@@ -208,8 +258,8 @@ namespace TokageWorks
             }
             else
             {
-                AddConnector(endConnector, centerBuffer[n - 1], endPoint, tangentFrames[n - 1], radius, connectorScale,
-                    options.endConnectorRoll);
+                AddConnector(endConnector, options.endCustomConnector, centerBuffer[n - 1], endPoint, tangentFrames[n - 1], radius,
+                    connectorScale, options.endConnectorRoll);
                 stats.connectorCount++;
             }
 
@@ -220,11 +270,18 @@ namespace TokageWorks
             mesh.SetNormals(normalBuffer);
             mesh.SetTangents(tangentBuffer);
             mesh.SetUVs(0, uvBuffer);
-            // 端子は 2 つ目のサブメッシュ（マテリアルを分ける）。端子がなければサブメッシュは 1 つのまま
-            bool hasConnector = connectorTriangleBuffer.Count > 0;
-            mesh.subMeshCount = hasConnector ? 2 : 1;
+            // 同梱の端子は 2 つ目のサブメッシュ（マテリアルを分ける）。登録した端子は、そのあとにマテリアルごとに 1 つずつ。
+            // 端子がなければサブメッシュは 1 つのまま
+            int builtinCount = hasBuiltin ? 1 : 0;
+            mesh.subMeshCount = 1 + builtinCount + customMaterialBuffer.Count;
             mesh.SetTriangles(triangleBuffer, 0);
-            if (hasConnector) mesh.SetTriangles(connectorTriangleBuffer, 1);
+            if (hasBuiltin) mesh.SetTriangles(connectorTriangleBuffer, 1);
+            int customTriangleCount = 0;
+            for (int i = 0; i < customMaterialBuffer.Count; i++)
+            {
+                mesh.SetTriangles(customTriangleBuffers[i], 1 + builtinCount + i);
+                customTriangleCount += customTriangleBuffers[i].Count;
+            }
             mesh.RecalculateBounds();
 
             if (options.generateUv2)
@@ -233,7 +290,7 @@ namespace TokageWorks
             }
 
             stats.vertexCount = vertexCount;
-            stats.triangleCount = (triangleBuffer.Count + connectorTriangleBuffer.Count) / 3;
+            stats.triangleCount = (triangleBuffer.Count + connectorTriangleBuffer.Count + customTriangleCount) / 3;
             stats.length = totalLength;
             return mesh;
         }
@@ -268,11 +325,24 @@ namespace TokageWorks
         /// <summary>
         /// 端子を追加する。cut は切り詰めたあとのケーブルの端、endpoint は切る前の端点、fallbackAxis は端から外へ向かう接線。
         /// </summary>
-        private static void AddConnector(CableConnectorType type, Vector3 cut, Vector3 endpoint, Vector3 fallbackAxis,
-            float radius, float scale, float roll)
+        private static void AddConnector(CableConnectorType type, CableConnectorDefinition definition, Vector3 cut, Vector3 endpoint,
+            Vector3 fallbackAxis, float radius, float scale, float roll)
         {
             Vector3 axis = SafeNormalize(endpoint - cut, fallbackAxis);
-            Vector3 origin = endpoint - axis * CableConnectorBuilder.GetSeatLength(type, scale, radius);
+            Vector3 origin = endpoint - axis * CableConnectorBuilder.GetSeatLength(type, definition, scale, radius);
+            if (type == CableConnectorType.Custom)
+            {
+                // 定義のサブメッシュごとに、マテリアルが同じサブメッシュへ振り分ける
+                customTargetBuffer.Clear();
+                int count = definition.mesh.subMeshCount;
+                for (int i = 0; i < count; i++)
+                {
+                    customTargetBuffer.Add(customTriangleBuffers[IndexOfMaterial(customMaterialBuffer, definition.MaterialAt(i))]);
+                }
+                CableConnectorBuilder.AppendCustom(definition, vertexBuffer, normalBuffer, tangentBuffer, uvBuffer, customTargetBuffer,
+                    origin, axis, radius, scale, roll);
+                return;
+            }
             CableConnectorBuilder.Append(type, vertexBuffer, normalBuffer, tangentBuffer, uvBuffer, connectorTriangleBuffer,
                 origin, axis, radius, scale, roll);
         }

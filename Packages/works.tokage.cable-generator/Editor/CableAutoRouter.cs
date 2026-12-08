@@ -40,6 +40,9 @@ namespace TokageWorks
         public string startConnector;
         public string endConnector;
         public string connectorColor;
+        // 登録した端子（CableConnectorDefinition）の、アセットの GUID かパス。入れると、その端は「登録した端子」になる
+        public string startCustomConnector;
+        public string endCustomConnector;
     }
 
     /// <summary>
@@ -672,7 +675,7 @@ namespace TokageWorks
             Vector3 direction = terminal.forward;
             // 端子の軸は「端点へ入っていく向き」= -direction（CableMeshBuilder.AddConnector と同じ規則）
             float roll = CableConnectorBuilder.ComputeRoll(-terminal.forward, terminal.up);
-            CableConnectorType connector = isStart ? s.startConnector : s.endConnector;
+            CableConnectorType connector = s.ResolvedConnector(isStart);
             float currentRoll = isStart ? s.startConnectorRoll : s.endConnectorRoll;
             bool rollChanged = connector != CableConnectorType.None && Mathf.Abs(Mathf.DeltaAngle(currentRoll, roll)) > 0.01f;
             bool changed = (cp.position - position).sqrMagnitude > 1e-10f || Vector3.Angle(cp.direction, direction) > 0.01f || rollChanged;
@@ -847,6 +850,18 @@ namespace TokageWorks
                     if (Enum.TryParse(c.endConnector, true, out type)) s.endConnector = type;
                     else warnings.Add("endConnector を読めません: " + c.endConnector);
                 }
+                if (!string.IsNullOrEmpty(c.startCustomConnector))
+                {
+                    CableConnectorDefinition definition = CableConnectorDefinition.Load(c.startCustomConnector);
+                    if (definition != null) { s.startConnector = CableConnectorType.Custom; s.startCustomConnector = definition; }
+                    else warnings.Add("startCustomConnector が見つかりません: " + c.startCustomConnector);
+                }
+                if (!string.IsNullOrEmpty(c.endCustomConnector))
+                {
+                    CableConnectorDefinition definition = CableConnectorDefinition.Load(c.endCustomConnector);
+                    if (definition != null) { s.endConnector = CableConnectorType.Custom; s.endCustomConnector = definition; }
+                    else warnings.Add("endCustomConnector が見つかりません: " + c.endCustomConnector);
+                }
                 if (!string.IsNullOrEmpty(c.connectorColor))
                 {
                     CableConnectorColor color;
@@ -885,9 +900,9 @@ namespace TokageWorks
 
                 // 端子の roll。CableMeshBuilder.AddConnector は軸を「切った位置 → 端点」とするので、
                 // 始点・終点とも軸 = 端点へ入っていく向き = -direction。
-                if (s.startConnector != CableConnectorType.None)
+                if (s.ResolvedConnector(true) != CableConnectorType.None)
                     s.startConnectorRoll = CableConnectorBuilder.ComputeRoll(-from.forward, from.up);
-                if (s.endConnector != CableConnectorType.None)
+                if (s.ResolvedConnector(false) != CableConnectorType.None)
                     s.endConnectorRoll = CableConnectorBuilder.ComputeRoll(-to.forward, to.up);
 
                 // ---- 全長 ----

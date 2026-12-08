@@ -96,7 +96,36 @@ namespace TokageWorks
         [Tooltip("終点側の端子を軸まわりに回す角度（度）")]
         [Range(-180f, 180f)] public float endConnectorRoll = 0f;
 
-        public bool HasConnector => startConnector != CableConnectorType.None || endConnector != CableConnectorType.None;
+        [Tooltip("始点側の端子が「登録した端子」のときに使う定義（Project の Create > TokageWorks > Cable Connector で作る）")]
+        public CableConnectorDefinition startCustomConnector;
+        [Tooltip("終点側の端子が「登録した端子」のときに使う定義")]
+        public CableConnectorDefinition endCustomConnector;
+
+        public bool HasConnector => ResolvedConnector(true) != CableConnectorType.None || ResolvedConnector(false) != CableConnectorType.None;
+
+        /// <summary>登録した端子の定義（その端の種類が「登録した端子」でなくても、入れてある値を返す）</summary>
+        public CableConnectorDefinition CustomConnector(bool isStart)
+        {
+            return isStart ? startCustomConnector : endCustomConnector;
+        }
+
+        /// <summary>実際に付く端子。「登録した端子」で定義が使えない端は、端子なし</summary>
+        public CableConnectorType ResolvedConnector(bool isStart)
+        {
+            return CableConnectorBuilder.Resolve(isStart ? startConnector : endConnector, CustomConnector(isStart));
+        }
+
+        /// <summary>端子の根元から、機材の面に当たる面までの長さ</summary>
+        public float ConnectorSeatLength(bool isStart)
+        {
+            return CableConnectorBuilder.GetSeatLength(ResolvedConnector(isStart), CustomConnector(isStart), connectorScale, Radius);
+        }
+
+        /// <summary>端子の、画面に出す名前</summary>
+        public string ConnectorDisplayName(bool isStart)
+        {
+            return CableConnectorBuilder.DisplayName(isStart ? startConnector : endConnector, CustomConnector(isStart));
+        }
 
         public float Radius => diameter * 0.5f;
 
@@ -202,6 +231,8 @@ namespace TokageWorks
                 connectorScale = connectorScale,
                 startConnectorRoll = startConnectorRoll,
                 endConnectorRoll = endConnectorRoll,
+                startCustomConnector = startCustomConnector,
+                endCustomConnector = endCustomConnector,
                 generateUv2 = false, // UV2 は Bake のときだけ作る（プレビューでは重いので作らない）
             };
         }

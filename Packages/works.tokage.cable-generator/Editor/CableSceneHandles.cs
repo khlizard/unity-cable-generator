@@ -288,7 +288,7 @@ namespace TokageWorks
         private void DrawRollHandle(CableData data, CableControlPoint cp, bool isStart, float size, bool locked)
         {
             CableSettings s = data.settings;
-            CableConnectorType connector = isStart ? s.startConnector : s.endConnector;
+            CableConnectorType connector = s.ResolvedConnector(isStart);
             if (connector == CableConnectorType.None || cp.direction.sqrMagnitude < 1e-8f) return;
             // 端子の軸は「端点へ入っていく向き」
             Vector3 axis = -cp.direction.normalized;
@@ -327,9 +327,9 @@ namespace TokageWorks
         }
 
         /// <summary>端子の付いた端なら、どの端子の側を置くのかを案内に足す</summary>
-        private static string PlaceHint(string what, CableConnectorType connector)
+        private static string PlaceHint(string what, CableSettings settings, bool isStart)
         {
-            string side = connector != CableConnectorType.None ? "：" + CableConnectorBuilder.DisplayName(connector) : "";
+            string side = settings.ResolvedConnector(isStart) != CableConnectorType.None ? "：" + settings.ConnectorDisplayName(isStart) : "";
             return "クリックで" + what + "を置く" + side + "（Esc で終了）";
         }
 
@@ -338,8 +338,8 @@ namespace TokageWorks
             string text = null;
             switch (mode)
             {
-                case Mode.PlaceStart: text = PlaceHint("始点", data.settings.startConnector); break;
-                case Mode.PlaceEnd: text = PlaceHint("終点", data.settings.endConnector); break;
+                case Mode.PlaceStart: text = PlaceHint("始点", data.settings, true); break;
+                case Mode.PlaceEnd: text = PlaceHint("終点", data.settings, false); break;
                 case Mode.AddPoint: text = "クリックで中間点を追加（Esc で終了）"; break;
                 case Mode.Grab: text = "点をクリックしてつまみ、矢印で動かす（Esc で終了）"; break;
                 case Mode.PickWrap:
@@ -478,7 +478,7 @@ namespace TokageWorks
         private static void PlaceEndpoint(CableData data, CableControlPoint cp, bool isStart, Vector3 point, Vector3 surfaceNormal)
         {
             CableSettings s = data.settings;
-            CableConnectorType connector = isStart ? s.startConnector : s.endConnector;
+            CableConnectorType connector = s.ResolvedConnector(isStart);
             cp.surfaceNormal = surfaceNormal;
             cp.surfacePoint = point - surfaceNormal * s.Radius;
             if (connector != CableConnectorType.None && cp.HasSurfaceNormal)

@@ -536,7 +536,8 @@ namespace TokageWorks
         {
             foreach (CableConnectorType type in System.Enum.GetValues(typeof(CableConnectorType)))
             {
-                if (type == CableConnectorType.None) continue;
+                // 登録した端子は、形を定義から取るので CableCustomConnectorTests で確かめる
+                if (type == CableConnectorType.None || type == CableConnectorType.Custom) continue;
                 // 細いケーブルと、入口に通らない太いケーブルの両方で確かめる
                 foreach (float radius in new[] { 0.002f, 0.012f })
                 {
@@ -583,6 +584,115 @@ namespace TokageWorks
                         Object.DestroyImmediate(mesh);
                     }
                 }
+            }
+        }
+
+        /// <summary>端子だけを、根元を原点、先端を +Z、上を +Y にして作る（頂点の x・y が、そのまま端子の右・上になる）</summary>
+        private static List<Vector3> AppendConnectorAlone(CableConnectorType type)
+        {
+            var vertices = new List<Vector3>();
+            CableConnectorBuilder.Append(type, vertices, new List<Vector3>(), new List<Vector4>(), new List<Vector2>(),
+                new List<int>(), Vector3.zero, Vector3.forward, 0.003f, 1f);
+            return vertices;
+        }
+
+        /// <summary>
+        /// 面を 1 点に閉じた所（ピンの先、穴の中心）は、同じ位置に頂点が重なる。先端寄りで、軸から離れたものを集める。
+        /// </summary>
+        private static List<Vector2> ClosedPointsNearTip(List<Vector3> vertices, float minZ)
+        {
+            var counts = new Dictionary<Vector3Int, int>();
+            foreach (Vector3 v in vertices)
+            {
+                if (v.z < minZ) continue;
+                var key = new Vector3Int(Mathf.RoundToInt(v.x * 1e5f), Mathf.RoundToInt(v.y * 1e5f), Mathf.RoundToInt(v.z * 1e5f));
+                int count;
+                counts.TryGetValue(key, out count);
+                counts[key] = count + 1;
+            }
+            var found = new List<Vector2>();
+            foreach (KeyValuePair<Vector3Int, int> pair in counts)
+            {
+                var point = new Vector2(pair.Key.x * 1e-5f, pair.Key.y * 1e-5f);
+                // 円（13 点以上）を閉じた所だけ数える。ツメなどの四角い断面（10 点）は数えない
+                if (pair.Value >= 12 && point.magnitude > 0.001f) found.Add(point);
+            }
+            return found;
+        }
+
+        [Test]
+        public void Xlr_FemaleNose_FitsIntoMaleShell_AndHolesMeetPins()
+        {
+            var pairs = new[]
+            {
+                new[] { CableConnectorType.XlrMale, CableConnectorType.XlrFemale },
+                new[] { CableConnectorType.Xlr5Male, CableConnectorType.Xlr5Female },
+            };
+            foreach (CableConnectorType[] pair in pairs)
+            {
+                string label = pair[0] + " と " + pair[1];
+                List<Vector3> male = AppendConnectorAlone(pair[0]);
+                List<Vector3> female = AppendConnectorAlone(pair[1]);
+                float seat = CableConnectorBuilder.GetSeatLength(pair[1], 1f, 0.003f);
+                Assert.AreEqual(seat, CableConnectorBuilder.GetSeatLength(pair[0], 1f, 0.003f), 1e-6f, label);
+
+                // オスの筒の内側の半径（先端の縁の、いちばん内側）
+                float tip = 0f;
+                foreach (Vector3 v in male) tip = Mathf.Max(tip, v.z);
+                float inner = float.MaxValue;
+                foreach (Vector3 v in male)
+                {
+                    if (v.z > tip - 1e-5f) inner = Mathf.Min(inner, new Vector2(v.x, v.y).magnitude);
+                }
+                Assert.That(inner, Is.InRange(0.007f, 0.009f), label);
+
+                // メスは、機材の面より先がオスの筒に入る太さ（上のツメは、オスの窓に掛かるので別）
+                float body = 0f;
+                foreach (Vector3 v in female)
+                {
+                    float radius = new Vector2(v.x, v.y).magnitude;
+                    if (v.z < seat - 0.002f) body = Mathf.Max(body, Mathf.Abs(v.x));
+                    if (v.z > seat + 0.0005f && Mathf.Abs(v.x) > 0.002f) Assert.That(radius, Is.LessThan(inner), label + " メスの先が太い");
+                }
+                Assert.That(body, Is.GreaterThan(inner), label + " 胴は筒より太い");
+
+                // メスの穴は、オスのピンと向かい合う位置（左右が逆）にある
+                List<Vector2> pins = ClosedPointsNearTip(male, seat + 0.005f);
+                List<Vector2> holes = ClosedPointsNearTip(female, seat + 0.005f);
+                int expected = pair[0] == CableConnectorType.XlrMale ? 3 : 5;
+                Assert.AreEqual(expected, pins.Count, label + " ピンの数");
+                Assert.AreEqual(expected, holes.Count, label + " 穴の数");
+                foreach (Vector2 pin in pins)
+                {
+                    float nearest = float.MaxValue;
+                    foreach (Vector2 hole in holes) nearest = Mathf.Min(nearest, Vector2.Distance(hole, new Vector2(-pin.x, pin.y)));
+                    Assert.That(nearest, Is.LessThan(0.0001f), label + " ピンと穴がずれている");
+                }
+            }
+        }
+
+        [Test]
+        public void Bnc_Ring_StopsBeforeTheEquipmentFace()
+        {
+            // 輪は機材から突き出た受け口にかぶさるので、機材の面より先へは出ない
+            float seat = CableConnectorBuilder.GetSeatLength(CableConnectorType.Bnc, 1f, 0.003f);
+            foreach (Vector3 v in AppendConnectorAlone(CableConnectorType.Bnc)) Assert.That(v.z, Is.LessThanOrEqualTo(seat));
+        }
+
+        [Test]
+        public void Connector_ReleasedTypes_KeepTheirSeatLength()
+        {
+            // 1.0.0 で出した端子は、端点（機材の面）から根元までの長さを変えない。変えると、作り直したケーブルの長さが変わる
+            var expected = new Dictionary<CableConnectorType, float>
+            {
+                { CableConnectorType.Rca, 0.038f }, { CableConnectorType.UsbA, 0.038f }, { CableConnectorType.UsbB, 0.040f },
+                { CableConnectorType.XlrMale, 0.047f }, { CableConnectorType.XlrFemale, 0.047f }, { CableConnectorType.Phone, 0.049f },
+                { CableConnectorType.AcPlug2P, 0.040f }, { CableConnectorType.AcPlug2PE, 0.050f },
+                { CableConnectorType.IecC13, 0.040f }, { CableConnectorType.CType30A, 0.090f },
+            };
+            foreach (KeyValuePair<CableConnectorType, float> pair in expected)
+            {
+                Assert.AreEqual(pair.Value, CableConnectorBuilder.GetSeatLength(pair.Key, 1f, 0.002f), 1e-6f, pair.Key.ToString());
             }
         }
 
@@ -958,6 +1068,70 @@ namespace TokageWorks
             Assert.IsFalse(CableConnectorBuilder.UsesColorRing(CableConnectorType.None));
             Assert.IsFalse(CableConnectorBuilder.UsesColorRing(CableConnectorType.UsbA));
             Assert.IsFalse(CableConnectorBuilder.UsesColorRing(CableConnectorType.IecC13));
+            // 5 ピンの XLR も、3 ピンと同じ胴なので色の輪がある
+            Assert.IsTrue(CableConnectorBuilder.UsesColorRing(CableConnectorType.Xlr5Male));
+            Assert.IsTrue(CableConnectorBuilder.UsesColorRing(CableConnectorType.Xlr5Female));
+            Assert.IsFalse(CableConnectorBuilder.UsesColorRing(CableConnectorType.MiniPhone));
+            Assert.IsFalse(CableConnectorBuilder.UsesColorRing(CableConnectorType.Hdmi));
+        }
+
+        [Test]
+        public void ConnectorType_NumbersAndNames_StayAsSaved()
+        {
+            // 保存済みのケーブルは番号で、スクリプトで作ったケーブルの記録は名前で端子を覚えている。どちらも変えない
+            var expected = new Dictionary<string, int>
+            {
+                { "None", 0 }, { "Rca", 1 }, { "UsbA", 2 }, { "UsbB", 3 }, { "XlrMale", 4 }, { "XlrFemale", 5 },
+                { "Phone", 6 }, { "AcPlug2P", 7 }, { "AcPlug2PE", 8 }, { "IecC13", 9 }, { "CType30A", 10 },
+                { "Hdmi", 11 }, { "UsbC", 12 }, { "Rj45", 13 }, { "MiniPhone", 14 }, { "Speakon", 15 },
+                { "Xlr5Male", 16 }, { "Xlr5Female", 17 }, { "Bnc", 18 }, { "IecC14", 19 }, { "DcPlug", 20 },
+                { "Custom", 100 },
+            };
+            foreach (KeyValuePair<string, int> pair in expected)
+            {
+                Assert.IsTrue(System.Enum.IsDefined(typeof(CableConnectorType), pair.Key), pair.Key);
+                Assert.AreEqual(pair.Value, (int)System.Enum.Parse(typeof(CableConnectorType), pair.Key), pair.Key);
+            }
+            // 足した種類にも、画面に出す名前が付いている
+            foreach (CableConnectorType type in System.Enum.GetValues(typeof(CableConnectorType)))
+            {
+                Assert.That(CableConnectorBuilder.DisplayName(type), Is.Not.EqualTo(type.ToString()), type.ToString());
+            }
+        }
+
+        [Test]
+        public void Presets_AddedTypes_SetTheirConnectors()
+        {
+            var cases = new Dictionary<string, CableConnectorType[]>
+            {
+                { "HDMI ケーブル", new[] { CableConnectorType.Hdmi, CableConnectorType.Hdmi } },
+                { "USB Type-C ケーブル", new[] { CableConnectorType.UsbC, CableConnectorType.UsbC } },
+                { "LAN ケーブル", new[] { CableConnectorType.Rj45, CableConnectorType.Rj45 } },
+                { "ミニプラグ ケーブル", new[] { CableConnectorType.MiniPhone, CableConnectorType.MiniPhone } },
+                { "スピーカーケーブル", new[] { CableConnectorType.Speakon, CableConnectorType.Speakon } },
+                { "DMX ケーブル", new[] { CableConnectorType.Xlr5Female, CableConnectorType.Xlr5Male } },
+                { "BNC ケーブル", new[] { CableConnectorType.Bnc, CableConnectorType.Bnc } },
+                { "電源の延長ケーブル", new[] { CableConnectorType.IecC14, CableConnectorType.IecC13 } },
+                { "AC アダプターのコード", new[] { CableConnectorType.None, CableConnectorType.DcPlug } },
+            };
+            foreach (KeyValuePair<string, CableConnectorType[]> pair in cases)
+            {
+                CablePresets.Preset preset = CablePresets.Find(pair.Key);
+                Assert.IsNotNull(preset, pair.Key);
+                var s = new CableSettings();
+                preset.apply(s);
+                Assert.AreEqual(pair.Value[0], s.startConnector, pair.Key);
+                Assert.AreEqual(pair.Value[1], s.endConnector, pair.Key);
+                // 種類の太さのケーブルが、倍率を上げずに端子へ入る
+                foreach (CableConnectorType type in pair.Value)
+                {
+                    if (type == CableConnectorType.None) continue;
+                    Assert.AreEqual(1f, CableConnectorBuilder.GetEffectiveScale(type, 1f, s.diameter * 0.5f), 1e-6f, pair.Key + " " + type);
+                }
+            }
+            // 前からある種類は、足した種類より前に並んだまま
+            Assert.AreEqual("電源ケーブル（標準）", CablePresets.TYPES[0].name);
+            Assert.AreEqual("太い多芯ケーブル", CablePresets.TYPES[11].name);
         }
 
         // ---------- プリセット・設定 ----------

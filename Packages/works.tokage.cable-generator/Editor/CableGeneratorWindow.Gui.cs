@@ -155,7 +155,7 @@ namespace TokageWorks
             // どちらの端にどの端子が付くか。置く順番（始点が先）を決める手がかりになる
             CableSettings typeSettings = working.settings;
             string ends = typeSettings.HasConnector
-                ? $"始点：{CableConnectorBuilder.DisplayName(typeSettings.startConnector)}\n終点：{CableConnectorBuilder.DisplayName(typeSettings.endConnector)}"
+                ? $"始点：{typeSettings.ConnectorDisplayName(true)}\n終点：{typeSettings.ConnectorDisplayName(false)}"
                 : "端子は付きません（線だけ）";
             EditorGUILayout.LabelField(" ", ends, EditorStyles.wordWrappedMiniLabel);
 
@@ -245,7 +245,7 @@ namespace TokageWorks
             Transform terminal = isStart ? startTerminal : endTerminal;
             bool linked = terminal != null;
             CableSettings s = working.settings;
-            CableConnectorType connector = isStart ? s.startConnector : s.endConnector;
+            CableConnectorType connector = s.ResolvedConnector(isStart);
 
             using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
             {
@@ -377,6 +377,20 @@ namespace TokageWorks
 
                 // 端子
                 Field(isStart ? "settings.startConnector" : "settings.endConnector", "端子", Change.Shape);
+                // 「登録した端子」を選んだ端には、定義を入れる欄を出す
+                if ((isStart ? s.startConnector : s.endConnector) == CableConnectorType.Custom)
+                {
+                    Field(isStart ? "settings.startCustomConnector" : "settings.endCustomConnector", "端子の定義", Change.Shape);
+                    CableConnectorDefinition definition = s.CustomConnector(isStart);
+                    if (definition == null)
+                    {
+                        EditorGUILayout.HelpBox("端子の定義を入れてください。Project で右クリック > Create > TokageWorks > Cable Connector で作れます。入れるまでは端子なしになります。", MessageType.Info);
+                    }
+                    else if (!definition.IsUsable)
+                    {
+                        EditorGUILayout.HelpBox("この定義にはメッシュが入っていません。入れるまでは端子なしになります。", MessageType.Warning);
+                    }
+                }
 
                 // 向きと回転。つなぐ先に従う端は、つなぐ先が決めるので出さない（Scene ビューのハンドルで回す）
                 if (exists && !linked)
@@ -612,7 +626,7 @@ namespace TokageWorks
                 EditorGUILayout.LabelField(" ", $"実際に使う間隔は {effective * 1000f:0.0} mm です（折れの上限を使うため）。", EditorStyles.wordWrappedMiniLabel);
             }
             // キャップは、端子のない端にだけ付く
-            if (s.startConnector == CableConnectorType.None || s.endConnector == CableConnectorType.None)
+            if (s.ResolvedConnector(true) == CableConnectorType.None || s.ResolvedConnector(false) == CableConnectorType.None)
             {
                 Field("settings.capRings", "端の丸みの段数", Change.Mesh);
                 if (s.capRings > 0) Field("settings.capHeight", "端の丸みの高さ", Change.Mesh);

@@ -85,16 +85,46 @@ namespace TokageWorks
             return CableMeshBuilder.Build(data.positions, data.positions.Length, options, reuse, out stats);
         }
 
+        private static readonly System.Collections.Generic.List<Material> customMaterials = new System.Collections.Generic.List<Material>();
+
         /// <summary>
-        /// メッシュに合わせたマテリアルの並び。端子のサブメッシュがあれば [ケーブル, 端子]、なければ [ケーブル]。
+        /// メッシュに合わせたマテリアルの並び。端子がなければ [ケーブル]。
+        /// 同梱の端子があれば 2 つ目に端子のマテリアル、そのあとに登録した端子のマテリアルが続く
+        /// （CableMeshBuilder.GetConnectorLayout と同じ並び）。
         /// </summary>
         public static Material[] GetMaterials(CableData data, Mesh mesh)
         {
             Material cable = data.material != null ? data.material : CableAssetBaker.GetDefaultMaterial();
             if (mesh == null || mesh.subMeshCount < 2) return new[] { cable };
-            Material connector = data.connectorMaterial;
-            if (connector == null) connector = CableConnectorTextures.GetMaterial(data.settings.connectorColor);
-            return new[] { cable, connector != null ? connector : cable };
+            CableSettings s = data.settings;
+            bool hasBuiltin;
+            CableMeshBuilder.GetConnectorLayout(s.startConnector, s.startCustomConnector, s.endConnector, s.endCustomConnector,
+                out hasBuiltin, customMaterials);
+            // 並びがメッシュと合わないとき（登録した端子の定義を消した、古いメッシュ、など）は、前と同じ [ケーブル, 端子] から始める
+            if (1 + (hasBuiltin ? 1 : 0) + customMaterials.Count != mesh.subMeshCount)
+            {
+                hasBuiltin = true;
+                customMaterials.Clear();
+            }
+            // 同梱の端子のマテリアル。登録した端子でマテリアルが空の所にも使う。要らないときは作らない
+            Material connector = null;
+            if (hasBuiltin || customMaterials.Contains(null))
+            {
+                connector = data.connectorMaterial;
+                if (connector == null) connector = CableConnectorTextures.GetMaterial(s.connectorColor);
+            }
+            if (connector == null) connector = cable;
+
+            var result = new Material[mesh.subMeshCount];
+            int index = 0;
+            result[index++] = cable;
+            if (hasBuiltin && index < result.Length) result[index++] = connector;
+            for (int i = 0; i < customMaterials.Count && index < result.Length; i++)
+            {
+                result[index++] = customMaterials[i] != null ? customMaterials[i] : connector;
+            }
+            while (index < result.Length) result[index++] = connector;
+            return result;
         }
     }
 

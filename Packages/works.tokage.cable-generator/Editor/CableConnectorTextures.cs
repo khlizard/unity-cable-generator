@@ -41,11 +41,26 @@ namespace TokageWorks
         private const int REGION_FILL_LOW = 10;
         private const int REGION_FILL_HIGH = 11;
         private const int REGION_CELL_BASE = 20;
+        // 足した単色の帯（穴の色、白い樹脂）と、いちばん上の小さな面のセル
+        private const int REGION_BAND_HOLE = 12;
+        private const int REGION_BAND_WHITE = 13;
+        private const int REGION_SMALL_CELL_BASE = 30;
 
         // すき間埋め（PLASTIC と同じ値）の範囲
         private const float FILL_LOW_MIN = 0.66f;
         private const float FILL_LOW_MAX = 0.70f;
         private const float FILL_HIGH_MIN = 0.95f;
+
+        // 足した単色の帯の境目（FILL_LOW の範囲を 2 つに分ける）。前の版ではここは使っていなかった
+        private const float EXTRA_BAND_SPLIT = 0.68f;
+        // 小さな面の絵（FILL_HIGH の範囲）。横に 8 つ並べられ、今は 3 つ使っている。前の版ではここは使っていなかった
+        private const float SMALL_CELL_WIDTH = 0.125f;
+        private const float SMALL_CELL_V_CENTER = 0.975f;
+        private const float SMALL_CELL_V_HALF = 0.025f;
+        private const int SMALL_CELL_COUNT = 3;
+        // 面に貼られるのはセルの内側だけ（CableConnectorBuilder の FACE_* と合わせる）
+        private const float SMALL_CELL_USED_X = 0.92f;
+        private const float SMALL_CELL_USED_Y = 0.84f;
 
         // 面の絵の範囲
         private const float CELL_V_MIN = 0.70f;
@@ -141,6 +156,27 @@ namespace TokageWorks
             // SaveAssets は使わない（無関係なアセットまで書き出してしまう）
             AssetDatabase.SaveAssetIfDirty(material);
             return material;
+        }
+
+        /// <summary>
+        /// 同梱のテクスチャ（Connectors フォルダーの PNG）を作り直す。開発用で、帯や面の絵を足したときに呼ぶ。
+        /// マテリアルと .meta はそのまま残るので、参照は切れない。
+        /// </summary>
+        public static void RegenerateBundledTextures()
+        {
+            folder = CablePaths.ConnectorFolder;
+            bool first = true;
+            foreach (CableConnectorColor color in System.Enum.GetValues(typeof(CableConnectorColor)))
+            {
+                Texel[] texels = BuildTexels(color);
+                if (first)
+                {
+                    WriteNormal(texels);
+                    WriteMetallic(texels);
+                    first = false;
+                }
+                WriteAlbedo(texels, color);
+            }
         }
 
         // ---- パス ----
@@ -293,11 +329,56 @@ namespace TokageWorks
         {
             if (v < FILL_LOW_MAX)
             {
-                if (v >= FILL_LOW_MIN) return Plastic(REGION_FILL_LOW, 0f);
+                if (v >= FILL_LOW_MIN)
+                {
+                    return v < EXTRA_BAND_SPLIT ? Hole(REGION_BAND_HOLE, 0f) : WhiteResin(REGION_BAND_WHITE, 0f);
+                }
                 return EvaluateBand(u, v, ring);
             }
             if (v < CELL_V_MAX) return EvaluateCell(u, v);
-            return Plastic(REGION_FILL_HIGH, 0f);
+            return EvaluateSmallCell(u, v);
+        }
+
+        /// <summary>いちばん上の細い帯に並べた、小さな面の絵</summary>
+        private static Texel EvaluateSmallCell(float u, float v)
+        {
+            int cell = (int)(u / SMALL_CELL_WIDTH);
+            if (cell < 0 || cell >= SMALL_CELL_COUNT) return Plastic(REGION_FILL_HIGH, 0f);
+            int region = REGION_SMALL_CELL_BASE + cell;
+            // 面に貼られる範囲が -1〜1 になる座標
+            float fx = (u - (cell + 0.5f) * SMALL_CELL_WIDTH) / (SMALL_CELL_WIDTH * 0.5f) / SMALL_CELL_USED_X;
+            float fy = (v - SMALL_CELL_V_CENTER) / SMALL_CELL_V_HALF / SMALL_CELL_USED_Y;
+
+            switch (cell)
+            {
+                case 0:
+                    {
+                        // HDMI の先：ニッケルの殻の内側は暗い空洞で、上と下の壁に金の接点が並ぶ（中央の板は機材側にある）
+                        if (Mathf.Abs(fx) > 0.93f || Mathf.Abs(fy) > 0.66f) return Nickel(region, CELL_STRENGTH);
+                        Texel hole = Hole(region, CELL_STRENGTH);
+                        Texel gold = Make(region, 1f, GOLD_ALBEDO, 1f, 0.82f, CELL_STRENGTH);
+                        float sd = Mathf.Min(BoxSd(fx, fy, 0f, 0.52f, 0.80f, 0.07f), BoxSd(fx, fy, 0f, -0.52f, 0.70f, 0.07f));
+                        return Blend(hole, gold, InsideAmount(sd));
+                    }
+                case 1:
+                    {
+                        // LAN (RJ45) の先：白っぽい樹脂に、下寄り（爪の反対側）の金の接点 8 本
+                        Texel tex = WhiteResin(region, CELL_STRENGTH);
+                        Texel gold = Make(region, 1f, GOLD_ALBEDO, 1f, 0.82f, CELL_STRENGTH);
+                        float sd = float.MaxValue;
+                        for (int i = 0; i < 8; i++)
+                        {
+                            sd = Mathf.Min(sd, BoxSd(fx, fy, -0.7f + 0.2f * i, -0.45f, 0.045f, 0.40f));
+                        }
+                        return Blend(tex, gold, InsideAmount(sd));
+                    }
+                default:
+                    {
+                        // USB Type-C の先：ニッケルの殻の内側は暗い空洞（中央の板は機材側にある）
+                        if (Mathf.Abs(fx) > 0.93f || Mathf.Abs(fy) > 0.62f) return Nickel(region, CELL_STRENGTH);
+                        return Hole(region, CELL_STRENGTH);
+                    }
+            }
         }
 
         private static Texel EvaluateBand(float u, float v, Color ring)

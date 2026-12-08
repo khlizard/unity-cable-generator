@@ -144,6 +144,97 @@ namespace TokageWorks
                     s.meanderStrength = 0.3f; s.meanderWavelength = 2.2f; s.loopAmount = 0.15f; s.loopRadius = 0.3f; s.curlStrength = 0.2f;
                 },
             },
+            // ここから下の種類は 1.0.1 で足した。記録した名前で引くので、前の種類の並びと名前は変えない
+            new Preset
+            {
+                name = "HDMI ケーブル（両端に端子）",
+                apply = s =>
+                {
+                    s.diameter = 0.007f; s.segmentLength = 0.02f; s.bendStiffness = 0.55f; s.shapeMemory = 0.6f;
+                    s.meanderStrength = 0.5f; s.meanderWavelength = 0.9f; s.loopAmount = 0.3f; s.loopRadius = 0.12f; s.curlStrength = 0.25f;
+                    s.startConnector = CableConnectorType.Hdmi; s.endConnector = CableConnectorType.Hdmi;
+                },
+            },
+            new Preset
+            {
+                name = "USB Type-C ケーブル（両端に端子）",
+                apply = s =>
+                {
+                    s.diameter = 0.004f; s.segmentLength = 0.012f; s.bendStiffness = 0.25f; s.shapeMemory = 0.5f;
+                    s.meanderStrength = 0.7f; s.meanderWavelength = 0.45f; s.loopAmount = 0.35f; s.loopRadius = 0.06f; s.curlStrength = 0.35f;
+                    s.startConnector = CableConnectorType.UsbC; s.endConnector = CableConnectorType.UsbC;
+                },
+            },
+            new Preset
+            {
+                name = "LAN ケーブル（両端 RJ45）",
+                apply = s =>
+                {
+                    s.diameter = 0.0055f; s.segmentLength = 0.016f; s.bendStiffness = 0.45f; s.shapeMemory = 0.6f;
+                    s.meanderStrength = 0.55f; s.meanderWavelength = 0.7f; s.loopAmount = 0.3f; s.loopRadius = 0.09f; s.curlStrength = 0.3f;
+                    s.startConnector = CableConnectorType.Rj45; s.endConnector = CableConnectorType.Rj45;
+                },
+            },
+            new Preset
+            {
+                name = "ミニプラグ ケーブル（両端 3.5mm）",
+                apply = s =>
+                {
+                    s.diameter = 0.0035f; s.segmentLength = 0.012f; s.bendStiffness = 0.2f; s.shapeMemory = 0.5f;
+                    s.meanderStrength = 0.7f; s.meanderWavelength = 0.4f; s.loopAmount = 0.35f; s.loopRadius = 0.05f; s.curlStrength = 0.35f;
+                    s.startConnector = CableConnectorType.MiniPhone; s.endConnector = CableConnectorType.MiniPhone;
+                },
+            },
+            new Preset
+            {
+                name = "スピーカーケーブル（両端 スピコン）",
+                apply = s =>
+                {
+                    s.diameter = 0.009f; s.segmentLength = 0.022f; s.bendStiffness = 0.6f; s.shapeMemory = 0.65f;
+                    s.meanderStrength = 0.5f; s.meanderWavelength = 1.1f; s.loopAmount = 0.3f; s.loopRadius = 0.15f; s.curlStrength = 0.3f;
+                    s.startConnector = CableConnectorType.Speakon; s.endConnector = CableConnectorType.Speakon;
+                },
+            },
+            new Preset
+            {
+                name = "DMX ケーブル（5 ピン メス → オス）",
+                apply = s =>
+                {
+                    s.diameter = 0.006f; s.segmentLength = 0.018f; s.bendStiffness = 0.4f; s.shapeMemory = 0.65f;
+                    s.meanderStrength = 0.6f; s.meanderWavelength = 0.8f; s.loopAmount = 0.4f; s.loopRadius = 0.11f; s.curlStrength = 0.4f;
+                    s.startConnector = CableConnectorType.Xlr5Female; s.endConnector = CableConnectorType.Xlr5Male;
+                },
+            },
+            new Preset
+            {
+                name = "BNC ケーブル（同軸、両端に端子）",
+                apply = s =>
+                {
+                    s.diameter = 0.006f; s.segmentLength = 0.018f; s.bendStiffness = 0.6f; s.shapeMemory = 0.65f;
+                    s.meanderStrength = 0.45f; s.meanderWavelength = 1.0f; s.loopAmount = 0.3f; s.loopRadius = 0.13f; s.curlStrength = 0.25f;
+                    s.startConnector = CableConnectorType.Bnc; s.endConnector = CableConnectorType.Bnc;
+                },
+            },
+            new Preset
+            {
+                name = "電源の延長ケーブル（IEC C14 → C13）", menuNote = "両端に端子",
+                apply = s =>
+                {
+                    s.diameter = 0.007f; s.segmentLength = 0.02f; s.bendStiffness = 0.5f; s.shapeMemory = 0.6f;
+                    s.meanderStrength = 0.55f; s.meanderWavelength = 0.9f; s.loopAmount = 0.3f; s.loopRadius = 0.12f; s.curlStrength = 0.25f;
+                    s.startConnector = CableConnectorType.IecC14; s.endConnector = CableConnectorType.IecC13;
+                },
+            },
+            new Preset
+            {
+                name = "AC アダプターのコード（DC プラグ）", menuNote = "片側だけ端子",
+                apply = s =>
+                {
+                    s.diameter = 0.0035f; s.segmentLength = 0.012f; s.bendStiffness = 0.2f; s.shapeMemory = 0.5f;
+                    s.meanderStrength = 0.7f; s.meanderWavelength = 0.4f; s.loopAmount = 0.35f; s.loopRadius = 0.05f; s.curlStrength = 0.35f;
+                    s.startConnector = CableConnectorType.None; s.endConnector = CableConnectorType.DcPlug;
+                },
+            },
             new Preset
             {
                 name = "置き方: きれいめ（ゆるい蛇行）", isStyle = true, shortName = "きれいめ", summary = "ゆるく蛇行",
