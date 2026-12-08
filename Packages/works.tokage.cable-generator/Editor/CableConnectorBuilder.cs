@@ -120,7 +120,7 @@ namespace TokageWorks
                 case CableConnectorType.CType30A: return 0.090f;
                 case CableConnectorType.Hdmi: return 0.040f;
                 case CableConnectorType.UsbC: return 0.030f;
-                case CableConnectorType.Rj45: return 0.0265f;
+                case CableConnectorType.Rj45: return 0.0275f;
                 case CableConnectorType.MiniPhone: return 0.030f;
                 case CableConnectorType.Speakon: return 0.052f;
                 case CableConnectorType.Xlr5Male: return 0.047f;
@@ -696,17 +696,17 @@ namespace TokageWorks
         /// <summary>LAN（RJ45）。ゴムのブーツと、白っぽい樹脂のプラグ。上に爪、先の面の下寄りに金の接点が並ぶ。</summary>
         private static void AppendRj45(Loft loft, float cable)
         {
-            // プラグ本体の後ろはフードに覆われるので、見えている白い部分は 14.5mm（実物のパッチケーブルと同じくらい）
-            const float BOOT_END = 0.012f, HOOD_END = 0.024f, PLUG_END = 0.0385f;
+            // プラグ本体の後ろはフードに覆われるので、見えている白い部分は 10mm（プラグの幅より少し短い）。フードはプラグより一回り大きい
+            const float BOOT_END = 0.012f, HOOD_END = 0.027f, PLUG_END = 0.037f;
             const float PLUG_HALF_HEIGHT = 0.0040f;
             AppendBoot(loft, cable, BOOT_END, 0.0040f, BAND_RUBBER);
-            AppendBoxBody(loft, Section.CreateRoundedRect(0.0064f, 0.0050f, 0.0012f, 0.0012f, 2), BOOT_END, HOOD_END, BAND_PLASTIC);
+            AppendBoxBody(loft, Section.CreateRoundedRect(0.0068f, 0.0054f, 0.0013f, 0.0013f, 2), BOOT_END, HOOD_END, BAND_PLASTIC);
             Section plug = Section.CreateRoundedRect(0.00585f, PLUG_HALF_HEIGHT, 0.0004f, 0.0004f, 1);
             loft.Segment(plug, HOOD_END, Vector2.one, PLUG_END, Vector2.one, BAND_WHITE);
             loft.Face(plug, PLUG_END, FACE_RJ45);
             // 爪（上側）。付け根は先端寄りでプラグに埋まり、後ろへ向かって斜めに起き上がる
             Section latch = Section.CreateRoundedRect(0.0021f, 0.00045f, 0.0002f, 0.0002f, 1);
-            const float LATCH_BACK = 0.0250f, LATCH_FRONT = 0.0355f, LATCH_RISE = 0.0019f;
+            const float LATCH_BACK = 0.0273f, LATCH_FRONT = 0.0345f, LATCH_RISE = 0.0015f;
             float rootY = PLUG_HALF_HEIGHT + 0.0001f;
             loft.Offset = new Vector2(0f, rootY + LATCH_RISE);
             loft.OffsetDelta = Vector2.zero;
