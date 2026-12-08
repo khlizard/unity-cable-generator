@@ -38,6 +38,8 @@ VRC Light Volumes や Mochie のシェーダーが入っていれば、それら
 
 照明スタンドの支柱のような棒には、「巻きつけ」でケーブルを巻きつけられます。
 
+ケーブルと端子の色（黒・白・グレー・赤・青・黄・緑）、ヘッドホンのようならせん状のカール、根元で曲がった L 字のプラグ（DC・ミニプラグ）も選べます。
+
 くわしい説明は [マニュアル](Packages/works.tokage.cable-generator/Manual/CableGenerator_Manual.md) にあります。
 
 ### 同梱の小物

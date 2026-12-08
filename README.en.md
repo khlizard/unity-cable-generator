@@ -46,6 +46,9 @@ Other buttons you will use often:
 | 別の形にする | Try another shape |
 | 離れているケーブルを合わせ直す | Re-fit cables whose equipment has been moved |
 | 巻きつけ / 棒を 2 か所クリックして追加 | Wrap around a pole: click the pole twice (where the wrap starts and ends) |
+| 色 | Color of the cable and plug bodies: black, white, gray, red, blue, yellow, green |
+| カール | Coiled cord, like headphone or guitar cables |
+| ケーブルの出る向き（上・下・左・右） | Which way the cable leaves an L-shaped plug (DC, 3.5 mm mini) |
 
 Details are in the [manual](Packages/works.tokage.cable-generator/Manual/CableGenerator_Manual.md) (Japanese, with pictures).
 
