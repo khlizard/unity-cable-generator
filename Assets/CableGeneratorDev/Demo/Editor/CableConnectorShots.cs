@@ -32,6 +32,11 @@ namespace TokageWorks
             public CableConnectorColor color = CableConnectorColor.Red;
             public CableColor body = CableColor.Black;   // ケーブルと端子の胴の色
             public int superSample = 2;
+            // カールにするとき：外径 (m)、1 巻きの長さ (m)、端子の根元のまっすぐな長さ (m)、線の半径 (m。0 なら種類ごとの太さ)
+            public float coilOuterRadius = 0f;
+            public float coilPitch = 0f;
+            public float coilStraight = 0.05f;
+            public float wireRadius = 0f;
         }
 
         private const float FIELD_OF_VIEW = 18f;
@@ -139,7 +144,7 @@ namespace TokageWorks
             try
             {
                 // 端子の先を +X に向けた短いケーブル。根元から先は、奥へゆるく曲げて画面の外へ逃がす
-                float radius = CableRadius(type);
+                float radius = shot.wireRadius > 0f ? shot.wireRadius : CableRadius(type);
                 var points = new List<Vector3>();
                 const int COUNT = 48;
                 const float LENGTH = 0.9f;
@@ -153,6 +158,8 @@ namespace TokageWorks
                     radius = radius, radialSegments = 20, sampleSpacing = 0f, simplifyTolerance = 0f, capRings = 0,
                     startConnector = CableConnectorType.None, endConnector = type, connectorScale = 1f,
                     endConnectorRoll = shot.roll,
+                    coilRadius = shot.coilOuterRadius > radius ? shot.coilOuterRadius - radius : 0f,
+                    coilPitch = shot.coilPitch, coilStraightLength = shot.coilStraight, coilPointsPerTurn = 6, coilRadialSegments = 8,
                 };
                 CableMeshStats stats;
                 mesh = CableMeshBuilder.Build(points.ToArray(), points.Count, options, null, out stats);

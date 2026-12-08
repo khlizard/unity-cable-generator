@@ -148,7 +148,7 @@ namespace TokageWorks
                 typeIndex = picked;
                 if (picked > 0)
                 {
-                    Edit("Apply Cable Preset", () => CablePresets.TYPES[picked - 1].apply(working.settings));
+                    Edit("Apply Cable Preset", () => CablePresets.TYPES[picked - 1].Apply(working.settings));
                     RefreshShape();
                 }
             }
@@ -189,6 +189,7 @@ namespace TokageWorks
                 Mark(Change.Shape);
                 typeIndex = 0;
             }
+            DrawCoil();
             EditorGUI.BeginChangeCheck();
             Field("settings.bendStiffness", "硬さ（曲がりにくさ）", Change.Shape);
             if (detailed) Field("settings.segmentLength", "粒子の間隔 (m)", Change.Shape);
@@ -200,6 +201,24 @@ namespace TokageWorks
                 EditorGUILayout.LabelField(" ", "ケーブルは自分のマテリアルのままです（色は端子にだけ付きます）", EditorStyles.wordWrappedMiniLabel);
             }
             if (detailed) DrawStiffnessInfo();
+        }
+
+        /// <summary>カールの ON/OFF と線の直径。細かい値は「5 メッシュ」に置く</summary>
+        private void DrawCoil()
+        {
+            Field("settings.coil", "カール", Change.Shape);
+            CableGuiProbe.Mark("coil");
+            if (!working.settings.coil) return;
+            EditorGUI.BeginChangeCheck();
+            SerializedProperty wire = serializedWorking.FindProperty("settings.coilWireDiameter");
+            float mm = EditorGUILayout.FloatField(new GUIContent("線の直径 (mm)", wire.tooltip), wire.floatValue * 1000f);
+            CableGuiProbe.Mark("coilWire");
+            if (EditorGUI.EndChangeCheck())
+            {
+                wire.floatValue = mm / 1000f;
+                Mark(Change.Shape);
+            }
+            EditorGUILayout.LabelField(" ", "「直径」がカールの外側の太さになります。", EditorStyles.wordWrappedMiniLabel);
         }
 
         /// <summary>色の見本を並べて、押して選ぶ（ドロップダウンより一目で分かる）</summary>
@@ -600,7 +619,7 @@ namespace TokageWorks
                 {
                     if (GUILayout.Button(new GUIContent(style.shortName, style.summary + "。蛇行・ループ・巻き癖・広がる範囲をまとめて変える")))
                     {
-                        Edit("Apply Cable Preset", () => style.apply(working.settings));
+                        Edit("Apply Cable Preset", () => style.Apply(working.settings));
                         RefreshShape();
                     }
                     CableGuiProbe.Mark("style:" + style.shortName);
@@ -658,14 +677,25 @@ namespace TokageWorks
             showMesh = EditorGUILayout.Foldout(showMesh, "5　メッシュ", true, EditorStyles.foldoutHeader);
             if (!showMesh) return;
             CableSettings s = working.settings;
-            Field("settings.radialSegments", "円周の分割数", Change.Mesh);
-            Field("settings.simplifyTolerance", "間引きの許容ずれ (m)", Change.Mesh);
-            if (s.simplifyTolerance > 0f) Field("settings.maxBendAngle", "折れの上限 (度)", Change.Mesh);
-            Field("settings.meshSampleSpacing", "サンプル間隔 (m)", Change.Mesh);
-            float effective = s.EffectiveMeshSampleSpacing;
-            if (Mathf.Abs(effective - s.meshSampleSpacing) > 1e-6f)
+            if (s.coil)
             {
-                EditorGUILayout.LabelField(" ", $"実際に使う間隔は {effective * 1000f:0.0} mm です（折れの上限を使うため）。", EditorStyles.wordWrappedMiniLabel);
+                // カールのときは、らせんの点の数と線の分割数で形が決まる（間引きは使わない）
+                Field("settings.coilPitch", "カールの 1 巻きの長さ (m)", Change.Mesh);
+                Field("settings.coilStraightLength", "両端のまっすぐな長さ (m)", Change.Mesh);
+                Field("settings.coilPointsPerTurn", "1 巻きの点の数", Change.Mesh);
+                Field("settings.coilRadialSegments", "線の円周の分割数", Change.Mesh);
+            }
+            else
+            {
+                Field("settings.radialSegments", "円周の分割数", Change.Mesh);
+                Field("settings.simplifyTolerance", "間引きの許容ずれ (m)", Change.Mesh);
+                if (s.simplifyTolerance > 0f) Field("settings.maxBendAngle", "折れの上限 (度)", Change.Mesh);
+                Field("settings.meshSampleSpacing", "サンプル間隔 (m)", Change.Mesh);
+                float effective = s.EffectiveMeshSampleSpacing;
+                if (Mathf.Abs(effective - s.meshSampleSpacing) > 1e-6f)
+                {
+                    EditorGUILayout.LabelField(" ", $"実際に使う間隔は {effective * 1000f:0.0} mm です（折れの上限を使うため）。", EditorStyles.wordWrappedMiniLabel);
+                }
             }
             // キャップは、端子のない端にだけ付く
             if (s.ResolvedConnector(true) == CableConnectorType.None || s.ResolvedConnector(false) == CableConnectorType.None)

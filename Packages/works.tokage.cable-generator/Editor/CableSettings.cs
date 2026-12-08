@@ -105,6 +105,23 @@ namespace TokageWorks
         [Tooltip("ケーブルと、端子の胴・ブーツの色。金属の部分と色の輪は変わらない。自分のマテリアルを入れた所には効かない")]
         public CableColor color = CableColor.Black;
 
+        // ---------- カール（既存の項目の後ろに足している。古いアセットはまっすぐのまま） ----------
+        [Tooltip("ON にすると、ケーブルをらせんに巻いた形（カールコード）にする。見た目だけで、シミュレーションは「直径」の太さで行う")]
+        public bool coil = false;
+        [Tooltip("カールの線の直径 (m)。「直径」はカールの外径になる")]
+        public float coilWireDiameter = 0.003f;
+        [Tooltip("らせん 1 巻きで進む長さ (m)。線の直径より大きくする")]
+        public float coilPitch = 0.006f;
+        [Tooltip("両端の、巻かずにまっすぐにしておく長さ (m)")]
+        public float coilStraightLength = 0.15f;
+        [Tooltip("らせん 1 巻きを何点で作るか。少ないほど軽い")]
+        [Range(4, 16)] public int coilPointsPerTurn = 6;
+        [Tooltip("カールのときの、線の円周方向の分割数")]
+        [Range(3, 12)] public int coilRadialSegments = 6;
+
+        /// <summary>メッシュにする線の半径。カールのときは線の直径の半分、そうでなければケーブルの半径</summary>
+        public float WireRadius => coil ? Mathf.Min(coilWireDiameter, diameter) * 0.5f : Radius;
+
         /// <summary>
         /// 端子のマテリアルを選ぶときの色の輪の色。胴が黒以外で、色の輪のある端子が無いときは、作るマテリアルの数を増やさないよう黒に決め打つ
         /// </summary>
@@ -135,7 +152,7 @@ namespace TokageWorks
         /// <summary>端子の根元から、機材の面に当たる面までの長さ</summary>
         public float ConnectorSeatLength(bool isStart)
         {
-            return CableConnectorBuilder.GetSeatLength(ResolvedConnector(isStart), CustomConnector(isStart), connectorScale, Radius);
+            return CableConnectorBuilder.GetSeatLength(ResolvedConnector(isStart), CustomConnector(isStart), connectorScale, WireRadius);
         }
 
         /// <summary>端子の、画面に出す名前</summary>
@@ -225,6 +242,11 @@ namespace TokageWorks
             connectorScale = Mathf.Clamp(connectorScale, 0.5f, 3f);
             startConnectorRoll = Mathf.Clamp(startConnectorRoll, -180f, 180f);
             endConnectorRoll = Mathf.Clamp(endConnectorRoll, -180f, 180f);
+            coilWireDiameter = Mathf.Clamp(coilWireDiameter, 0.0005f, Mathf.Max(0.0005f, diameter * 0.8f));
+            coilPitch = Mathf.Clamp(coilPitch, coilWireDiameter * 1.05f, 0.2f);
+            coilStraightLength = Mathf.Clamp(coilStraightLength, 0f, 10f);
+            coilPointsPerTurn = Mathf.Clamp(coilPointsPerTurn, 4, 16);
+            coilRadialSegments = Mathf.Clamp(coilRadialSegments, 3, 12);
         }
 
         public CableSettings Clone()
@@ -236,8 +258,13 @@ namespace TokageWorks
         {
             return new CableMeshOptions
             {
-                radius = Radius,
+                radius = WireRadius,
                 radialSegments = radialSegments,
+                coilRadius = coil ? Mathf.Max(0f, Radius - WireRadius) : 0f,
+                coilPitch = coil ? coilPitch : 0f,
+                coilStraightLength = coilStraightLength,
+                coilPointsPerTurn = coilPointsPerTurn,
+                coilRadialSegments = coilRadialSegments,
                 sampleSpacing = meshSampleSpacing,
                 simplifyTolerance = simplifyTolerance,
                 maxBendAngle = maxBendAngle,

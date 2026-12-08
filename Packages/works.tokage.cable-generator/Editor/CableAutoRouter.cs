@@ -837,7 +837,7 @@ namespace TokageWorks
                         message = "プリセットが見つかりません: " + c.preset;
                         return null;
                     }
-                    found.apply(s);
+                    found.Apply(s);
                 }
                 s.seed = c.seed;
                 if (c.diameter > 0f) s.diameter = c.diameter;

@@ -26,6 +26,12 @@ namespace TokageWorks
         public float endConnectorRoll;              // 終点側の端子の、軸まわりの回転（度）
         public CableConnectorDefinition startCustomConnector;   // 始点側が「登録した端子」のときの定義
         public CableConnectorDefinition endCustomConnector;     // 終点側が「登録した端子」のときの定義
+        // カール（らせん）。coilRadius が 0 ならカールしない。radius は線の半径として使う
+        public float coilRadius;             // 中心線から、らせんの線の中心までの距離 (m)
+        public float coilPitch;              // 1 巻きで中心線に沿って進む長さ (m)
+        public float coilStraightLength;     // 両端の、カールしない長さ (m)
+        public int coilPointsPerTurn;        // 1 巻きの点の数
+        public int coilRadialSegments;       // カールの線の、円周の分割数
     }
 
     /// <summary>生成したメッシュの統計情報。</summary>
@@ -132,10 +138,18 @@ namespace TokageWorks
             }
 
             float radius = Mathf.Max(options.radius, MIN_RADIUS);
-            int radial = Mathf.Max(options.radialSegments, MIN_RADIAL_SEGMENTS);
+            bool coil = options.coilRadius > MIN_RADIUS && options.coilPitch > MIN_SPACING;
+            int radial = Mathf.Max(coil && options.coilRadialSegments > 0 ? options.coilRadialSegments : options.radialSegments, MIN_RADIAL_SEGMENTS);
             int capRings = Mathf.Clamp(options.capRings, 0, MAX_CAP_RINGS);
             float capHeight = Mathf.Max(options.capHeight, 0f);
 
+            if (coil)
+            {
+                // らせんの土台になる中心線は、間引かずになめらかに取る（間引いた折れ目で、らせんが折れて見えないように）
+                options.simplifyTolerance = 0f;
+                float spacing = Mathf.Max(options.coilPitch * 2f, MIN_SPACING);
+                options.sampleSpacing = options.sampleSpacing > 0f ? Mathf.Min(options.sampleSpacing, spacing) : spacing;
+            }
             FillCenterline(points, count, options, centerBuffer);
             int n = centerBuffer.Count;
             if (n < 2)
@@ -173,6 +187,14 @@ namespace TokageWorks
                     }
                     n = centerBuffer.Count;
                 }
+            }
+
+            if (coil)
+            {
+                // 端子を付けたあとの中心線を、らせんに置き換える。両端の点は変わらないので、端子の付け方はそのまま
+                ComputeFrames(centerBuffer);
+                BuildCoil(centerBuffer, options);
+                n = centerBuffer.Count;
             }
 
             ComputeFrames(centerBuffer);
@@ -293,6 +315,74 @@ namespace TokageWorks
             stats.triangleCount = (triangleBuffer.Count + connectorTriangleBuffer.Count + customTriangleCount) / 3;
             stats.length = totalLength;
             return mesh;
+        }
+
+        // ---------------------------------------------------------------
+        // カール
+        // ---------------------------------------------------------------
+
+        private const int MAX_COIL_POINTS = 60000;
+        private static readonly List<Vector3> coilBuffer = new List<Vector3>();
+
+        /// <summary>
+        /// 中心線（pts）を、そのまわりにらせんを巻いた点列に置き換える。tangentFrames と normalFrames は pts のもの。
+        /// 両端の coilStraightLength はまっすぐ（半径 0）のまま残し、そこから 2 巻きかけて半径を広げる。両端の点は変わらない。
+        /// 短すぎて 4 巻き取れないときは、何もしない
+        /// </summary>
+        private static void BuildCoil(List<Vector3> pts, CableMeshOptions options)
+        {
+            int n = pts.Count;
+            if (n < 2) return;
+            arcLengths.Clear();
+            arcLengths.Add(0f);
+            for (int i = 1; i < n; i++) arcLengths.Add(arcLengths[i - 1] + Vector3.Distance(pts[i], pts[i - 1]));
+            float total = arcLengths[n - 1];
+            float pitch = options.coilPitch;
+            float straight = Mathf.Clamp(options.coilStraightLength, 0f, total * 0.3f);
+            float s0 = straight;
+            float s1 = total - straight;
+            if (s1 - s0 < pitch * 4f) return;
+
+            int perTurn = Mathf.Clamp(options.coilPointsPerTurn, 3, 64);
+            // 点が多すぎると頂点の上限を超えるので抑える（線 3 mm・ピッチ 6 mm・1 巻き 6 点なら 60 m ぶん）
+            int steps = Mathf.Clamp(Mathf.CeilToInt((s1 - s0) / pitch * perTurn), 1, MAX_COIL_POINTS);
+            coilBuffer.Clear();
+
+            // 始めのまっすぐな部分は、土台の点をそのまま使う
+            int index = 0;
+            while (index < n && arcLengths[index] < s0) coilBuffer.Add(pts[index++]);
+
+            int seg = 0;
+            for (int k = 0; k <= steps; k++)
+            {
+                float s = Mathf.Lerp(s0, s1, (float)k / steps);
+                while (seg < n - 2 && arcLengths[seg + 1] < s) seg++;
+                float length = arcLengths[seg + 1] - arcLengths[seg];
+                float f = length > 1e-9f ? Mathf.Clamp01((s - arcLengths[seg]) / length) : 0f;
+                Vector3 c = Vector3.Lerp(pts[seg], pts[seg + 1], f);
+                Vector3 t = Vector3.Lerp(tangentFrames[seg], tangentFrames[seg + 1], f).normalized;
+                Vector3 nrm = Vector3.Lerp(normalFrames[seg], normalFrames[seg + 1], f);
+                nrm = (nrm - t * Vector3.Dot(nrm, t)).normalized;
+                Vector3 bin = Vector3.Cross(t, nrm);
+                // 端から 2 巻きのあいだに、半径を 0 から広げる
+                float edge = Mathf.Min(s - s0, s1 - s) / (pitch * 2f);
+                float r = options.coilRadius * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(edge));
+                float phase = 2f * Mathf.PI * (s - s0) / pitch;
+                Vector3 p = c + r * (Mathf.Cos(phase) * nrm + Mathf.Sin(phase) * bin);
+                if (coilBuffer.Count == 0 || (p - coilBuffer[coilBuffer.Count - 1]).sqrMagnitude > DUPLICATE_DISTANCE * DUPLICATE_DISTANCE)
+                {
+                    coilBuffer.Add(p);
+                }
+            }
+
+            // 終わりのまっすぐな部分
+            while (index < n && arcLengths[index] <= s1) index++;
+            for (; index < n; index++)
+            {
+                if ((pts[index] - coilBuffer[coilBuffer.Count - 1]).sqrMagnitude > DUPLICATE_DISTANCE * DUPLICATE_DISTANCE) coilBuffer.Add(pts[index]);
+            }
+            pts.Clear();
+            pts.AddRange(coilBuffer);
         }
 
         // ---------------------------------------------------------------

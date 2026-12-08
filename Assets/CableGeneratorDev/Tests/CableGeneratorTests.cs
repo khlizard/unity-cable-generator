@@ -1010,6 +1010,156 @@ namespace TokageWorks
             }
         }
 
+        // ---------- カール ----------
+
+        [Test]
+        public void Coil_Mesh_WindsAroundTheCenterline_AndEndsStayStraight()
+        {
+            const float WIRE = 0.0015f, COIL = 0.0035f, PITCH = 0.006f, STRAIGHT = 0.15f;
+            var options = new CableMeshOptions
+            {
+                radius = WIRE, radialSegments = 12, sampleSpacing = 0f, simplifyTolerance = 0.0004f, maxBendAngle = 8f, capRings = 0,
+                coilRadius = COIL, coilPitch = PITCH, coilStraightLength = STRAIGHT, coilPointsPerTurn = 6, coilRadialSegments = 6,
+                connectorScale = 1f,
+            };
+            var points = new[] { Vector3.zero, new Vector3(0.5f, 0, 0), new Vector3(1f, 0, 0) };
+            CableMeshStats stats;
+            Mesh mesh = CableMeshBuilder.Build(points, points.Length, options, null, out stats);
+            try
+            {
+                // 1 巻き 6 点・線の周 6 分割（7 頂点）で、(1 - 0.3) / 0.006 ≒ 117 巻き
+                int turnsPoints = Mathf.CeilToInt((1f - 2f * STRAIGHT) / PITCH * 6f);
+                Assert.That(stats.vertexCount, Is.InRange(turnsPoints * 7, (turnsPoints + 60) * 7));
+                Assert.That(stats.length, Is.GreaterThan(2f), "らせんに沿った長さは、見かけの長さより長い");
+
+                Vector3[] vertices = mesh.vertices;
+                float maxStraight = 0f, maxMiddle = 0f, maxAll = 0f;
+                foreach (Vector3 v in vertices)
+                {
+                    float d = new Vector2(v.y, v.z).magnitude;
+                    maxAll = Mathf.Max(maxAll, d);
+                    if (v.x < STRAIGHT - 0.01f || v.x > 1f - STRAIGHT + 0.01f) maxStraight = Mathf.Max(maxStraight, d);
+                    if (v.x > 0.4f && v.x < 0.6f) maxMiddle = Mathf.Max(maxMiddle, d);
+                }
+                // 両端のまっすぐな部分は、線の太さのまま中心線に沿う
+                Assert.That(maxStraight, Is.LessThan(WIRE + 1e-4f));
+                // 中ほどは外径まで巻く。外径（らせんの半径＋線の半径）を超えない
+                Assert.That(maxMiddle, Is.GreaterThan(COIL + WIRE * 0.8f));
+                Assert.That(maxAll, Is.LessThan(COIL + WIRE + 1e-4f));
+                // 端の点は動かない
+                Assert.AreEqual(0f, mesh.bounds.min.x, 1e-4f);
+                Assert.AreEqual(1f, mesh.bounds.max.x, 1e-4f);
+
+                // 側面に裏返った面がない
+                Vector3[] normals = mesh.normals;
+                int[] triangles = mesh.GetTriangles(0);
+                for (int i = 0; i < triangles.Length; i += 3)
+                {
+                    Vector3 a = vertices[triangles[i]];
+                    Vector3 face = Vector3.Cross(vertices[triangles[i + 1]] - a, vertices[triangles[i + 2]] - a);
+                    if (face.magnitude < 1e-12f) continue;
+                    Vector3 average = normals[triangles[i]] + normals[triangles[i + 1]] + normals[triangles[i + 2]];
+                    Assert.That(Vector3.Dot(face / face.magnitude, average.normalized), Is.GreaterThan(0f), "裏返った面がある: " + i / 3);
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(mesh);
+            }
+        }
+
+        [Test]
+        public void Coil_Settings_DefaultIsOff_AndConnectorsFollowTheWire()
+        {
+            var s = new CableSettings();
+            Assert.IsFalse(s.coil);
+            CableMeshOptions off = s.ToMeshOptions();
+            Assert.AreEqual(s.Radius, off.radius, 1e-7f);
+            Assert.AreEqual(0f, off.coilRadius);
+
+            s.diameter = 0.010f;
+            s.coil = true;
+            s.coilWireDiameter = 0.003f;
+            s.endConnector = CableConnectorType.MiniPhone;
+            s.Validate();
+            CableMeshOptions on = s.ToMeshOptions();
+            Assert.AreEqual(0.0015f, on.radius, 1e-7f);
+            Assert.AreEqual(0.0035f, on.coilRadius, 1e-7f);
+            // 端子の大きさは外径ではなく線の太さで決まる（外径 10mm ではミニプラグが大きくなってしまう）
+            Assert.AreEqual(1f, CableConnectorBuilder.GetEffectiveScale(CableConnectorType.MiniPhone, 1f, on.radius), 1e-6f);
+            Assert.AreEqual(CableConnectorBuilder.GetSeatLength(CableConnectorType.MiniPhone, 1f, 0.0015f), s.ConnectorSeatLength(false), 1e-6f);
+
+            // 線は外径より細く、ピッチは線より長くする
+            s.coilWireDiameter = 0.05f;
+            s.coilPitch = 0.001f;
+            s.Validate();
+            Assert.That(s.coilWireDiameter, Is.LessThanOrEqualTo(s.diameter * 0.8f + 1e-6f));
+            Assert.That(s.coilPitch, Is.GreaterThan(s.coilWireDiameter));
+        }
+
+        [Test]
+        public void Coil_Presets_TurnItOn_AndOtherTypesTurnItOff()
+        {
+            var s = new CableSettings();
+            CablePresets.Preset guitar = CablePresets.Find("ギターのカールシールド");
+            CablePresets.Preset headphone = CablePresets.Find("ヘッドホンのカールコード");
+            Assert.IsNotNull(guitar);
+            Assert.IsNotNull(headphone);
+
+            guitar.Apply(s);
+            Assert.IsTrue(s.coil);
+            Assert.AreEqual(CableConnectorType.Phone, s.startConnector);
+            Assert.AreEqual(1f, CableConnectorBuilder.GetEffectiveScale(CableConnectorType.Phone, 1f, s.WireRadius), 1e-6f);
+
+            headphone.Apply(s);
+            Assert.IsTrue(s.coil);
+            Assert.AreEqual(CableConnectorType.None, s.startConnector, "前の種類の端子が残らない");
+            Assert.AreEqual(CableConnectorType.MiniPhone, s.endConnector);
+            Assert.AreEqual(1f, CableConnectorBuilder.GetEffectiveScale(CableConnectorType.MiniPhone, 1f, s.WireRadius), 1e-6f);
+
+            CablePresets.Find("電源ケーブル（標準）").Apply(s);
+            Assert.IsFalse(s.coil);
+            Assert.AreEqual(CableConnectorType.None, s.endConnector);
+
+            // 置き方はカールと端子を変えない
+            guitar.Apply(s);
+            CablePresets.STYLES[0].Apply(s);
+            Assert.IsTrue(s.coil);
+            Assert.AreEqual(CableConnectorType.Phone, s.endConnector);
+        }
+
+        [Test]
+        public void Coil_Bake_Reload_KeepsTheCoil()
+        {
+            CableData data = CreateData(new Vector3(2, 0, 3), new Vector3(3, 0, 3), 1.5f, 5);
+            CablePresets.Find("ヘッドホンのカールコード").Apply(data.settings);
+            string message;
+            Assert.IsTrue(CablePipeline.Generate(data, out message), message);
+            GameObject go = null;
+            try
+            {
+                CableData asset;
+                go = CableAssetBaker.BakeNew(data, TEMP_FOLDER, "TestCoil", out asset);
+                Assert.IsNotNull(go);
+                Mesh mesh = go.GetComponent<MeshFilter>().sharedMesh;
+                Assert.AreEqual(2, mesh.subMeshCount, "ミニプラグが付く");
+                Assert.That(mesh.vertexCount, Is.GreaterThan(1000));
+
+                var loaded = ScriptableObject.CreateInstance<CableData>();
+                CableAssetBaker.LoadToWorking(asset, go, loaded);
+                Assert.IsTrue(loaded.settings.coil);
+                Assert.AreEqual(data.settings.coilWireDiameter, loaded.settings.coilWireDiameter, 1e-7f);
+                Assert.AreEqual(data.settings.coilPitch, loaded.settings.coilPitch, 1e-7f);
+                Object.DestroyImmediate(loaded);
+            }
+            finally
+            {
+                if (go != null) Object.DestroyImmediate(go);
+                AssetDatabase.DeleteAsset(TEMP_FOLDER);
+                Object.DestroyImmediate(data);
+            }
+        }
+
         [Test]
         public void Bake_WithConnector_UsesTwoMaterials_AndUpdateFollowsSetting()
         {

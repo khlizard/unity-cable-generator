@@ -23,6 +23,30 @@ namespace TokageWorks
 
             /// <summary>種類の一覧に出す文字</summary>
             public string MenuLabel => string.IsNullOrEmpty(menuNote) ? name : name + "　— " + menuNote;
+
+            /// <summary>
+            /// プリセットを当てる。種類のときは、種類が決める項目（端子とカール）をまず既定に戻してから当てる
+            /// （前の種類の端子やカールが残らないように。apply は書いた項目しか変えない）
+            /// </summary>
+            public void Apply(CableSettings s)
+            {
+                if (!isStyle) ResetTypeFields(s);
+                apply(s);
+            }
+        }
+
+        /// <summary>種類が決める項目のうち、書かない種類もあるもの（端子とカール）を既定に戻す</summary>
+        public static void ResetTypeFields(CableSettings s)
+        {
+            var defaults = new CableSettings();
+            s.startConnector = defaults.startConnector;
+            s.endConnector = defaults.endConnector;
+            s.coil = defaults.coil;
+            s.coilWireDiameter = defaults.coilWireDiameter;
+            s.coilPitch = defaults.coilPitch;
+            s.coilStraightLength = defaults.coilStraightLength;
+            s.coilPointsPerTurn = defaults.coilPointsPerTurn;
+            s.coilRadialSegments = defaults.coilRadialSegments;
         }
 
         private const string NOTE_BARE = "線だけ・端子なし";
@@ -263,6 +287,31 @@ namespace TokageWorks
                     s.diameter = 0.0065f; s.segmentLength = 0.02f; s.bendStiffness = 0.5f; s.shapeMemory = 0.6f;
                     s.meanderStrength = 0.5f; s.meanderWavelength = 0.9f; s.loopAmount = 0.3f; s.loopRadius = 0.12f; s.curlStrength = 0.3f;
                     s.startConnector = CableConnectorType.DSub25; s.endConnector = CableConnectorType.Centronics36;
+                },
+            },
+            new Preset
+            {
+                // 「直径」はカールの外径。線の太さは coilWireDiameter
+                name = "ヘッドホンのカールコード（ミニプラグ）", menuNote = "片側だけ端子",
+                apply = s =>
+                {
+                    s.diameter = 0.010f; s.segmentLength = 0.015f; s.bendStiffness = 0.3f; s.shapeMemory = 0.6f;
+                    s.meanderStrength = 0.4f; s.meanderWavelength = 0.6f; s.loopAmount = 0.15f; s.loopRadius = 0.08f; s.curlStrength = 0.3f;
+                    s.coil = true; s.coilWireDiameter = 0.003f; s.coilPitch = 0.0045f; s.coilStraightLength = 0.2f;
+                    s.coilPointsPerTurn = 6; s.coilRadialSegments = 6;
+                    s.startConnector = CableConnectorType.None; s.endConnector = CableConnectorType.MiniPhone;
+                },
+            },
+            new Preset
+            {
+                name = "ギターのカールシールド（フォーン）", menuNote = "両端に端子",
+                apply = s =>
+                {
+                    s.diameter = 0.022f; s.segmentLength = 0.025f; s.bendStiffness = 0.2f; s.shapeMemory = 0.6f;
+                    s.meanderStrength = 0.4f; s.meanderWavelength = 0.9f; s.loopAmount = 0.15f; s.loopRadius = 0.15f; s.curlStrength = 0.3f;
+                    s.coil = true; s.coilWireDiameter = 0.006f; s.coilPitch = 0.009f; s.coilStraightLength = 0.3f;
+                    s.coilPointsPerTurn = 6; s.coilRadialSegments = 8;
+                    s.startConnector = CableConnectorType.Phone; s.endConnector = CableConnectorType.Phone;
                 },
             },
             new Preset
