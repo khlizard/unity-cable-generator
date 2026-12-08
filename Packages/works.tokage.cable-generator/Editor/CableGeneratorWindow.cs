@@ -61,6 +61,8 @@ namespace TokageWorks
         private string message;
         private MessageType messageType = MessageType.None;
         private string simulationStatus;
+        // なじませ終わった形か（設定を変えて形が作り直されたとき、なじませ直すよう知らせるため）
+        private bool shapeSettled;
         private bool hidEditingObject;
 
         [MenuItem(MENU_PATH)]
@@ -397,6 +399,7 @@ namespace TokageWorks
             handles.selectedPoint = -1;
             handles.SetMode(CableSceneHandles.Mode.None);
             simulationStatus = null;
+            shapeSettled = false;
             stage = Stage.Idle;
             changed = false;
             homeDirty = true;
@@ -437,6 +440,7 @@ namespace TokageWorks
             handles.selectedPoint = -1;
             handles.SetMode(CableSceneHandles.Mode.PlaceStart);
             simulationStatus = null;
+            shapeSettled = false;
             stage = Stage.New;
             changed = false;
             ShowMessage(null, MessageType.None);
@@ -463,6 +467,7 @@ namespace TokageWorks
             handles.selectedPoint = -1;
             handles.SetMode(CableSceneHandles.Mode.None);
             simulationStatus = null;
+            shapeSettled = working != null && working.HasShape;
             // 保存した端がつなぐ先とずれていたら、黙って合わせない。どちらへ合わせるかは人が決める
             holdStart = !CableAutoRouter.MeasureEnd(working, true, startTerminal).Matches;
             holdEnd = !CableAutoRouter.MeasureEnd(working, false, endTerminal).Matches;
@@ -506,7 +511,9 @@ namespace TokageWorks
         private void Generate(bool recordUndo)
         {
             runner.Stop();
-            simulationStatus = null;
+            // なじませた形が、設定の変更で作り直される。黙って戻すと、なじませ直すことに気づかない
+            simulationStatus = shapeSettled ? "設定が変わったので、なじませる前の形に戻しました。もう一度「重力でなじませる」を押してください" : null;
+            shapeSettled = false;
             if (recordUndo) Undo.RecordObject(working, "Generate Cable");
             if (working.ApplyAutoLength()) serializedWorking.Update();
             string error;
@@ -551,6 +558,11 @@ namespace TokageWorks
                 CableShapeInitializer.EndClearance(s, true), CableShapeInitializer.EndClearance(s, false));
             foreach (CablePenetrationCheck.Hit hit in hits) handles.penetrations.Add(hit.position);
             string text = CablePenetrationCheck.Describe(hits, settled);
+            // なじませたあとは、突き抜けが無いことも知らせる（警告が出ないだけでは、調べたのか分からない）
+            if (settled && s.collisionMask != 0 && !string.IsNullOrEmpty(simulationStatus))
+            {
+                simulationStatus += hits.Count == 0 ? "。机や機材を突き抜けている所はありません" : "。突き抜けている所があります（下のお知らせ）";
+            }
             if (text != null) ShowMessage(string.IsNullOrEmpty(message) ? text : text + "\n" + message, MessageType.Warning);
             SceneView.RepaintAll();
         }
@@ -567,6 +579,7 @@ namespace TokageWorks
             Undo.RecordObject(working, "Reset Cable");
             CablePipeline.ResetShape(working);
             simulationStatus = null;
+            shapeSettled = false;
             UpdatePreview();
         }
 
@@ -589,7 +602,7 @@ namespace TokageWorks
             CableSimulationSolver solver = runner.Solver;
             if (solver == null || working == null || !working.HasShape) return;
             if (working.positions.Length == solver.Count) System.Array.Copy(solver.Pos, working.positions, solver.Count);
-            simulationStatus = $"{solver.StepCount} / {solver.MaxSteps} ステップ、最大の速さ {solver.MaxSpeed * 1000f:0.0} mm/s";
+            simulationStatus = $"なじませています…（{solver.StepCount} / {solver.MaxSteps}）";
             UpdatePreview();
             Repaint();
         }
@@ -599,8 +612,9 @@ namespace TokageWorks
             CableSimulationSolver solver = runner.Solver;
             if (solver != null)
             {
-                simulationStatus = (solver.Converged ? "落ち着きました" : "停止") + $"（{solver.StepCount} ステップ）";
+                simulationStatus = solver.Converged ? "落ち着きました" : "止めました";
             }
+            shapeSettled = true;
             CheckPenetration(true);
             EditorUtility.SetDirty(working);
             Repaint();
@@ -635,7 +649,7 @@ namespace TokageWorks
                 return;
             }
             ExitToIdle();
-            ShowMessage($"「{go.name}」を保存しました。", MessageType.Info);
+            ShowMessage($"「{go.name}」を保存しました（メッシュのアセットと、シーンのオブジェクト）。シーンのファイルは、いつもどおり Ctrl + S で保存してください。", MessageType.Info);
             Selection.activeGameObject = go;
         }
 

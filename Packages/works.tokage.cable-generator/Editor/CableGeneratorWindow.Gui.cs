@@ -839,7 +839,7 @@ namespace TokageWorks
                 ModeToggle(new GUIContent("点をつまんで直す", "押してから、Scene ビューでケーブルの気になる所をクリックしてつまみ、矢印で動かす。形の一部だけを直したいときに使う"), CableSceneHandles.Mode.Grab, working.HasShape && !runner.IsRunning, GUILayout.Height(28f), GUILayout.Width(132f));
             }
             // 進み具合の行は、空でも場所を取っておく（なじませ始めたときに下の「保存」がずれて、押し間違えないように）
-            EditorGUILayout.LabelField(string.IsNullOrEmpty(simulationStatus) ? " " : simulationStatus, EditorStyles.miniLabel);
+            EditorGUILayout.LabelField(string.IsNullOrEmpty(simulationStatus) ? " " : simulationStatus, EditorStyles.wordWrappedMiniLabel);
             if (handles.mode == CableSceneHandles.Mode.Grab) DrawGrabTools();
 
             if (detailed)

@@ -404,7 +404,7 @@ namespace TokageWorks
                 case Mode.AddPoint: text = "クリックで中間点を追加（Esc で終了）"; break;
                 case Mode.Grab: text = "点をクリックしてつまみ、矢印で動かす（Esc で終了）"; break;
                 case Mode.PickWrap:
-                    text = wrapStartPicked ? "棒の、巻き終わりの位置をクリック（Esc で終了）" : "棒の、巻き始めの位置をクリック（Esc で終了）";
+                    text = wrapStartPicked ? "棒の、巻く範囲のもう一方の端をクリック（Esc で終了）" : "棒の、巻く範囲の端をクリック（上下どちらからでもよい。Esc で終了）";
                     break;
             }
             if (text == null) return;
