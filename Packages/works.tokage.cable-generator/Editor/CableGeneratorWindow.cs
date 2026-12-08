@@ -455,7 +455,8 @@ namespace TokageWorks
             ResolveTerminals();
             editingAsset = asset;
             editingObject = selected;
-            typeIndex = 0;
+            // 種類を選んだままのケーブルなら、その種類を出す（0 はカスタム）
+            typeIndex = CablePresets.FindMatchingType(working.settings) + 1;
             bakeName = asset.name;
             string folder = System.IO.Path.GetDirectoryName(AssetDatabase.GetAssetPath(asset));
             if (!string.IsNullOrEmpty(folder)) bakeFolder = folder.Replace('\\', '/');

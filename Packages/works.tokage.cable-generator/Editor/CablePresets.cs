@@ -35,6 +35,23 @@ namespace TokageWorks
             }
         }
 
+        /// <summary>
+        /// settings が、ある種類を選んだままの値なら、TYPES の番号を返す。無ければ -1。
+        /// 種類を当て直しても値が変わらなければ、その種類とみなす（色・回転など、種類が決めない値は比べない）
+        /// </summary>
+        public static int FindMatchingType(CableSettings settings)
+        {
+            if (settings == null) return -1;
+            string current = UnityEngine.JsonUtility.ToJson(settings);
+            for (int i = 0; i < TYPES.Length; i++)
+            {
+                var copy = UnityEngine.JsonUtility.FromJson<CableSettings>(current);
+                TYPES[i].Apply(copy);
+                if (UnityEngine.JsonUtility.ToJson(copy) == current) return i;
+            }
+            return -1;
+        }
+
         /// <summary>種類が決める項目のうち、書かない種類もあるもの（端子とカール）を既定に戻す</summary>
         public static void ResetTypeFields(CableSettings s)
         {

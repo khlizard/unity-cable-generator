@@ -761,6 +761,36 @@ namespace TokageWorks
             }
         }
 
+        [Test]
+        public void LPlug_ExitButtons_TurnTheCableToTheChosenSide()
+        {
+            // 上下左右のボタンは、ComputeRoll で回転を求め、LExitDirection がその向きになること
+            Vector3 axis = Vector3.back;
+            Vector3 right = Vector3.Cross(Vector3.up, axis).normalized;
+            foreach (Vector3 target in new[] { Vector3.up, Vector3.down, -right, right })
+            {
+                float roll = CableConnectorBuilder.ComputeRoll(axis, target);
+                Vector3 exit = CableConnectorBuilder.LExitDirection(axis, roll);
+                Assert.That(Vector3.Dot(exit, target), Is.GreaterThan(0.999f), $"target={target} exit={exit}");
+            }
+        }
+
+        [Test]
+        public void Presets_FindMatchingType_IgnoresColorAndRoll()
+        {
+            var settings = new CableSettings();
+            int index = System.Array.FindIndex(CablePresets.TYPES, t => t.name.Contains("DC プラグ L字"));
+            Assert.That(index, Is.GreaterThanOrEqualTo(0));
+            CablePresets.TYPES[index].Apply(settings);
+            // 種類が決めない値（色・回転）を変えても、同じ種類とみなす
+            settings.color = CableColor.White;
+            settings.endConnectorRoll = -90f;
+            Assert.AreEqual(index, CablePresets.FindMatchingType(settings));
+            // 種類が決める値を変えたら、カスタム
+            settings.diameter += 0.001f;
+            Assert.AreEqual(-1, CablePresets.FindMatchingType(settings));
+        }
+
         /// <summary>端子だけを、根元を原点、先端を +Z、上を +Y にして作る（頂点の x・y が、そのまま端子の右・上になる）</summary>
         private static List<Vector3> AppendConnectorAlone(CableConnectorType type)
         {

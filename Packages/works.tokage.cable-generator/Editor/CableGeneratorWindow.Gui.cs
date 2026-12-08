@@ -182,7 +182,8 @@ namespace TokageWorks
 
             EditorGUI.BeginChangeCheck();
             SerializedProperty diameter = serializedWorking.FindProperty("settings.diameter");
-            float mm = EditorGUILayout.FloatField(new GUIContent("直径 (mm)", diameter.tooltip), diameter.floatValue * 1000f);
+            // 確定してから反映する。打っている途中の値（25 の途中の 2 など）で、カールの線の直径が削られないように
+            float mm = EditorGUILayout.DelayedFloatField(new GUIContent("直径 (mm)", diameter.tooltip), diameter.floatValue * 1000f);
             if (EditorGUI.EndChangeCheck())
             {
                 diameter.floatValue = mm / 1000f;
@@ -211,7 +212,7 @@ namespace TokageWorks
             if (!working.settings.coil) return;
             EditorGUI.BeginChangeCheck();
             SerializedProperty wire = serializedWorking.FindProperty("settings.coilWireDiameter");
-            float mm = EditorGUILayout.FloatField(new GUIContent("線の直径 (mm)", wire.tooltip), wire.floatValue * 1000f);
+            float mm = EditorGUILayout.DelayedFloatField(new GUIContent("線の直径 (mm)", wire.tooltip), wire.floatValue * 1000f);
             CableGuiProbe.Mark("coilWire");
             if (EditorGUI.EndChangeCheck())
             {
@@ -220,7 +221,7 @@ namespace TokageWorks
             }
             EditorGUI.BeginChangeCheck();
             SerializedProperty pitch = serializedWorking.FindProperty("settings.coilPitch");
-            float pitchMm = EditorGUILayout.FloatField(new GUIContent("巻きの間隔 (mm)", pitch.tooltip), pitch.floatValue * 1000f);
+            float pitchMm = EditorGUILayout.DelayedFloatField(new GUIContent("巻きの間隔 (mm)", pitch.tooltip), pitch.floatValue * 1000f);
             CableGuiProbe.Mark("coilPitch");
             if (EditorGUI.EndChangeCheck())
             {
@@ -525,9 +526,12 @@ namespace TokageWorks
                         // L字は、回すとケーブルの出る向きが変わるので、形から作り直す
                         Field(isStart ? "settings.startConnectorRoll" : "settings.endConnectorRoll", "ケーブルの出る向き (度)", Change.Shape);
                         bool directionUsed = CableShapeInitializer.DirectionUsed(working.settings, working.controlPoints, isStart);
-                        EditorGUILayout.LabelField(" ", directionUsed
-                            ? "Scene ビューの黄色い線の向きにケーブルが出ます。"
-                            : "床に寝かせた端では、プラグの頭の向きを回します。", EditorStyles.wordWrappedMiniLabel);
+                        bool buttons = directionUsed && DrawLExitButtons(cp, isStart);
+                        EditorGUILayout.LabelField(" ", !directionUsed
+                            ? "床に寝かせた端では、プラグの頭の向きを回します。"
+                            : buttons
+                                ? "差し込み口を正面から見た向きです。Scene ビューの黄色い矢印の向きにケーブルが出ます。"
+                                : "Scene ビューの黄色い矢印の向きにケーブルが出ます。", EditorStyles.wordWrappedMiniLabel);
                     }
                     else
                     {
@@ -535,6 +539,42 @@ namespace TokageWorks
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// L字のプラグのケーブルが出る向きを、差し込み口を正面から見た上下左右で選ぶ（角度の数字だけでは、どちらを向くか分からないため）。
+        /// 差し込み口が上か下を向いていて上下左右が決まらないときは出さず、false を返す
+        /// </summary>
+        private bool DrawLExitButtons(CableControlPoint cp, bool isStart)
+        {
+            if (cp.direction.sqrMagnitude < 1e-8f) return false;
+            // 端子の軸は「端点へ入っていく向き」。差し込み口を正面から見る人は、この向きを見ている
+            Vector3 axis = -cp.direction.normalized;
+            if (Mathf.Abs(axis.y) > 0.9f) return false;
+            Vector3 right = Vector3.Cross(Vector3.up, axis).normalized;
+            CableSettings s = working.settings;
+            Vector3 exit = CableConnectorBuilder.LExitDirection(axis, isStart ? s.startConnectorRoll : s.endConnectorRoll);
+            string[] labels = { "上", "下", "左", "右" };
+            Vector3[] targets = { Vector3.up, Vector3.down, -right, right };
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                EditorGUILayout.PrefixLabel(" ");
+                for (int i = 0; i < labels.Length; i++)
+                {
+                    bool on = Vector3.Dot(exit, targets[i]) > 0.95f;
+                    bool pressed = GUILayout.Toggle(on, labels[i], EditorStyles.miniButton);
+                    CableGuiProbe.Mark("lExit" + i);
+                    if (!pressed || on) continue;
+                    float roll = CableConnectorBuilder.ComputeRoll(axis, targets[i]);
+                    Edit("Turn Cable Plug", () =>
+                    {
+                        if (isStart) working.settings.startConnectorRoll = roll;
+                        else working.settings.endConnectorRoll = roll;
+                    });
+                    Mark(Change.Shape);
+                }
+            }
+            return true;
         }
 
         /// <summary>計算の端数（1e-7 など）が欄に出ないよう、表示用に丸める</summary>

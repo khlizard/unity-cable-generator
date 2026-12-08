@@ -377,7 +377,8 @@ namespace TokageWorks
             for (int i = 1; i < n; i++) arcLengths.Add(arcLengths[i - 1] + Vector3.Distance(pts[i], pts[i - 1]));
             float total = arcLengths[n - 1];
             float pitch = options.coilPitch;
-            float straight = Mathf.Clamp(options.coilStraightLength, 0f, total * 0.3f);
+            // 短いコードでは、まっすぐな部分を片側で全長の 15% までにする（らせんが真ん中の一部だけにならないように）
+            float straight = Mathf.Clamp(options.coilStraightLength, 0f, total * 0.15f);
             float s0 = straight;
             float s1 = total - straight;
             if (s1 - s0 < pitch * 4f) return;

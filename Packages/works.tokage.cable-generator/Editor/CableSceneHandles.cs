@@ -298,10 +298,23 @@ namespace TokageWorks
             // 移動ハンドルの面のつまみ（内側）と矢印の先（外側）のあいだに輪を出す。重なると輪をつかめない
             float radius = size * 8f;
 
-            // 端子の上を示す線
+            // 端子の上を示す線。L字で向き指定のある端では、ケーブルの出る向きなので太い矢印にして目立たせる
             Color old = Handles.color;
             Handles.color = Color.yellow;
-            Handles.DrawLine(cp.position, cp.position + rotation * baseUp * radius);
+            Vector3 up = rotation * baseUp;
+            if (CableConnectorBuilder.IsLShaped(connector) && CableShapeInitializer.DirectionUsed(s, data.controlPoints, isStart))
+            {
+                Vector3 tip = cp.position + up * radius * 1.3f;
+                Handles.DrawAAPolyLine(5f, cp.position, tip);
+                if (Event.current.type == EventType.Repaint)
+                {
+                    Handles.ConeHandleCap(0, tip, Quaternion.LookRotation(up), size * 1.2f, EventType.Repaint);
+                }
+            }
+            else
+            {
+                Handles.DrawLine(cp.position, cp.position + up * radius);
+            }
             // つなぐ先に従う端の回転は、つなぐ先で決まる。L字だけは丸いプラグなので、つないでも回せる
             if (!locked || CableConnectorBuilder.IsLShaped(connector))
             {
@@ -338,7 +351,13 @@ namespace TokageWorks
         /// <summary>端子の付いた端なら、どの端子の側を置くのかを案内に足す</summary>
         private static string PlaceHint(string what, CableSettings settings, bool isStart)
         {
-            string side = settings.ResolvedConnector(isStart) != CableConnectorType.None ? "：" + settings.ConnectorDisplayName(isStart) : "";
+            string side = "";
+            if (settings.ResolvedConnector(isStart) != CableConnectorType.None) side = "：" + settings.ConnectorDisplayName(isStart);
+            else if (settings.ResolvedConnector(!isStart) != CableConnectorType.None)
+            {
+                // 端子の付く端を先に機材へ置いてしまわないよう、端子がもう一方の端に付くことを書く
+                side = "：端子なし（" + settings.ConnectorDisplayName(!isStart) + " は" + (isStart ? "終点" : "始点") + "に付きます）";
+            }
             return "クリックで" + what + "を置く" + side + "（Esc で終了）";
         }
 
