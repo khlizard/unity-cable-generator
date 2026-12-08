@@ -41,6 +41,18 @@ namespace TokageWorks
         [InspectorName("黒")] Black,
     }
 
+    /// <summary>ケーブルと、端子の胴・ブーツの色（金属の部分と色の輪は変わらない）。番号は保存されるので変えない</summary>
+    public enum CableColor
+    {
+        [InspectorName("黒")] Black = 0,
+        [InspectorName("白")] White = 1,
+        [InspectorName("グレー")] Gray = 2,
+        [InspectorName("赤")] Red = 3,
+        [InspectorName("青")] Blue = 4,
+        [InspectorName("黄")] Yellow = 5,
+        [InspectorName("緑")] Green = 6,
+    }
+
     /// <summary>
     /// 端子のメッシュを作る。断面（円・角丸の四角）を軸に沿って積み重ねた形で、ケーブルのメッシュと同じ頂点リストへ追加する。
     /// UV はテクスチャ（CableConnectorTextures が作る 1 枚）の帯や面の絵を指す。

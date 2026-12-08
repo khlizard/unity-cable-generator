@@ -43,6 +43,8 @@ namespace TokageWorks
         // 登録した端子（CableConnectorDefinition）の、アセットの GUID かパス。入れると、その端は「登録した端子」になる
         public string startCustomConnector;
         public string endCustomConnector;
+        // CableColor の名前（Black、White、Gray、Red、Blue、Yellow、Green）。ケーブルと端子の胴の色。空なら黒（前に作ったケーブルを作り直すときは、その色のまま）
+        public string color;
     }
 
     /// <summary>
@@ -867,6 +869,17 @@ namespace TokageWorks
                     CableConnectorColor color;
                     if (Enum.TryParse(c.connectorColor, true, out color)) s.connectorColor = color;
                     else warnings.Add("connectorColor を読めません: " + c.connectorColor);
+                }
+                if (!string.IsNullOrEmpty(c.color))
+                {
+                    CableColor color;
+                    if (Enum.TryParse(c.color, true, out color) && Enum.IsDefined(typeof(CableColor), color)) s.color = color;
+                    else warnings.Add("color を読めません: " + c.color);
+                }
+                else if (existing != null)
+                {
+                    // 指定が無ければ、作り直す前の色のまま
+                    s.color = existing.settings.color;
                 }
                 s.Validate();
 

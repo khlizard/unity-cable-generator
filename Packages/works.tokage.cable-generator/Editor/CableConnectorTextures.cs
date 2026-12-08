@@ -101,25 +101,61 @@ namespace TokageWorks
         /// <summary>端子のマテリアル（全種類で共有、色の輪の色だけ違う）を返す。ウィンドウで選んだ種類のものを返す。</summary>
         public static Material GetMaterial(CableConnectorColor color)
         {
-            return CableMaterialLibrary.GetConnector(CableMaterialLibrary.Selected, color);
+            return CableMaterialLibrary.GetConnector(CableMaterialLibrary.Selected, color, CableColor.Black);
+        }
+
+        /// <summary>
+        /// 端子のマテリアルとテクスチャの名前の元。胴が黒なら前の版と同じ名前（Connector_Red など）にして、保存済みのケーブルの参照を変えない
+        /// </summary>
+        public static string BaseName(CableConnectorColor ring, CableColor body)
+        {
+            return body == CableColor.Black ? "Connector_" + ring : "Connector_" + ring + "_" + body;
+        }
+
+        /// <summary>ケーブルの被覆の色（マテリアルの _Color）。黒は前の版と同じ値</summary>
+        public static Color CableAlbedo(CableColor color)
+        {
+            switch (color)
+            {
+                case CableColor.White: return new Color(0.80f, 0.80f, 0.78f, 1f);
+                case CableColor.Gray: return new Color(0.30f, 0.30f, 0.31f, 1f);
+                case CableColor.Red: return new Color(0.62f, 0.06f, 0.06f, 1f);
+                case CableColor.Blue: return new Color(0.06f, 0.22f, 0.62f, 1f);
+                case CableColor.Yellow: return new Color(0.88f, 0.68f, 0.06f, 1f);
+                case CableColor.Green: return new Color(0.08f, 0.45f, 0.16f, 1f);
+                default: return new Color(0.03f, 0.03f, 0.03f, 1f);
+            }
         }
 
         /// <summary>Standard シェーダーの端子のマテリアルを、作らずに探す（同梱のもの → 前に作ったもの）。無ければ null。</summary>
         public static Material LoadStandardMaterial(CableConnectorColor color)
         {
-            var existing = AssetDatabase.LoadAssetAtPath<Material>(MaterialPath(CablePaths.ConnectorFolder, color));
+            return LoadStandardMaterial(color, CableColor.Black);
+        }
+
+        public static Material LoadStandardMaterial(CableConnectorColor ring, CableColor body)
+        {
+            string name = BaseName(ring, body);
+            var existing = AssetDatabase.LoadAssetAtPath<Material>(MaterialPath(CablePaths.ConnectorFolder, name));
             if (existing != null) return existing;
-            return AssetDatabase.LoadAssetAtPath<Material>(MaterialPath(CablePaths.GeneratedConnectorFolder, color));
+            return AssetDatabase.LoadAssetAtPath<Material>(MaterialPath(CablePaths.GeneratedConnectorFolder, name));
         }
 
         /// <summary>Standard シェーダーの端子のマテリアル。なければテクスチャごと作る。</summary>
         public static Material GetStandardMaterial(CableConnectorColor color)
         {
+            return GetStandardMaterial(color, CableColor.Black);
+        }
+
+        /// <summary>Standard シェーダーの端子のマテリアル（色の輪 ring、胴 body）。なければテクスチャごと作る。</summary>
+        public static Material GetStandardMaterial(CableConnectorColor ring, CableColor body)
+        {
+            string name = BaseName(ring, body);
             // 同梱のもの → 前に作ったもの の順に探す
-            var existing = AssetDatabase.LoadAssetAtPath<Material>(MaterialPath(CablePaths.ConnectorFolder, color));
+            var existing = AssetDatabase.LoadAssetAtPath<Material>(MaterialPath(CablePaths.ConnectorFolder, name));
             if (existing != null) return existing;
             folder = CablePaths.GeneratedConnectorFolder;
-            string matPath = MaterialPath(folder, color);
+            string matPath = MaterialPath(folder, name);
             existing = AssetDatabase.LoadAssetAtPath<Material>(matPath);
             if (existing != null) return existing;
 
@@ -127,23 +163,23 @@ namespace TokageWorks
             if (shader == null) return null;
             if (!CableAssetBaker.EnsureFolder(folder)) return null;
 
-            // 足りない PNG だけ作る
-            string normalPath = TexturePath(NORMAL_NAME);
-            string metallicPath = TexturePath(METALLIC_NAME);
-            string albedoPath = AlbedoPath(color);
+            // ノーマルとメタリックは色によらないので、同梱のものがあればそれを使う。足りない PNG だけ作る
+            string normalPath = BundledOr(NORMAL_NAME);
+            string metallicPath = BundledOr(METALLIC_NAME);
+            string albedoPath = AlbedoPath(ring, body);
             bool needNormal = AssetDatabase.LoadAssetAtPath<Texture2D>(normalPath) == null;
             bool needMetallic = AssetDatabase.LoadAssetAtPath<Texture2D>(metallicPath) == null;
             bool needAlbedo = AssetDatabase.LoadAssetAtPath<Texture2D>(albedoPath) == null;
             if (needNormal || needMetallic || needAlbedo)
             {
-                Texel[] texels = BuildTexels(color);
+                Texel[] texels = BuildTexels(ring, body);
                 if (needNormal) WriteNormal(texels);
                 if (needMetallic) WriteMetallic(texels);
-                if (needAlbedo) WriteAlbedo(texels, color);
+                if (needAlbedo) WriteAlbedo(texels, ring, body);
             }
 
             var material = new Material(shader);
-            material.name = "Connector_" + color;
+            material.name = name;
             material.SetTexture("_MainTex", AssetDatabase.LoadAssetAtPath<Texture2D>(albedoPath));
             material.SetColor("_Color", Color.white);
             material.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>(normalPath));
@@ -155,7 +191,9 @@ namespace TokageWorks
             AssetDatabase.CreateAsset(material, matPath);
             // SaveAssets は使わない（無関係なアセットまで書き出してしまう）
             AssetDatabase.SaveAssetIfDirty(material);
-            return material;
+            // 保存で読み込み直されることがあるので、アセットとして読み直したものを返す（2 回目以降に返すものと同じにする）
+            var saved = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            return saved != null ? saved : material;
         }
 
         /// <summary>
@@ -164,24 +202,25 @@ namespace TokageWorks
         /// </summary>
         public static void RegenerateBundledTextures()
         {
+            // 同梱するのは胴が黒の 4 色だけ。ほかの色は使ったときに Assets 側へ作る
             folder = CablePaths.ConnectorFolder;
             bool first = true;
             foreach (CableConnectorColor color in System.Enum.GetValues(typeof(CableConnectorColor)))
             {
-                Texel[] texels = BuildTexels(color);
+                Texel[] texels = BuildTexels(color, CableColor.Black);
                 if (first)
                 {
                     WriteNormal(texels);
                     WriteMetallic(texels);
                     first = false;
                 }
-                WriteAlbedo(texels, color);
+                WriteAlbedo(texels, color, CableColor.Black);
             }
         }
 
         // ---- パス ----
 
-        // 作るときの書き込み先。GetMaterial が入れる
+        // 作るときの書き込み先。GetStandardMaterial と RegenerateBundledTextures が入れる
         private static string folder;
 
         private static string TexturePath(string name)
@@ -189,14 +228,23 @@ namespace TokageWorks
             return folder + "/" + name + ".png";
         }
 
-        private static string AlbedoPath(CableConnectorColor color)
+        /// <summary>同梱のテクスチャがあればそのパス、無ければ書き込み先のパス</summary>
+        private static string BundledOr(string name)
         {
-            return TexturePath("Connector_Albedo_" + color);
+            string bundled = CablePaths.ConnectorFolder + "/" + name + ".png";
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(bundled) != null ? bundled : TexturePath(name);
         }
 
-        private static string MaterialPath(string inFolder, CableConnectorColor color)
+        private static string AlbedoPath(CableConnectorColor ring, CableColor body)
         {
-            return inFolder + "/Connector_" + color + ".mat";
+            // 胴が黒なら前の版と同じ名前（Connector_Albedo_Red など）
+            string suffix = body == CableColor.Black ? ring.ToString() : ring + "_" + body;
+            return TexturePath("Connector_Albedo_" + suffix);
+        }
+
+        private static string MaterialPath(string inFolder, string baseName)
+        {
+            return inFolder + "/" + baseName + ".mat";
         }
 
         // ---- 数学の補助 ----
@@ -246,9 +294,13 @@ namespace TokageWorks
             return t;
         }
 
+        // 胴（樹脂）とブーツ（ゴム）の色。BuildTexels が胴の色から入れる
+        private static Color plasticAlbedo = PLASTIC_ALBEDO;
+        private static Color rubberAlbedo = RUBBER_ALBEDO;
+
         private static Texel Plastic(int region, float strength)
         {
-            return Make(region, 1f, PLASTIC_ALBEDO, 0f, 0.35f, strength);
+            return Make(region, 1f, plasticAlbedo, 0f, 0.35f, strength);
         }
 
         private static Texel Nickel(int region, float strength)
@@ -309,9 +361,12 @@ namespace TokageWorks
             }
         }
 
-        private static Texel[] BuildTexels(CableConnectorColor color)
+        private static Texel[] BuildTexels(CableConnectorColor color, CableColor body)
         {
             Color ring = RingColor(color);
+            // 黒は前の版と同じ値（同梱のテクスチャを作り直しても変わらない）。ほかはケーブルと同じ色にそろえる
+            plasticAlbedo = body == CableColor.Black ? PLASTIC_ALBEDO : CableAlbedo(body);
+            rubberAlbedo = body == CableColor.Black ? RUBBER_ALBEDO : CableAlbedo(body);
             var texels = new Texel[WIDTH * HEIGHT];
             for (int y = 0; y < HEIGHT; y++)
             {
@@ -426,7 +481,7 @@ namespace TokageWorks
                     {
                         float h = 0.5f + 0.5f * Mathf.Cos(2f * Mathf.PI * 5f * t);
                         float k = Mathf.Lerp(0.6f, 1f, h);
-                        var c = new Color(RUBBER_ALBEDO.r * k, RUBBER_ALBEDO.g * k, RUBBER_ALBEDO.b * k, 1f);
+                        var c = new Color(rubberAlbedo.r * k, rubberAlbedo.g * k, rubberAlbedo.b * k, 1f);
                         return Make(band, h, c, 0f, 0.25f, strength);
                     }
                 case BAND_BRASS:
@@ -435,7 +490,7 @@ namespace TokageWorks
                     {
                         float h = 0.5f + 0.5f * Mathf.Cos(2f * Mathf.PI * 24f * u);
                         float k = Mathf.Lerp(0.6f, 1f, h);
-                        var c = new Color(RUBBER_ALBEDO.r * k, RUBBER_ALBEDO.g * k, RUBBER_ALBEDO.b * k, 1f);
+                        var c = new Color(rubberAlbedo.r * k, rubberAlbedo.g * k, rubberAlbedo.b * k, 1f);
                         return Make(band, h, c, 0f, 0.25f, strength);
                     }
             }
@@ -544,7 +599,7 @@ namespace TokageWorks
             });
         }
 
-        private static void WriteAlbedo(Texel[] texels, CableConnectorColor color)
+        private static void WriteAlbedo(Texel[] texels, CableConnectorColor color, CableColor body)
         {
             var pixels = new Color[WIDTH * HEIGHT];
             for (int i = 0; i < pixels.Length; i++)
@@ -553,7 +608,7 @@ namespace TokageWorks
                 c.a = 1f;
                 pixels[i] = c;
             }
-            WriteTexture(AlbedoPath(color), pixels, false, importer =>
+            WriteTexture(AlbedoPath(color, body), pixels, false, importer =>
             {
                 importer.textureType = TextureImporterType.Default;
                 importer.sRGBTexture = true;

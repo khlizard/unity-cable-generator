@@ -24,24 +24,37 @@ namespace TokageWorks
         /// <summary>Standard シェーダーの既定のマテリアル。ほかの種類のマテリアルは、これの値を写して作る。</summary>
         public static Material GetStandardMaterial()
         {
-            // 同梱のもの → 前に作ったもの の順に探す
-            var material = AssetDatabase.LoadAssetAtPath<Material>(CablePaths.DefaultMaterialPath);
+            return GetStandardMaterial(CableColor.Black);
+        }
+
+        /// <summary>Standard シェーダーの、色 color のケーブルのマテリアル。無ければ作る</summary>
+        public static Material GetStandardMaterial(CableColor color)
+        {
+            var material = LoadStandardMaterial(color);
             if (material != null) return material;
-            string path = CablePaths.GeneratedMaterialPath;
-            material = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (material != null) return material;
+            string path = CablePaths.GeneratedCableMaterialPath(color);
             Shader shader = Shader.Find("Standard");
             if (shader == null) return null;
             if (!EnsureFolder(Path.GetDirectoryName(path).Replace('\\', '/'))) return null;
             material = new Material(shader);
-            material.name = "CableRubber_Black";
-            material.SetColor("_Color", new Color(0.03f, 0.03f, 0.03f, 1f));
+            material.name = CablePaths.CableMaterialName(color);
+            material.SetColor("_Color", CableConnectorTextures.CableAlbedo(color));
             material.SetFloat("_Glossiness", 0.35f);
             material.SetFloat("_Metallic", 0f);
             AssetDatabase.CreateAsset(material, path);
             // SaveAssets は使わない（プロジェクト中の無関係な変更待ちアセットまで書き出してしまう）
             AssetDatabase.SaveAssetIfDirty(material);
-            return material;
+            // 保存で読み込み直されることがあるので、アセットとして読み直したものを返す（2 回目以降に返すものと同じにする）
+            var saved = AssetDatabase.LoadAssetAtPath<Material>(path);
+            return saved != null ? saved : material;
+        }
+
+        /// <summary>Standard シェーダーの、色 color のケーブルのマテリアルを、作らずに探す（同梱のもの → 前に作ったもの）。無ければ null</summary>
+        public static Material LoadStandardMaterial(CableColor color)
+        {
+            var material = AssetDatabase.LoadAssetAtPath<Material>(CablePaths.BundledCableMaterialPath(color));
+            if (material != null) return material;
+            return AssetDatabase.LoadAssetAtPath<Material>(CablePaths.GeneratedCableMaterialPath(color));
         }
 
         /// <summary>

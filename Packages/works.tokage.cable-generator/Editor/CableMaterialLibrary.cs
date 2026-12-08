@@ -28,7 +28,6 @@ namespace TokageWorks
 
         // プロジェクトごとに覚える（UserSettings。ファイルは増えない）
         private const string SETTING_KEY = "TokageWorks.CableGenerator.MaterialKind";
-        private const string CABLE_NAME = "CableRubber_Black";
 
         /// <summary>同梱の小物（電源タップ、家庭用タップ、ケーブルリール）が使うマテリアルの名前</summary>
         public static readonly string[] PROP_MATERIAL_NAMES =
@@ -90,22 +89,61 @@ namespace TokageWorks
             return IsAvailable(kind) ? kind : CableMaterialKind.Standard;
         }
 
-        /// <summary>ケーブル本体のマテリアル。無ければ作る</summary>
+        /// <summary>ケーブル本体のマテリアル（黒）。無ければ作る</summary>
         public static Material GetCable(CableMaterialKind kind)
         {
-            kind = Resolve(kind);
-            Material standard = CableAssetBaker.GetStandardMaterial();
-            if (kind == CableMaterialKind.Standard || standard == null) return standard;
-            return GetVariant(standard, CablePaths.VariantMaterialFolder, CABLE_NAME, kind);
+            return GetCable(kind, CableColor.Black);
         }
 
-        /// <summary>端子のマテリアル。無ければ作る</summary>
-        public static Material GetConnector(CableMaterialKind kind, CableConnectorColor color)
+        /// <summary>ケーブル本体のマテリアル（色 color）。無ければ作る</summary>
+        public static Material GetCable(CableMaterialKind kind, CableColor color)
         {
             kind = Resolve(kind);
-            Material standard = CableConnectorTextures.GetStandardMaterial(color);
+            Material standard = CableAssetBaker.GetStandardMaterial(color);
             if (kind == CableMaterialKind.Standard || standard == null) return standard;
-            return GetVariant(standard, CablePaths.VariantConnectorFolder, "Connector_" + color, kind);
+            return GetVariant(standard, CablePaths.VariantMaterialFolder, CablePaths.CableMaterialName(color), kind);
+        }
+
+        /// <summary>端子のマテリアル（胴は黒）。無ければ作る</summary>
+        public static Material GetConnector(CableMaterialKind kind, CableConnectorColor color)
+        {
+            return GetConnector(kind, color, CableColor.Black);
+        }
+
+        /// <summary>端子のマテリアル（色の輪 ring、胴 body）。無ければ作る</summary>
+        public static Material GetConnector(CableMaterialKind kind, CableConnectorColor ring, CableColor body)
+        {
+            kind = Resolve(kind);
+            Material standard = CableConnectorTextures.GetStandardMaterial(ring, body);
+            if (kind == CableMaterialKind.Standard || standard == null) return standard;
+            return GetVariant(standard, CablePaths.VariantConnectorFolder, CableConnectorTextures.BaseName(ring, body), kind);
+        }
+
+        /// <summary>
+        /// ツールのケーブルのマテリアルなら、同じ種類（シェーダー）で色 color のものを返す。material が空なら、ウィンドウで選んだ種類のもの。
+        /// 利用者が付けた独自のマテリアルなら、そのまま返す
+        /// </summary>
+        public static Material ResolveCable(Material material, CableColor color)
+        {
+            if (material == null) return GetCable(Selected, color);
+            Identity id;
+            if (!TryIdentify(material, out id) || id.role != Role.Cable) return material;
+            return id.color == color ? material : GetCable(id.kind, color);
+        }
+
+        /// <summary>端子のマテリアル版の <see cref="ResolveCable"/></summary>
+        public static Material ResolveConnector(Material material, CableConnectorColor ring, CableColor body)
+        {
+            if (material == null) return GetConnector(Selected, ring, body);
+            Identity id;
+            if (!TryIdentify(material, out id) || id.role != Role.Connector) return material;
+            return id.ring == ring && id.color == body ? material : GetConnector(id.kind, ring, body);
+        }
+
+        /// <summary>利用者が付けた独自のマテリアルか（空や、ツールのマテリアルなら false）</summary>
+        public static bool IsCustomMaterial(Material material)
+        {
+            return material != null && !IsToolMaterial(material);
         }
 
         /// <summary>同梱の小物のマテリアル。Standard は同梱のもの、ほかは無ければ作る。名前が違えば null</summary>
@@ -238,37 +276,82 @@ namespace TokageWorks
         /// </summary>
         private static Material Counterpart(Material material, CableMaterialKind target)
         {
-            if (material == null) return null;
-            foreach (CableMaterialKind kind in CONCRETE_KINDS)
+            Identity id;
+            if (!TryIdentify(material, out id)) return null;
+            switch (id.role)
             {
-                if (material == LoadCable(kind)) return GetCable(target);
-                foreach (CableConnectorColor color in Enum.GetValues(typeof(CableConnectorColor)))
-                {
-                    if (material == LoadConnector(kind, color)) return GetConnector(target, color);
-                }
-                foreach (string name in PROP_MATERIAL_NAMES)
-                {
-                    if (material == LoadProp(kind, name)) return GetProp(name, target);
-                }
+                case Role.Cable: return GetCable(target, id.color);
+                case Role.Connector: return GetConnector(target, id.ring, id.color);
+                default: return GetProp(id.prop, target);
             }
-            return null;
         }
 
         /// <summary>ツールが用意したマテリアル（どの種類でも）か。利用者が付けた独自のマテリアルなら false</summary>
         public static bool IsToolMaterial(Material material)
         {
+            Identity id;
+            return TryIdentify(material, out id);
+        }
+
+        // ---- ツールのマテリアルを見分ける ----
+
+        private enum Role { Cable, Connector, Prop }
+
+        private struct Identity
+        {
+            public Role role;
+            public CableMaterialKind kind;
+            public CableColor color;          // ケーブルの色、端子の胴の色
+            public CableConnectorColor ring;  // 端子の色の輪
+            public string prop;               // 小物のマテリアルの名前
+        }
+
+        /// <summary>
+        /// ツールのマテリアルなら、その役目・種類・色を返す。名前（CableRubber_White_Mochie など）から候補を読み、
+        /// そのパスにあるアセットと同じものかを確かめる（名前だけ同じ独自のマテリアルは、ツールのものとみなさない）
+        /// </summary>
+        private static bool TryIdentify(Material material, out Identity id)
+        {
+            id = default(Identity);
             if (material == null) return false;
+            string name = material.name;
+            id.kind = CableMaterialKind.Standard;
             foreach (CableMaterialKind kind in CONCRETE_KINDS)
             {
-                if (material == LoadCable(kind)) return true;
-                foreach (CableConnectorColor color in Enum.GetValues(typeof(CableConnectorColor)))
+                if (kind == CableMaterialKind.Standard) continue;
+                string suffix = "_" + kind;
+                if (name.EndsWith(suffix, StringComparison.Ordinal))
                 {
-                    if (material == LoadConnector(kind, color)) return true;
+                    id.kind = kind;
+                    name = name.Substring(0, name.Length - suffix.Length);
+                    break;
                 }
-                foreach (string name in PROP_MATERIAL_NAMES)
+            }
+
+            foreach (CableColor color in Enum.GetValues(typeof(CableColor)))
+            {
+                if (name != CablePaths.CableMaterialName(color)) continue;
+                id.role = Role.Cable;
+                id.color = color;
+                return material == LoadCable(id.kind, color);
+            }
+            foreach (CableConnectorColor ring in Enum.GetValues(typeof(CableConnectorColor)))
+            {
+                foreach (CableColor body in Enum.GetValues(typeof(CableColor)))
                 {
-                    if (material == LoadProp(kind, name)) return true;
+                    if (name != CableConnectorTextures.BaseName(ring, body)) continue;
+                    id.role = Role.Connector;
+                    id.ring = ring;
+                    id.color = body;
+                    return material == LoadConnector(id.kind, ring, body);
                 }
+            }
+            foreach (string prop in PROP_MATERIAL_NAMES)
+            {
+                if (name != prop) continue;
+                id.role = Role.Prop;
+                id.prop = prop;
+                return material == LoadProp(id.kind, prop);
             }
             return false;
         }
@@ -296,23 +379,22 @@ namespace TokageWorks
             return AssetDatabase.LoadAssetAtPath<Material>(path);
         }
 
-        private static Material LoadCable(CableMaterialKind kind)
+        private static Material LoadCable(CableMaterialKind kind, CableColor color)
         {
             if (kind != CableMaterialKind.Standard)
             {
-                return AssetDatabase.LoadAssetAtPath<Material>(VariantPath(CablePaths.VariantMaterialFolder, CABLE_NAME, kind));
+                return AssetDatabase.LoadAssetAtPath<Material>(VariantPath(CablePaths.VariantMaterialFolder, CablePaths.CableMaterialName(color), kind));
             }
-            var material = AssetDatabase.LoadAssetAtPath<Material>(CablePaths.DefaultMaterialPath);
-            return material != null ? material : AssetDatabase.LoadAssetAtPath<Material>(CablePaths.GeneratedMaterialPath);
+            return CableAssetBaker.LoadStandardMaterial(color);
         }
 
-        private static Material LoadConnector(CableMaterialKind kind, CableConnectorColor color)
+        private static Material LoadConnector(CableMaterialKind kind, CableConnectorColor ring, CableColor body)
         {
             if (kind != CableMaterialKind.Standard)
             {
-                return AssetDatabase.LoadAssetAtPath<Material>(VariantPath(CablePaths.VariantConnectorFolder, "Connector_" + color, kind));
+                return AssetDatabase.LoadAssetAtPath<Material>(VariantPath(CablePaths.VariantConnectorFolder, CableConnectorTextures.BaseName(ring, body), kind));
             }
-            return CableConnectorTextures.LoadStandardMaterial(color);
+            return CableConnectorTextures.LoadStandardMaterial(ring, body);
         }
 
         /// <summary>種類が target と違う、ツールのマテリアルを使っているケーブルや小物を数える（何も書き換えない）</summary>
@@ -333,20 +415,8 @@ namespace TokageWorks
             if (renderer == null) return false;
             foreach (Material material in renderer.sharedMaterials)
             {
-                if (material == null) continue;
-                foreach (CableMaterialKind kind in CONCRETE_KINDS)
-                {
-                    if (kind == target) continue;
-                    if (material == LoadCable(kind)) return true;
-                    foreach (CableConnectorColor color in Enum.GetValues(typeof(CableConnectorColor)))
-                    {
-                        if (material == LoadConnector(kind, color)) return true;
-                    }
-                    foreach (string name in PROP_MATERIAL_NAMES)
-                    {
-                        if (material == LoadProp(kind, name)) return true;
-                    }
-                }
+                Identity id;
+                if (TryIdentify(material, out id) && id.kind != target) return true;
             }
             return false;
         }

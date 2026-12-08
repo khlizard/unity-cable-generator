@@ -101,6 +101,23 @@ namespace TokageWorks
         [Tooltip("終点側の端子が「登録した端子」のときに使う定義")]
         public CableConnectorDefinition endCustomConnector;
 
+        // ---------- 色（既存の項目の後ろに足している。古いアセットは黒のまま） ----------
+        [Tooltip("ケーブルと、端子の胴・ブーツの色。金属の部分と色の輪は変わらない。自分のマテリアルを入れた所には効かない")]
+        public CableColor color = CableColor.Black;
+
+        /// <summary>
+        /// 端子のマテリアルを選ぶときの色の輪の色。胴が黒以外で、色の輪のある端子が無いときは、作るマテリアルの数を増やさないよう黒に決め打つ
+        /// </summary>
+        public CableConnectorColor EffectiveRingColor
+        {
+            get
+            {
+                if (color == CableColor.Black) return connectorColor;
+                if (CableConnectorBuilder.UsesColorRing(ResolvedConnector(true)) || CableConnectorBuilder.UsesColorRing(ResolvedConnector(false))) return connectorColor;
+                return CableConnectorColor.Black;
+            }
+        }
+
         public bool HasConnector => ResolvedConnector(true) != CableConnectorType.None || ResolvedConnector(false) != CableConnectorType.None;
 
         /// <summary>登録した端子の定義（その端の種類が「登録した端子」でなくても、入れてある値を返す）</summary>

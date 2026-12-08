@@ -94,9 +94,10 @@ namespace TokageWorks
         /// </summary>
         public static Material[] GetMaterials(CableData data, Mesh mesh)
         {
-            Material cable = data.material != null ? data.material : CableAssetBaker.GetDefaultMaterial();
-            if (mesh == null || mesh.subMeshCount < 2) return new[] { cable };
             CableSettings s = data.settings;
+            // ツールのマテリアルは設定の色のものに取り替える（独自のマテリアルはそのまま）
+            Material cable = CableMaterialLibrary.ResolveCable(data.material, s.color);
+            if (mesh == null || mesh.subMeshCount < 2) return new[] { cable };
             bool hasBuiltin;
             CableMeshBuilder.GetConnectorLayout(s.startConnector, s.startCustomConnector, s.endConnector, s.endCustomConnector,
                 out hasBuiltin, customMaterials);
@@ -110,8 +111,7 @@ namespace TokageWorks
             Material connector = null;
             if (hasBuiltin || customMaterials.Contains(null))
             {
-                connector = data.connectorMaterial;
-                if (connector == null) connector = CableConnectorTextures.GetMaterial(s.connectorColor);
+                connector = CableMaterialLibrary.ResolveConnector(data.connectorMaterial, s.EffectiveRingColor, s.color);
             }
             if (connector == null) connector = cable;
 

@@ -41,6 +41,11 @@ namespace TokageWorks
 
         public static string DefaultMaterialPath => Root + "/Materials/CableRubber_Black.mat";
         public static string GeneratedMaterialPath => WritableRoot + "/Materials/CableRubber_Black.mat";
+
+        /// <summary>色ごとのケーブルのマテリアルの名前（黒は前の版と同じ CableRubber_Black）</summary>
+        public static string CableMaterialName(CableColor color) => "CableRubber_" + color;
+        public static string BundledCableMaterialPath(CableColor color) => Root + "/Materials/" + CableMaterialName(color) + ".mat";
+        public static string GeneratedCableMaterialPath(CableColor color) => WritableRoot + "/Materials/" + CableMaterialName(color) + ".mat";
         public static string ConnectorFolder => Root + "/Connectors";
         public static string GeneratedConnectorFolder => WritableRoot + "/Connectors";
 

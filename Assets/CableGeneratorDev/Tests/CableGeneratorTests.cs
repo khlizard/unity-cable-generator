@@ -860,6 +860,156 @@ namespace TokageWorks
             }
         }
 
+        // ---------- 色 ----------
+
+        [Test]
+        public void Color_Default_IsBlack_AndUsesTheOldMaterials()
+        {
+            var settings = new CableSettings();
+            Assert.AreEqual(CableColor.Black, settings.color);
+            // 黒は前の版と同じ名前（保存済みのケーブルの参照を変えない）
+            Assert.AreEqual("Connector_Red", CableConnectorTextures.BaseName(CableConnectorColor.Red, CableColor.Black));
+            Assert.AreEqual("CableRubber_Black", CablePaths.CableMaterialName(CableColor.Black));
+            Assert.AreSame(CableAssetBaker.GetStandardMaterial(), CableMaterialLibrary.GetCable(CableMaterialKind.Standard, CableColor.Black));
+            Assert.AreSame(CableConnectorTextures.GetStandardMaterial(CableConnectorColor.Red),
+                CableMaterialLibrary.GetConnector(CableMaterialKind.Standard, CableConnectorColor.Red, CableColor.Black));
+            // 色の数字は保存されるので変えない
+            Assert.AreEqual(0, (int)CableColor.Black);
+            Assert.AreEqual(1, (int)CableColor.White);
+            Assert.AreEqual(6, (int)CableColor.Green);
+        }
+
+        [Test]
+        public void Color_White_IsMadeOutsideThePackage_AndReused()
+        {
+            Material cable = CableMaterialLibrary.GetCable(CableMaterialKind.Standard, CableColor.White);
+            Assert.IsNotNull(cable);
+            string cablePath = AssetDatabase.GetAssetPath(cable);
+            StringAssert.StartsWith("Assets/", cablePath);
+            Assert.AreEqual("CableRubber_White", cable.name);
+            Assert.Greater(cable.GetColor("_Color").grayscale, 0.5f);
+            Assert.AreSame(cable, CableMaterialLibrary.GetCable(CableMaterialKind.Standard, CableColor.White));
+            Assert.IsTrue(CableMaterialLibrary.IsToolMaterial(cable));
+
+            Material connector = CableMaterialLibrary.GetConnector(CableMaterialKind.Standard, CableConnectorColor.Black, CableColor.White);
+            Assert.IsNotNull(connector);
+            StringAssert.StartsWith("Assets/", AssetDatabase.GetAssetPath(connector));
+            StringAssert.StartsWith("Assets/", AssetDatabase.GetAssetPath(connector.GetTexture("_MainTex")));
+            Assert.AreNotSame(CableConnectorTextures.GetStandardMaterial(CableConnectorColor.Black).GetTexture("_MainTex"), connector.GetTexture("_MainTex"));
+            // ノーマルとメタリックは色によらないので、同梱のものを使う（Assets に写しを作らない）
+            Material black = CableConnectorTextures.GetStandardMaterial(CableConnectorColor.Black);
+            Assert.AreSame(black.GetTexture("_BumpMap"), connector.GetTexture("_BumpMap"));
+            Assert.AreSame(black.GetTexture("_MetallicGlossMap"), connector.GetTexture("_MetallicGlossMap"));
+            Assert.AreSame(connector, CableMaterialLibrary.GetConnector(CableMaterialKind.Standard, CableConnectorColor.Black, CableColor.White));
+            Assert.IsTrue(CableMaterialLibrary.IsToolMaterial(connector));
+        }
+
+        [Test]
+        public void Color_Resolve_RecolorsToolMaterials_ButNotCustomOnes()
+        {
+            Material black = CableMaterialLibrary.GetCable(CableMaterialKind.Standard, CableColor.Black);
+            Material red = CableMaterialLibrary.GetCable(CableMaterialKind.Standard, CableColor.Red);
+            Assert.AreSame(red, CableMaterialLibrary.ResolveCable(black, CableColor.Red));
+            Assert.AreSame(black, CableMaterialLibrary.ResolveCable(red, CableColor.Black));
+            Material ring = CableMaterialLibrary.GetConnector(CableMaterialKind.Standard, CableConnectorColor.Red, CableColor.Black);
+            Assert.AreSame(CableMaterialLibrary.GetConnector(CableMaterialKind.Standard, CableConnectorColor.Red, CableColor.Blue),
+                CableMaterialLibrary.ResolveConnector(ring, CableConnectorColor.Red, CableColor.Blue));
+
+            // 名前だけ同じ独自のマテリアルは、ツールのものとみなさない
+            var custom = new Material(Shader.Find("Standard")) { name = "CableRubber_Red" };
+            try
+            {
+                Assert.IsFalse(CableMaterialLibrary.IsToolMaterial(custom));
+                Assert.IsTrue(CableMaterialLibrary.IsCustomMaterial(custom));
+                Assert.AreSame(custom, CableMaterialLibrary.ResolveCable(custom, CableColor.White));
+                Assert.AreSame(custom, CableMaterialLibrary.ResolveConnector(custom, CableConnectorColor.Red, CableColor.White));
+            }
+            finally
+            {
+                Object.DestroyImmediate(custom);
+            }
+        }
+
+        [Test]
+        public void Color_RingColor_IsFixed_WhenNoConnectorHasARing()
+        {
+            var s = new CableSettings { connectorColor = CableConnectorColor.Yellow, color = CableColor.White };
+            s.startConnector = CableConnectorType.Hdmi;
+            s.endConnector = CableConnectorType.Hdmi;
+            Assert.AreEqual(CableConnectorColor.Black, s.EffectiveRingColor);
+            s.endConnector = CableConnectorType.Rca;
+            Assert.AreEqual(CableConnectorColor.Yellow, s.EffectiveRingColor);
+            // 黒は前の版のまま（色の輪の設定をそのまま使う）
+            s.color = CableColor.Black;
+            s.endConnector = CableConnectorType.Hdmi;
+            Assert.AreEqual(CableConnectorColor.Yellow, s.EffectiveRingColor);
+        }
+
+        [Test]
+        public void Color_Variants_SwitchAndBack()
+        {
+            var go = new GameObject("WhiteCable", typeof(MeshFilter), typeof(MeshRenderer));
+            try
+            {
+                var renderer = go.GetComponent<MeshRenderer>();
+                Material cable = CableMaterialLibrary.GetCable(CableMaterialKind.Standard, CableColor.White);
+                Material connector = CableMaterialLibrary.GetConnector(CableMaterialKind.Standard, CableConnectorColor.Black, CableColor.White);
+                renderer.sharedMaterials = new[] { cable, connector };
+                foreach (CableMaterialKind kind in new[] { CableMaterialKind.LightVolumes, CableMaterialKind.Mochie })
+                {
+                    if (!CableMaterialLibrary.IsAvailable(kind)) continue;
+                    CableMaterialLibrary.SwitchCables(new[] { go }, kind);
+                    Assert.AreSame(CableMaterialLibrary.GetCable(kind, CableColor.White), renderer.sharedMaterials[0]);
+                    Assert.AreSame(CableMaterialLibrary.GetConnector(kind, CableConnectorColor.Black, CableColor.White), renderer.sharedMaterials[1]);
+                    CableMaterialLibrary.SwitchCables(new[] { go }, CableMaterialKind.Standard);
+                    Assert.AreSame(cable, renderer.sharedMaterials[0]);
+                    Assert.AreSame(connector, renderer.sharedMaterials[1]);
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void Color_Bake_Reload_KeepsColor_AndUpdateFollowsIt()
+        {
+            CableData data = CreateData(new Vector3(2, 0, 3), new Vector3(3, 0, 3), 1.5f, 5);
+            data.settings.diameter = 0.005f;
+            data.settings.startConnector = CableConnectorType.Hdmi;
+            data.settings.endConnector = CableConnectorType.Hdmi;
+            data.settings.color = CableColor.White;
+            string message;
+            Assert.IsTrue(CablePipeline.Generate(data, out message), message);
+            GameObject go = null;
+            try
+            {
+                CableData asset;
+                go = CableAssetBaker.BakeNew(data, TEMP_FOLDER, "TestColor", out asset);
+                Assert.IsNotNull(go);
+                var renderer = go.GetComponent<MeshRenderer>();
+                CableMaterialKind kind = CableMaterialLibrary.Current;
+                Assert.AreSame(CableMaterialLibrary.GetCable(kind, CableColor.White), renderer.sharedMaterials[0]);
+                Assert.AreSame(CableMaterialLibrary.GetConnector(kind, CableConnectorColor.Black, CableColor.White), renderer.sharedMaterials[1]);
+
+                var loaded = ScriptableObject.CreateInstance<CableData>();
+                CableAssetBaker.LoadToWorking(asset, go, loaded);
+                Assert.AreEqual(CableColor.White, loaded.settings.color);
+                loaded.settings.color = CableColor.Black;
+                Assert.IsTrue(CableAssetBaker.BakeUpdate(loaded, asset, go));
+                Assert.AreSame(CableMaterialLibrary.GetCable(kind, CableColor.Black), renderer.sharedMaterials[0]);
+                Assert.AreSame(CableMaterialLibrary.GetConnector(kind, loaded.settings.EffectiveRingColor, CableColor.Black), renderer.sharedMaterials[1]);
+                Object.DestroyImmediate(loaded);
+            }
+            finally
+            {
+                if (go != null) Object.DestroyImmediate(go);
+                AssetDatabase.DeleteAsset(TEMP_FOLDER);
+                Object.DestroyImmediate(data);
+            }
+        }
+
         [Test]
         public void Bake_WithConnector_UsesTwoMaterials_AndUpdateFollowsSetting()
         {

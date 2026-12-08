@@ -30,6 +30,7 @@ namespace TokageWorks
             public bool transparent = true;
             public Color background = new Color(0.27f, 0.28f, 0.29f, 1f);
             public CableConnectorColor color = CableConnectorColor.Red;
+            public CableColor body = CableColor.Black;   // ケーブルと端子の胴の色
             public int superSample = 2;
         }
 
@@ -158,7 +159,7 @@ namespace TokageWorks
                 var renderer = cable.AddComponent<MeshRenderer>();
                 renderer.sharedMaterials = new[]
                 {
-                    CableAssetBaker.GetStandardMaterial(), CableConnectorTextures.GetStandardMaterial(shot.color),
+                    CableAssetBaker.GetStandardMaterial(shot.body), CableConnectorTextures.GetStandardMaterial(shot.color, shot.body),
                 };
                 renderer.shadowCastingMode = ShadowCastingMode.On;
 

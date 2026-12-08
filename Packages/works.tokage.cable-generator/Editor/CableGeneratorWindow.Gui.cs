@@ -193,8 +193,50 @@ namespace TokageWorks
             Field("settings.bendStiffness", "硬さ（曲がりにくさ）", Change.Shape);
             if (detailed) Field("settings.segmentLength", "粒子の間隔 (m)", Change.Shape);
             if (EditorGUI.EndChangeCheck()) typeIndex = 0;
+            DrawColor();
             Field("material", "マテリアル", Change.Mesh);
+            if (CableMaterialLibrary.IsCustomMaterial(working.material))
+            {
+                EditorGUILayout.LabelField(" ", "ケーブルは自分のマテリアルのままです（色は端子にだけ付きます）", EditorStyles.wordWrappedMiniLabel);
+            }
             if (detailed) DrawStiffnessInfo();
+        }
+
+        /// <summary>色の見本を並べて、押して選ぶ（ドロップダウンより一目で分かる）</summary>
+        private void DrawColor()
+        {
+            SerializedProperty property = serializedWorking.FindProperty("settings.color");
+            if (property == null) return;
+            var values = (CableColor[])System.Enum.GetValues(typeof(CableColor));
+            Rect row = EditorGUILayout.GetControlRect(false, 22f);
+            Rect field = EditorGUI.PrefixLabel(row, new GUIContent("色", property.tooltip));
+            const float SWATCH = 24f;
+            const float GAP = 3f;
+            for (int i = 0; i < values.Length; i++)
+            {
+                var rect = new Rect(field.x + i * (SWATCH + GAP), field.y + 1f, SWATCH, SWATCH - 4f);
+                bool selected = property.intValue == (int)values[i];
+                string name = property.enumDisplayNames[i];
+                // 選んでいる色は、明るい枠で囲む
+                EditorGUI.DrawRect(rect, selected ? new Color(0.25f, 0.6f, 1f) : new Color(0f, 0f, 0f, 0.5f));
+                var inner = new Rect(rect.x + (selected ? 3f : 1f), rect.y + (selected ? 3f : 1f),
+                    rect.width - (selected ? 6f : 2f), rect.height - (selected ? 6f : 2f));
+                EditorGUI.DrawRect(inner, CableConnectorTextures.CableAlbedo(values[i]));
+                EditorGUIUtility.AddCursorRect(rect, MouseCursor.Link);
+                if (GUI.Button(rect, new GUIContent(string.Empty, name), GUIStyle.none) && !selected)
+                {
+                    property.intValue = (int)values[i];
+                    Mark(Change.Mesh);
+                }
+            }
+            // 選んでいる色の名前（見本の右）
+            float labelX = field.x + values.Length * (SWATCH + GAP) + 4f;
+            int index = System.Array.IndexOf(values, (CableColor)property.intValue);
+            if (index >= 0 && labelX < field.xMax)
+            {
+                GUI.Label(new Rect(labelX, field.y, field.xMax - labelX, field.height), property.enumDisplayNames[index], EditorStyles.miniLabel);
+            }
+            CableGuiProbe.Mark("color");
         }
 
         /// <summary>太さと硬さから決まる量を表示する（設定したループや蛇行が下限で大きくなっていれば、それも）</summary>
