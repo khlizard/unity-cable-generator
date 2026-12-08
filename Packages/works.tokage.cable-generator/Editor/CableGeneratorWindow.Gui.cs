@@ -571,7 +571,8 @@ namespace TokageWorks
                         if (isStart) working.settings.startConnectorRoll = roll;
                         else working.settings.endConnectorRoll = roll;
                     });
-                    Mark(Change.Shape);
+                    // 欄を通さない変更なので、Mark では作り直されない。ここで形を作り直す
+                    RefreshShape();
                 }
             }
             return true;
