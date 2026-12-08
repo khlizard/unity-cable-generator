@@ -34,7 +34,7 @@ Use any one of these. Each of them installs the tool to `Packages/works.tokage.c
 1. Open `Tools > TokageWorks > Cable Generator` from the Unity menu
 2. Press "＋ 新しいケーブルを作る" (Create a new cable) and choose the cable type from "種類" (Type)
 3. Click the start point and the end point in the Scene view
-4. Press "なじませる" (Settle), and when the shape has settled, press "保存" (Save)
+4. Press "重力でなじませる" (Settle with gravity), and when the shape has settled, press "保存" (Save)
 
 Meshes are saved to `Assets/GeneratedCables`. To change a saved cable, press "編集" (Edit) in the list in the window.
 
@@ -45,10 +45,14 @@ Other buttons you will use often:
 | きれいめ / 無造作 / 束ねて置く | Layout style: Tidy / Casual / Bundled |
 | 別の形にする | Try another shape |
 | 離れているケーブルを合わせ直す | Re-fit cables whose equipment has been moved |
-| 巻きつけ / 棒を 2 か所クリックして追加 | Wrap around a pole: click the pole twice (where the wrap starts and ends) |
+| 棒に巻きつける / 棒を 2 か所クリックして追加 | Wrap around a pole: click the pole twice (where the wrap starts and ends) |
 | 色 | Color of the cable and plug bodies: black, white, gray, red, blue, yellow, green |
 | カール | Coiled cord, like headphone or guitar cables |
 | ケーブルの出る向き（上・下・左・右） | Which way the cable leaves an L-shaped plug (DC, 3.5 mm mini) |
+| たるみ (%) | Slack: extra length added to the path, in percent |
+| 点をつまんで直す | Grab points on the cable and drag them |
+| 端子を ○○ にする | Use the plug suggested by the port name (e.g. `Port_RCA_L` suggests RCA) |
+| 突き抜け | Red mark in the Scene view where the cable passes through a collider |
 
 Details are in the [manual](Packages/works.tokage.cable-generator/Manual/CableGenerator_Manual.md) (Japanese, with pictures).
 
