@@ -259,8 +259,10 @@ namespace TokageWorks
                 {
                     if (menuClick.x < 0f) return new Result { ok = false, message = "先に、ドロップダウンを click で開いてください。" };
                     int index = (int)Number(a, 0);
+                    // 分類のあるドロップダウンは「select 分類 番号」の 2 段で選ぶ
+                    int subIndex = a.Length > 1 ? (int)Number(a, 1) : -1;
                     Vector2 point = menuClick;
-                    return Act(() => Click(point), index);
+                    return Act(() => Click(point), index, subIndex);
                 }
                 case "drag":
                 {
@@ -301,6 +303,12 @@ namespace TokageWorks
         /// <summary>操作を 1 つ行い、そのあとの画面を返す。select が 0 以上なら、開いたドロップダウンからその番号を選ぶ</summary>
         private static Result Act(Action action, int select)
         {
+            return Act(action, select, -1);
+        }
+
+        /// <summary>select が分類（サブメニュー）なら、subSelect の番号をその中から選ぶ。subSelect が負なら、その分類の一覧を返す</summary>
+        private static Result Act(Action action, int select, int subSelect)
+        {
             var done = new ManualResetEventSlim(false);
             Exception error = null;
             mainQueue.Enqueue(() =>
@@ -323,7 +331,38 @@ namespace TokageWorks
                     Thread.Sleep(120);
                     List<int> indices;
                     string[] items = ReadMenu(menu, out indices);
-                    if (select >= 0 && select < indices.Count)
+                    IntPtr sub = select >= 0 && select < indices.Count ? GetSubMenu(menu, indices[select]) : IntPtr.Zero;
+                    if (sub != IntPtr.Zero)
+                    {
+                        // 分類を開く（メニューの窓にだけ届く知らせで、OS のキー入力は合成しない）
+                        PostMessage(popup, MN_SELECTITEM, new IntPtr(indices[select]), IntPtr.Zero);
+                        Thread.Sleep(60);
+                        PostMessage(popup, WM_KEYDOWN, new IntPtr(VK_RETURN), IntPtr.Zero);
+                        IntPtr subWindow = WaitMenuWindow(sub);
+                        string category = items[select].Substring(items[select].IndexOf(' ') + 1).Replace(SUBMENU_MARK, "");
+                        List<int> subIndices;
+                        string[] subItems = ReadMenu(sub, out subIndices);
+                        if (subWindow != IntPtr.Zero && subSelect >= 0 && subSelect < subIndices.Count)
+                        {
+                            PostMessage(subWindow, MN_SELECTITEM, new IntPtr(subIndices[subSelect]), IntPtr.Zero);
+                            Thread.Sleep(60);
+                            PostMessage(subWindow, WM_KEYDOWN, new IntPtr(VK_RETURN), IntPtr.Zero);
+                            result.message = "「" + category + "」の「" + subItems[subSelect].Substring(subItems[subSelect].IndexOf(' ') + 1) + "」を選びました。";
+                        }
+                        else
+                        {
+                            // 分類の中の一覧を返して、メニューは閉じる
+                            if (subWindow != IntPtr.Zero) PostMessage(subWindow, WM_KEYDOWN, new IntPtr(VK_ESCAPE), IntPtr.Zero);
+                            Thread.Sleep(60);
+                            PostMessage(popup, WM_KEYDOWN, new IntPtr(VK_ESCAPE), IntPtr.Zero);
+                            result.menu = subItems;
+                            result.message = subSelect >= 0
+                                ? "その番号はありません。「" + category + "」の一覧から番号を選び直してください（select " + select + " <番号>）。"
+                                : "「" + category + "」の一覧です。選ぶには select " + select + " <番号> を使ってください。";
+                            if (subSelect >= 0) result.ok = false;
+                        }
+                    }
+                    else if (select >= 0 && select < indices.Count)
                     {
                         // 番号の項目を選ぶ。メニューの窓にだけ届く知らせで、OS のキー入力は合成しない
                         PostMessage(popup, MN_SELECTITEM, new IntPtr(indices[select]), IntPtr.Zero);
@@ -338,7 +377,9 @@ namespace TokageWorks
                         result.menu = items;
                         result.message = select >= 0
                             ? "その番号はありません。一覧から番号を選び直してください。"
-                            : "ドロップダウンです。選ぶには select <番号> を使ってください。";
+                            : HasSubMenu(items)
+                                ? "ドロップダウンです。「" + SUBMENU_MARK.Trim() + "」の付いた項目は分類です。select <分類の番号> で中の一覧が出ます。select <分類の番号> <番号> で選べます。"
+                                : "ドロップダウンです。選ぶには select <番号> を使ってください。";
                         if (select >= 0) result.ok = false;
                     }
                     continue;
@@ -872,6 +913,41 @@ namespace TokageWorks
             return found != IntPtr.Zero ? found : System.Diagnostics.Process.GetCurrentProcess().MainWindowHandle;
         }
 
+        // 分類（サブメニュー）の項目に付ける印
+        private const string SUBMENU_MARK = " ▶";
+
+        private static bool HasSubMenu(string[] items)
+        {
+            foreach (string item in items) if (item.Contains(SUBMENU_MARK)) return true;
+            return false;
+        }
+
+        /// <summary>サブメニュー（menu）の窓が開くのを待って返す。開かなければ Zero</summary>
+        private static IntPtr WaitMenuWindow(IntPtr menu)
+        {
+            uint self = (uint)System.Diagnostics.Process.GetCurrentProcess().Id;
+            var name = new StringBuilder(64);
+            for (int tries = 0; tries < 40; tries++)
+            {
+                IntPtr found = IntPtr.Zero;
+                EnumWindows((handle, param) =>
+                {
+                    uint pid;
+                    GetWindowThreadProcessId(handle, out pid);
+                    if (pid != self || !IsWindowVisible(handle)) return true;
+                    name.Length = 0;
+                    GetClassName(handle, name, name.Capacity);
+                    if (name.ToString() != "#32768") return true;
+                    if (SendMessage(handle, MN_GETHMENU, IntPtr.Zero, IntPtr.Zero) != menu) return true;
+                    found = handle;
+                    return false;
+                }, IntPtr.Zero);
+                if (found != IntPtr.Zero) return found;
+                Thread.Sleep(25);
+            }
+            return IntPtr.Zero;
+        }
+
         private static bool FindPopupMenu(out IntPtr window, out IntPtr menu)
         {
             IntPtr foundWindow = IntPtr.Zero;
@@ -912,7 +988,8 @@ namespace TokageWorks
                 if (label.Length == 0) continue;
                 uint state = GetMenuState(menu, (uint)i, MF_BYPOSITION);
                 bool check = state != 0xFFFFFFFF && (state & MF_CHECKED) != 0;
-                items.Add(indices.Count + " " + label + (check ? "（選択中）" : ""));
+                bool hasSub = GetSubMenu(menu, i) != IntPtr.Zero;
+                items.Add(indices.Count + " " + label + (hasSub ? SUBMENU_MARK : "") + (check ? "（選択中）" : ""));
                 indices.Add(i);
             }
             return items.ToArray();
@@ -994,6 +1071,7 @@ namespace TokageWorks
         [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr window, int command);
         [DllImport("user32.dll")] private static extern IntPtr GetMenu(IntPtr window);
         [DllImport("user32.dll")] private static extern int GetMenuItemCount(IntPtr menu);
+        [DllImport("user32.dll")] private static extern IntPtr GetSubMenu(IntPtr menu, int position);
         [DllImport("user32.dll")] private static extern uint GetMenuState(IntPtr menu, uint item, uint flags);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetMenuString(IntPtr menu, uint item, StringBuilder text, int max, uint flags);
         [DllImport("user32.dll")] private static extern bool EnumWindows(EnumWindowsProc callback, IntPtr param);

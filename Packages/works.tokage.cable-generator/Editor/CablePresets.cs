@@ -364,6 +364,76 @@ namespace TokageWorks
         /// <summary>置き方のプリセット</summary>
         public static readonly Preset[] STYLES = Array.FindAll(ALL, p => p.isStyle);
 
+        /// <summary>種類の一覧の分類（この順に並べる）。一覧が長いので、まず用途で選べるようにする</summary>
+        public static readonly string[] CATEGORIES = { "音響", "映像・PC", "電源", "その他" };
+
+        // 種類の名前から分類へ。名前は保存したケーブルの記録に使うので、分類は名前の外に持つ
+        private static readonly System.Collections.Generic.Dictionary<string, string> CATEGORY_OF =
+            new System.Collections.Generic.Dictionary<string, string>
+            {
+                { "マイク・音響ケーブル (XLR)", "音響" },
+                { "RCA ケーブル（両端に端子）", "音響" },
+                { "XLR ケーブル（メス → オス）", "音響" },
+                { "フォーンケーブル（両端 6.3mm）", "音響" },
+                { "ミニプラグ ケーブル（両端 3.5mm）", "音響" },
+                { "スピーカーケーブル（両端 スピコン）", "音響" },
+                { "ヘッドホンのカールコード（ミニプラグ）", "音響" },
+                { "ギターのカールシールド（フォーン）", "音響" },
+                { "細いケーブル (USB・RCA)", "映像・PC" },
+                { "USB ケーブル（Type-A → Type-B）", "映像・PC" },
+                { "HDMI ケーブル（両端に端子）", "映像・PC" },
+                { "USB Type-C ケーブル（両端に端子）", "映像・PC" },
+                { "LAN ケーブル（両端 RJ45）", "映像・PC" },
+                { "BNC ケーブル（同軸、両端に端子）", "映像・PC" },
+                { "VGA ケーブル（両端 D-sub 15 ピン）", "映像・PC" },
+                { "DVI ケーブル（両端 DVI-D）", "映像・PC" },
+                { "プリンターのケーブル（D-sub 25 → セントロニクス 36）", "映像・PC" },
+                { "電源ケーブル（標準）", "電源" },
+                { "電源ケーブル（太・硬い）", "電源" },
+                { "機材の電源ケーブル（平行 2P → IEC C13）", "電源" },
+                { "延長コード・リール（接地 2P プラグ）", "電源" },
+                { "幹線（C 型 30A、太い）", "電源" },
+                { "電源の延長ケーブル（IEC C14 → C13）", "電源" },
+                { "AC アダプターのコード（DC プラグ）", "電源" },
+                { "AC アダプターのコード（DC プラグ L字）", "電源" },
+                { "DMX ケーブル（5 ピン メス → オス）", "その他" },
+                { "太い多芯ケーブル", "その他" },
+            };
+
+        /// <summary>種類の分類。分類の無い種類（足し忘れ）は「その他」</summary>
+        public static string CategoryOf(Preset type)
+        {
+            string category;
+            return type != null && CATEGORY_OF.TryGetValue(type.name, out category) ? category : "その他";
+        }
+
+        /// <summary>分類を決めてある種類か（テスト用。足し忘れを見つける）</summary>
+        public static bool HasCategory(Preset type)
+        {
+            return type != null && CATEGORY_OF.ContainsKey(type.name);
+        }
+
+        /// <summary>
+        /// 種類の一覧を、分類ごとのサブメニュー（「分類/名前」）にして返す。0 番目は「カスタム」。
+        /// typeOfItem[i] は、一覧の i 番目の TYPES の番号（カスタムは -1）
+        /// </summary>
+        public static string[] BuildTypeMenu(out int[] typeOfItem)
+        {
+            var labels = new System.Collections.Generic.List<string> { "カスタム" };
+            var indices = new System.Collections.Generic.List<int> { -1 };
+            foreach (string category in CATEGORIES)
+            {
+                for (int i = 0; i < TYPES.Length; i++)
+                {
+                    if (CategoryOf(TYPES[i]) != category) continue;
+                    labels.Add(category + "/" + TYPES[i].MenuLabel);
+                    indices.Add(i);
+                }
+            }
+            typeOfItem = indices.ToArray();
+            return labels.ToArray();
+        }
+
         private const string OLD_GATHER_NAME = "置き方: 余りを巻いて置いた";
         // 新旧の名前で同じなのは「置き方: 余りを」まで
         private const int OLD_GATHER_COMMON = 8;

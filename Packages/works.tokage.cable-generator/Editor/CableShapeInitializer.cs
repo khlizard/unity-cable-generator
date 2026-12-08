@@ -195,11 +195,29 @@ namespace TokageWorks
             return free <= reserve ? reserve - free : 0f;
         }
 
-        /// <summary>長さを自動で決めるときの全長。経路の長さに余り（slack、0.2 で 20 %）を足し、最低限必要な全長は下回らない。</summary>
+        /// <summary>
+        /// 長さを自動で決めるときの全長。経路の長さにたるみ（slack、0.2 で 20 %）を足し、最低限必要な全長は下回らない。
+        /// 棒に巻きつけた螺旋は棒に沿うので、たるみは足さない（足すと、その分が床の部分に出て、たるみを 0 にしても短くならない）
+        /// </summary>
         public static float AutoLength(CableSettings settings, List<CableControlPoint> controlPoints, float slack)
         {
-            float wanted = RouteLength(controlPoints, settings) * (1f + Mathf.Max(0f, slack));
+            float route = RouteLength(controlPoints, settings);
+            float wrapped = WrappedLength(controlPoints, settings);
+            float wanted = (route - wrapped) * (1f + Mathf.Max(0f, slack)) + wrapped;
             return Mathf.Max(wanted, MinimumLength(settings, controlPoints));
+        }
+
+        /// <summary>棒に巻きつけた螺旋の長さの合計（KeyPathLength と同じ数え方）</summary>
+        public static float WrappedLength(List<CableControlPoint> cps, CableSettings settings)
+        {
+            float radius = settings != null ? settings.Radius : 0f;
+            float len = 0f;
+            for (int i = 0; i < cps.Count; i++)
+            {
+                if (!IsWrap(cps, i)) continue;
+                len += CableMath.PolylineLength(CableWrap.BuildPath(cps[i], radius, WrapSeed(settings, i)));
+            }
+            return len;
         }
 
         /// <summary>生成できるか確かめる。できなければ error に理由を入れて false。</summary>

@@ -278,11 +278,38 @@ namespace TokageWorks
                     selectedPoint = i;
                     if (StateChanged != null) StateChanged();
                 }
+                // L字のプラグは、選んでいなくてもケーブルの出る向きを見せる（向きのボタンを押したときの手がかり）
+                if (i != selectedPoint && (isStart || isEnd) && Event.current.type == EventType.Repaint)
+                {
+                    DrawLExitArrow(data, cp, isStart, size);
+                }
 
                 string label = isStart ? "始点" : isEnd ? "終点" : (isWrap ? "巻きつけ " : cp.pinned ? "固定 " : "中間 ") + i;
                 if (locked) label += "（つなぐ先）";
                 Handles.Label(pos + Vector3.up * size * 4f, label, LabelStyle);
             }
+        }
+
+        /// <summary>L字のプラグで、向きを指定した端なら、ケーブルの出る向きを黄色い矢印で描く（表示だけ）。描いたら true</summary>
+        private static bool DrawLExitArrow(CableData data, CableControlPoint cp, bool isStart, float size)
+        {
+            CableSettings s = data.settings;
+            CableConnectorType connector = s.ResolvedConnector(isStart);
+            if (!CableConnectorBuilder.IsLShaped(connector) || !cp.useDirection || cp.direction.sqrMagnitude < 1e-8f) return false;
+            if (!CableShapeInitializer.DirectionUsed(s, data.controlPoints, isStart)) return false;
+            Vector3 axis = -cp.direction.normalized;
+            float roll = isStart ? s.startConnectorRoll : s.endConnectorRoll;
+            Vector3 up = Quaternion.AngleAxis(roll, axis) * CableConnectorBuilder.RollBaseUp(axis);
+            Vector3 tip = cp.position + up * size * 8f * 1.3f;
+            Color old = Handles.color;
+            Handles.color = Color.yellow;
+            Handles.DrawAAPolyLine(5f, cp.position, tip);
+            if (Event.current.type == EventType.Repaint)
+            {
+                Handles.ConeHandleCap(0, tip, Quaternion.LookRotation(up), size * 1.2f, EventType.Repaint);
+            }
+            Handles.color = old;
+            return true;
         }
 
         /// <summary>端点からケーブルが出ていく向きを、矢印の先をつまんで変える</summary>
@@ -459,7 +486,8 @@ namespace TokageWorks
                 {
                     if (cps.Count == 0) cps.Add(new CableControlPoint { pinned = true });
                     PlaceEndpoint(data, cps[0], true, point, surfaceNormal);
-                    selectedPoint = 0;
+                    // 置いた直後は選ばない。選ぶと大きなハンドルが出て、機材の差し込み口を隠す（動かすときは点を押して選ぶ）
+                    selectedPoint = -1;
                     SetMode(cps.Count < 2 && !endLocked ? Mode.PlaceEnd : Mode.None);
                 }
                 else if (mode == Mode.PlaceEnd)
@@ -469,13 +497,13 @@ namespace TokageWorks
                         // 始点がまだなら、まず始点として置く
                         cps.Add(new CableControlPoint { pinned = true });
                         PlaceEndpoint(data, cps[0], true, point, surfaceNormal);
-                        selectedPoint = 0;
+                        selectedPoint = -1;
                     }
                     else
                     {
                         if (cps.Count == 1) cps.Add(new CableControlPoint { pinned = true });
                         PlaceEndpoint(data, cps[cps.Count - 1], false, point, surfaceNormal);
-                        selectedPoint = cps.Count - 1;
+                        selectedPoint = -1;
                         SetMode(Mode.None);
                     }
                 }

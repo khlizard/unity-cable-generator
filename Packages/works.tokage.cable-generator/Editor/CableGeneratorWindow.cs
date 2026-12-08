@@ -40,6 +40,8 @@ namespace TokageWorks
         // 「種類」の選択。0 はカスタム、1 以上は CablePresets.TYPES の番号 + 1
         // 初めは「電源ケーブル（標準）」（CableSettings の既定値と同じ中身）
         [SerializeField] private int typeIndex = 1;
+        // 種類のメニューで選んだ値（typeIndex と同じ数え方）。メニューは描画の外で閉じるので、次の描画で当てる。-1 は無し
+        private int pickedType = -1;
         // 読み込んだケーブルの端がつなぐ先とずれていたら true。どちらへ合わせるか決めるまで、その端は自動で合わせない
         [SerializeField] private bool holdStart;
         [SerializeField] private bool holdEnd;

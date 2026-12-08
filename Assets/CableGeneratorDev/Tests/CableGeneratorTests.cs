@@ -1757,6 +1757,36 @@ namespace TokageWorks
         // ---------- プリセット・設定 ----------
 
         [Test]
+        public void TypeMenu_GroupsEveryTypeByCategory_WithoutChangingTypeOrder()
+        {
+            int[] typeOfItem;
+            string[] items = CablePresets.BuildTypeMenu(out typeOfItem);
+            Assert.AreEqual(items.Length, typeOfItem.Length);
+            Assert.AreEqual("カスタム", items[0]);
+            Assert.AreEqual(-1, typeOfItem[0]);
+            // どの種類も、ちょうど 1 回、決めた分類の下に出る
+            Assert.AreEqual(CablePresets.TYPES.Length + 1, items.Length);
+            for (int i = 0; i < CablePresets.TYPES.Length; i++)
+            {
+                CablePresets.Preset type = CablePresets.TYPES[i];
+                Assert.IsTrue(CablePresets.HasCategory(type), "分類が無い: " + type.name);
+                int at = System.Array.IndexOf(typeOfItem, i);
+                Assert.That(at, Is.GreaterThan(0), type.name);
+                Assert.AreEqual(CablePresets.CategoryOf(type) + "/" + type.MenuLabel, items[at]);
+            }
+            // 分類は決めた順に並ぶ
+            int last = -1;
+            for (int k = 1; k < items.Length; k++)
+            {
+                int order = System.Array.IndexOf(CablePresets.CATEGORIES, items[k].Substring(0, items[k].IndexOf('/')));
+                Assert.That(order, Is.GreaterThanOrEqualTo(last), items[k]);
+                last = order;
+            }
+            // 種類の並び（保存した番号）は変えない
+            Assert.AreEqual("電源ケーブル（標準）", CablePresets.TYPES[0].name);
+        }
+
+        [Test]
         public void Presets_SplitIntoTypesAndStyles()
         {
             Assert.AreEqual(CablePresets.ALL.Length, CablePresets.TYPES.Length + CablePresets.STYLES.Length);
@@ -2618,6 +2648,33 @@ namespace TokageWorks
             data.lengthSlack = 0.2f;
             data.ApplyAutoLength();
             return data;
+        }
+
+        [Test]
+        public void AutoLength_DoesNotAddSlackToTheWrappedPart()
+        {
+            CableControlPoint wrap;
+            CableData data = CreateWrapData(0f, out wrap);
+            try
+            {
+                float route = CableShapeInitializer.RouteLength(data.controlPoints, data.settings);
+                float wrapped = CableShapeInitializer.WrappedLength(data.controlPoints, data.settings);
+                // 螺旋は経路の大半を占める（6 巻き）
+                Assert.That(wrapped, Is.GreaterThan(0.5f));
+                Assert.That(wrapped, Is.LessThan(route));
+                // たるみは、螺旋を除いた長さにだけ掛かる
+                float expected = (route - wrapped) * 1.5f + wrapped;
+                Assert.AreEqual(Mathf.Max(expected, CableShapeInitializer.MinimumLength(data.settings, data.controlPoints)),
+                    CableShapeInitializer.AutoLength(data.settings, data.controlPoints, 0.5f), 1e-4f);
+                // 巻きつけの無いケーブルでは、今までと同じ
+                CableData plain = CreateData(new Vector3(0, 0, 0), new Vector3(2, 0, 0), 3f, 3);
+                Assert.AreEqual(0f, CableShapeInitializer.WrappedLength(plain.controlPoints, plain.settings), 1e-6f);
+                Object.DestroyImmediate(plain);
+            }
+            finally
+            {
+                Object.DestroyImmediate(data);
+            }
         }
 
         [Test]
