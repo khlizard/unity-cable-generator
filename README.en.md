@@ -36,7 +36,7 @@ Use any one of these. Each of them installs the tool to `Packages/works.tokage.c
 3. Click the start point and the end point in the Scene view
 4. Press "重力でなじませる" (Settle with gravity), and when the shape has settled, press "保存" (Save)
 
-Meshes are saved to `Assets/GeneratedCables`. To change a saved cable, press "編集" (Edit) in the list in the window.
+Meshes are saved to `Assets/CableGenerator/Cables`. To change a saved cable, press "編集" (Edit) in the list in the window.
 
 Other buttons you will use often:
 

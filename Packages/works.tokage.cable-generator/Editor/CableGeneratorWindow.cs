@@ -116,6 +116,21 @@ namespace TokageWorks
             // 編集していたケーブルが無くなっていたら（シーンを開き直した、など）、待機に戻す
             if (stage == Stage.Idle || (stage == Stage.Edit && (editingObject == null || editingAsset == null))) ExitToIdle();
             else UpdatePreview();
+            // 1.0.0 の保存先が残っていれば移す。読み込みの直後は避けて、次の更新で行う
+            EditorApplication.delayCall += MigrateLegacyFolder;
+        }
+
+        private void MigrateLegacyFolder()
+        {
+            if (this == null) return;
+            if (bakeFolder == CablePaths.LEGACY_BAKE_FOLDER) bakeFolder = CablePaths.DEFAULT_BAKE_FOLDER;
+            if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+            string moved = CableLegacyFolder.Migrate();
+            if (moved == null) return;
+            Debug.Log("[Cable Generator] " + moved);
+            ShowMessage(moved, MessageType.Info);
+            homeDirty = true;
+            Repaint();
         }
 
         private void OnFocus()

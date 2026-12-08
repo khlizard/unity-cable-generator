@@ -2284,6 +2284,117 @@ namespace TokageWorks
             CableBackup.RootFolder = null;
         }
 
+        // ---------- 1.0.0 の保存先（Assets/GeneratedCables）からの移し替え ----------
+
+        private const string MIGRATION_ROOT = "Assets/__CableMigrationTest";
+        private const string MIGRATION_FROM = MIGRATION_ROOT + "/Old";
+        private const string MIGRATION_TO = MIGRATION_ROOT + "/New/Cables";
+
+        /// <summary>中身の無いケーブルのアセットを作る（移し替えでは、種類が CableData であることだけを見る）</summary>
+        private static string CreateCableAsset(string folder, string name)
+        {
+            Assert.IsTrue(CableAssetBaker.EnsureFolder(folder));
+            string path = folder + "/" + name + ".asset";
+            AssetDatabase.CreateAsset(ScriptableObject.CreateInstance<CableData>(), path);
+            return AssetDatabase.AssetPathToGUID(path);
+        }
+
+        [Test]
+        public void LegacyFolder_MovesTheWholeFolder_KeepingGuids()
+        {
+            try
+            {
+                string a = CreateCableAsset(MIGRATION_FROM, "CableA");
+                string b = CreateCableAsset(MIGRATION_FROM + "/Sub", "CableB");
+
+                string message = CableLegacyFolder.Migrate(MIGRATION_FROM, MIGRATION_TO);
+
+                Assert.IsNotNull(message);
+                Assert.That(message, Does.Contain("2 個"), message);
+                Assert.IsFalse(AssetDatabase.IsValidFolder(MIGRATION_FROM));
+                Assert.AreEqual(MIGRATION_TO + "/CableA.asset", AssetDatabase.GUIDToAssetPath(a));
+                Assert.AreEqual(MIGRATION_TO + "/Sub/CableB.asset", AssetDatabase.GUIDToAssetPath(b));
+            }
+            finally
+            {
+                AssetDatabase.DeleteAsset(MIGRATION_ROOT);
+            }
+        }
+
+        [Test]
+        public void LegacyFolder_MergesIntoAnExistingFolder_AndLeavesNameClashes()
+        {
+            try
+            {
+                string kept = CreateCableAsset(MIGRATION_TO, "Cable");
+                string clash = CreateCableAsset(MIGRATION_FROM, "Cable");
+                string other = CreateCableAsset(MIGRATION_FROM, "Other");
+
+                string message = CableLegacyFolder.Migrate(MIGRATION_FROM, MIGRATION_TO);
+
+                Assert.IsNotNull(message);
+                Assert.That(message, Does.Contain("1 個"), message);
+                Assert.That(message, Does.Contain("Cable.asset"), message);
+                Assert.AreEqual(MIGRATION_TO + "/Cable.asset", AssetDatabase.GUIDToAssetPath(kept));
+                Assert.AreEqual(MIGRATION_FROM + "/Cable.asset", AssetDatabase.GUIDToAssetPath(clash));
+                Assert.AreEqual(MIGRATION_TO + "/Other.asset", AssetDatabase.GUIDToAssetPath(other));
+                Assert.IsTrue(AssetDatabase.IsValidFolder(MIGRATION_FROM), "移せなかったものがあるので、元のフォルダは残す");
+
+                // 同じ名前が無くなれば、次に開いたときに残りも移り、元のフォルダは消える
+                AssetDatabase.DeleteAsset(MIGRATION_TO + "/Cable.asset");
+                message = CableLegacyFolder.Migrate(MIGRATION_FROM, MIGRATION_TO);
+                Assert.That(message, Does.Contain("1 個"), message);
+                Assert.AreEqual(MIGRATION_TO + "/Cable.asset", AssetDatabase.GUIDToAssetPath(clash));
+                Assert.IsFalse(AssetDatabase.IsValidFolder(MIGRATION_FROM));
+            }
+            finally
+            {
+                AssetDatabase.DeleteAsset(MIGRATION_ROOT);
+            }
+        }
+
+        [Test]
+        public void LegacyFolder_LeavesFoldersWithoutCables()
+        {
+            try
+            {
+                Assert.IsTrue(CableAssetBaker.EnsureFolder(MIGRATION_FROM));
+                AssetDatabase.CreateAsset(new Material(Shader.Find("Standard")), MIGRATION_FROM + "/NotACable.mat");
+
+                Assert.IsNull(CableLegacyFolder.Migrate(MIGRATION_FROM, MIGRATION_TO));
+                Assert.IsNull(CableLegacyFolder.Migrate(MIGRATION_ROOT + "/Missing", MIGRATION_TO));
+                Assert.IsNotNull(AssetDatabase.LoadAssetAtPath<Material>(MIGRATION_FROM + "/NotACable.mat"));
+                Assert.IsFalse(AssetDatabase.IsValidFolder(MIGRATION_TO));
+            }
+            finally
+            {
+                AssetDatabase.DeleteAsset(MIGRATION_ROOT);
+            }
+        }
+
+        [Test]
+        public void LegacyFolder_KeepsTheBackupRestorable()
+        {
+            try
+            {
+                string guid = CreateCableAsset(MIGRATION_FROM, "Cable");
+                var asset = AssetDatabase.LoadAssetAtPath<CableData>(AssetDatabase.GUIDToAssetPath(guid));
+                CableBackup.RootFolder = BACKUP_FOLDER;
+                CableBackup.Begin("テスト");
+                Assert.IsTrue(CableBackup.Add(asset));
+
+                Assert.IsNotNull(CableLegacyFolder.Migrate(MIGRATION_FROM, MIGRATION_TO));
+
+                string log = CableBackup.RestoreLast();
+                Assert.That(log, Does.Contain(MIGRATION_TO + "/Cable.asset: 戻した"), log);
+            }
+            finally
+            {
+                AssetDatabase.DeleteAsset(MIGRATION_ROOT);
+                CleanBackup();
+            }
+        }
+
         /// <summary>両端を端子につないで保存したケーブルを作る（床の上、長さは自動）</summary>
         private static GameObject BakeLinkedCable(string name, out GameObject root, out Transform from, out Transform to, out CableData asset)
         {

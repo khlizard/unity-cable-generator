@@ -52,7 +52,7 @@
 | `Connectors` | 端子のテクスチャとマテリアル |
 | `Manual` | このマニュアル |
 
-保存したケーブルは `Assets/GeneratedCables` に、ツールが作るマテリアルは `Assets/CableGenerator` に置かれます。`Packages` の中には書き込みません。
+保存したケーブルも、ツールが作るマテリアルも、`Assets/CableGenerator` に置かれます（ケーブルは `Cables`、マテリアルは `Materials`・`Connectors`・`Props`）。`Packages` の中には書き込みません。1.0.0 で `Assets/GeneratedCables` に保存したケーブルは、ウィンドウを開いたときに `Assets/CableGenerator/Cables` へ移します。シーンからの参照はそのままです。
 
 ### ステップ 2　ウィンドウを開く
 
@@ -100,7 +100,7 @@ Scene ビューでクリックする所。左の緑の印が 1 回目（始点�
 #### 5. 保存する
 
 「保存」を押します。
-シーンに `Cable` というオブジェクトができ、メッシュが `Assets/GeneratedCables/Cable.asset` に保存されます。ウィンドウは最初の画面に戻り、いちばん下に「「Cable」を保存しました（メッシュのアセットと、シーンのオブジェクト）。」と出ます。シーンのファイルは保存されないので、いつもどおり Ctrl + S で保存します。これで完成です。
+シーンに `Cable` というオブジェクトができ、メッシュが `Assets/CableGenerator/Cables/Cable.asset` に保存されます。ウィンドウは最初の画面に戻り、いちばん下に「「Cable」を保存しました（メッシュのアセットと、シーンのオブジェクト）。」と出ます。シーンのファイルは保存されないので、いつもどおり Ctrl + S で保存します。これで完成です。
 
 ![保存](Images~/quick_bake.png)
 
@@ -783,7 +783,7 @@ Scene ビューでケーブルかつなぐ先を選ぶと、つなぐ先に水�
 | 形を作り直す | 初期形状を作り直す（なじませる前の形になる） |
 | 初期形状に戻す | なじませる前・つまむ前の形に戻す |
 | 設定や点を変えたら、自動で形を作り直す | 既定は ON。OFF にすると「形を作り直す」を押すまで作り直さない |
-| 保存先フォルダ | 既定は `Assets/GeneratedCables`。「…」でフォルダを選べる（Assets の中だけ） |
+| 保存先フォルダ | 既定は `Assets/CableGenerator/Cables`。「…」でフォルダを選べる（Assets の中だけ） |
 
 - なじませているあいだは、ボタンの下に「なじませています…（N / M）」と出ます（M は最大ステップ数）。止まると「落ち着きました」、最大ステップ数で打ち切ったときや自分で止めたときは「止めました」と出て、続けて突き抜けを調べた結果（「机や機材を突き抜けている所はありません」など）が出ます。
 - 「保存」を押すと最初の画面に戻り、いちばん下に「「Cable」を保存しました（メッシュのアセットと、シーンのオブジェクト）。」と出ます（8 章）。シーンのファイルは保存されないので、いつもどおり Ctrl + S で保存します。
@@ -818,7 +818,7 @@ Scene ビューでケーブルかつなぐ先を選ぶと、つなぐ先に水�
 「仕上げ」で名前を決め、「保存」を押します。
 
 ```
-Assets/GeneratedCables/   ← 保存先の既定（詳細の「保存先フォルダ」で変えられる）
+Assets/CableGenerator/Cables/  ← 保存先の既定（詳細の「保存先フォルダ」で変えられる）
   Cable.asset             ← 設定・点・形。メッシュもこの中に入る
 
 シーン
@@ -907,7 +907,7 @@ string result = TokageWorks.CableAutoRouter.ConnectAll(new[] {
         toPath = "Booth/Mixer/Port_Power",
         preset = "機材の電源ケーブル",            // 種類の名前（前方一致）
         slack = 0.2f },                          // たるみ。length を入れると全長を固定
-}, "Assets/GeneratedCables", parent, true);
+}, "Assets/CableGenerator/Cables", parent, true);
 Debug.Log(result);
 ```
 

@@ -9,8 +9,12 @@ namespace TokageWorks
     /// </summary>
     public static class CablePaths
     {
-        // Bake したケーブルの既定の保存先（ツールのフォルダの外。配布物に利用者のケーブルが混ざらないようにする）
-        public const string DEFAULT_BAKE_FOLDER = "Assets/GeneratedCables";
+        // ツールが作るもの（保存したケーブル、マテリアル、テクスチャ）は、すべて Assets/CableGenerator の下に置く。
+        // ツールのフォルダの外にするのは、配布物に利用者のケーブルが混ざらないようにするため。
+        // Bake したケーブルの既定の保存先（FALLBACK_WRITABLE_ROOT + "/Cables"）
+        public const string DEFAULT_BAKE_FOLDER = "Assets/CableGenerator/Cables";
+        // 1.0.0 の既定の保存先。ウィンドウを開いたときに、ここのケーブルを DEFAULT_BAKE_FOLDER へ移す（CableLegacyFolder）
+        public const string LEGACY_BAKE_FOLDER = "Assets/GeneratedCables";
 
         private const string ASMDEF_NAME = "TokageWorks.CableGenerator.Editor";
         // asmdef が見つからないときの場所（パッケージとして入れたときの場所）

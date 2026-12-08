@@ -118,6 +118,30 @@ namespace TokageWorks
             return sb.ToString();
         }
 
+        /// <summary>
+        /// フォルダ from を to へ移したあとに呼ぶ。控えが覚えている元のパスのうち、from の下のものを to の下へ書き換える
+        /// （書き換えないと、取り消すときに「元のアセットがない」とみなして戻さない）
+        /// </summary>
+        public static void RenamePaths(string from, string to)
+        {
+            Manifest manifest = Read();
+            if (manifest == null) return;
+            string prefix = from.TrimEnd('/') + "/";
+            string replacement = to.TrimEnd('/') + "/";
+            bool changed = false;
+            for (int i = 0; i < manifest.assetPaths.Count; i++)
+            {
+                string path = manifest.assetPaths[i];
+                if (!path.StartsWith(prefix)) continue;
+                string moved = replacement + path.Substring(prefix.Length);
+                // 同じ名前があって移さなかったものは、元の場所のままにする
+                if (File.Exists(path) || !File.Exists(moved)) continue;
+                manifest.assetPaths[i] = moved;
+                changed = true;
+            }
+            if (changed) Write(manifest);
+        }
+
         private static Manifest Read()
         {
             if (!File.Exists(MANIFEST)) return null;
