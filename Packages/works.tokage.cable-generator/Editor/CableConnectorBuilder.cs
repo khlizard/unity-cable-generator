@@ -28,6 +28,10 @@ namespace TokageWorks
         [InspectorName("BNC")] Bnc = 18,
         [InspectorName("IEC C14（機材から出る側）")] IecC14 = 19,
         [InspectorName("DC プラグ（AC アダプター）")] DcPlug = 20,
+        [InspectorName("VGA（D-sub 15 ピン）")] Vga = 21,
+        [InspectorName("DVI-D")] Dvi = 22,
+        [InspectorName("D-sub 25 ピン（パラレル）")] DSub25 = 23,
+        [InspectorName("セントロニクス 36 ピン（プリンター）")] Centronics36 = 24,
         // 自分で登録した端子（CableConnectorDefinition）。形は定義のメッシュから取る
         [InspectorName("登録した端子")] Custom = 100,
     }
@@ -86,6 +90,10 @@ namespace TokageWorks
         private static readonly Rect FACE_HDMI = new Rect(0.005f, 0.954f, 0.115f, 0.042f);
         private static readonly Rect FACE_RJ45 = new Rect(0.130f, 0.954f, 0.115f, 0.042f);
         private static readonly Rect FACE_USB_C = new Rect(0.255f, 0.954f, 0.115f, 0.042f);
+        private static readonly Rect FACE_VGA = new Rect(0.380f, 0.954f, 0.115f, 0.042f);
+        private static readonly Rect FACE_DSUB25 = new Rect(0.505f, 0.954f, 0.115f, 0.042f);
+        private static readonly Rect FACE_DVI = new Rect(0.630f, 0.954f, 0.115f, 0.042f);
+        private static readonly Rect FACE_CENTRONICS = new Rect(0.755f, 0.954f, 0.115f, 0.042f);
 
         // ケーブルを端子の中へ差し込んでおく長さ（つなぎ目が曲がっていても隙間が見えない）
         private const float INSERT_DEPTH = 0.003f;
@@ -140,6 +148,10 @@ namespace TokageWorks
                 case CableConnectorType.Bnc: return 0.032f;
                 case CableConnectorType.IecC14: return 0.040f;
                 case CableConnectorType.DcPlug: return 0.026f;
+                case CableConnectorType.Vga: return 0.047f;
+                case CableConnectorType.Dvi: return 0.0505f;
+                case CableConnectorType.DSub25: return 0.052f;
+                case CableConnectorType.Centronics36: return 0.056f;
                 default: return 0f;
             }
         }
@@ -169,6 +181,10 @@ namespace TokageWorks
                 case CableConnectorType.Bnc: return 0.0033f;
                 case CableConnectorType.IecC14: return 0.0045f;
                 case CableConnectorType.DcPlug: return 0.0026f;
+                case CableConnectorType.Vga: return 0.0045f;
+                case CableConnectorType.Dvi: return 0.0045f;
+                case CableConnectorType.DSub25: return 0.0045f;
+                case CableConnectorType.Centronics36: return 0.0045f;
                 default: return 1f;
             }
         }
@@ -383,6 +399,10 @@ namespace TokageWorks
                 case CableConnectorType.Bnc: AppendBnc(loft, cable); break;
                 case CableConnectorType.IecC14: AppendIecC14(loft, cable); break;
                 case CableConnectorType.DcPlug: AppendDcPlug(loft, cable); break;
+                case CableConnectorType.Vga: AppendVga(loft, cable); break;
+                case CableConnectorType.Dvi: AppendDvi(loft, cable); break;
+                case CableConnectorType.DSub25: AppendDSub25(loft, cable); break;
+                case CableConnectorType.Centronics36: AppendCentronics36(loft, cable); break;
                 case CableConnectorType.Phone: AppendPhone(loft, cable); break;
                 case CableConnectorType.AcPlug2P: AppendAcPlug2P(loft, cable); break;
                 case CableConnectorType.AcPlug2PE: AppendAcPlug2PE(loft, cable); break;
@@ -694,6 +714,77 @@ namespace TokageWorks
             loft.Face(shell, SHELL_END, FACE_HDMI);
         }
 
+        /// <summary>つまみねじ（D-sub 系）。つまみの円柱と、先へ伸びる軸。x は中心からのずれ（左右に 1 本ずつ）。</summary>
+        private static void AppendThumbScrew(Loft loft, float x, float knobRadius, float knobZ0, float knobZ1,
+            Vector2 knobBand, float shaftRadius, float shaftZ0, float shaftZ1)
+        {
+            loft.Offset = new Vector2(x, 0f);
+            loft.Tube(knobZ0, 0f, knobZ0, knobRadius, knobBand);
+            loft.Tube(knobZ0, knobRadius, knobZ1, knobRadius, knobBand);
+            loft.Tube(knobZ1, knobRadius, knobZ1, 0f, knobBand);
+            loft.Offset = Vector2.zero;
+            AppendRoundPin(loft, new Vector2(x, 0f), shaftRadius, shaftZ0, shaftZ1, BAND_NICKEL);
+        }
+
+        /// <summary>
+        /// D-sub 系の共通部分。ブーツ → 成形フード → 薄い金属の板（フランジ）。フランジの先の z を返す。
+        /// </summary>
+        private static void AppendDSubHood(Loft loft, float cable, float bootRadius, float hoodHalfWidth, float hoodHalfHeight,
+            float hoodEnd, float flangeHalfWidth, float flangeHalfHeight, float flangeEnd)
+        {
+            const float BOOT_END = 0.012f;
+            AppendBoot(loft, cable, BOOT_END, bootRadius, BAND_RUBBER);
+            AppendBoxBody(loft, Section.CreateRoundedRect(hoodHalfWidth, hoodHalfHeight, 0.0025f, 0.0025f, 2), BOOT_END, hoodEnd, BAND_PLASTIC);
+            Section flange = Section.CreateRoundedRect(flangeHalfWidth, flangeHalfHeight, 0.0010f, 0.0010f, 2);
+            AppendPrism(loft, flange, hoodEnd, flangeEnd, BAND_NICKEL, true, true);
+        }
+
+        /// <summary>VGA（D-sub 15 ピン）。成形フードと金属の板、台形の殻、左右のつまみねじ。</summary>
+        private static void AppendVga(Loft loft, float cable)
+        {
+            const float HOOD_END = 0.040f, FLANGE_END = 0.041f, SHELL_END = 0.047f, SCREW_X = 0.0125f;
+            AppendDSubHood(loft, cable, 0.0055f, 0.0110f, 0.0075f, HOOD_END, 0.0155f, 0.0062f, FLANGE_END);
+            Section shell = Section.CreateTrapezoid(0.0081f, 0.0068f, 0.0039f, 0.0008f, 2);
+            AppendPrism(loft, shell, FLANGE_END, SHELL_END, BAND_NICKEL, false, false);
+            loft.Face(shell, SHELL_END, FACE_VGA);
+            AppendThumbScrew(loft, -SCREW_X, 0.0035f, 0.030f, HOOD_END, BAND_GRIP, 0.0013f, FLANGE_END, 0.046f);
+            AppendThumbScrew(loft, SCREW_X, 0.0035f, 0.030f, HOOD_END, BAND_GRIP, 0.0013f, FLANGE_END, 0.046f);
+        }
+
+        /// <summary>D-sub 25 ピン（パラレルポート）。VGA と同じ作りで横に長い。</summary>
+        private static void AppendDSub25(Loft loft, float cable)
+        {
+            const float HOOD_END = 0.045f, FLANGE_END = 0.046f, SHELL_END = 0.052f, SCREW_X = 0.0235f;
+            AppendDSubHood(loft, cable, 0.0055f, 0.0205f, 0.0080f, HOOD_END, 0.0265f, 0.0062f, FLANGE_END);
+            Section shell = Section.CreateTrapezoid(0.0192f, 0.0178f, 0.0039f, 0.0008f, 2);
+            AppendPrism(loft, shell, FLANGE_END, SHELL_END, BAND_NICKEL, false, false);
+            loft.Face(shell, SHELL_END, FACE_DSUB25);
+            AppendThumbScrew(loft, -SCREW_X, 0.0035f, 0.034f, HOOD_END, BAND_KNURL, 0.0013f, FLANGE_END, 0.051f);
+            AppendThumbScrew(loft, SCREW_X, 0.0035f, 0.034f, HOOD_END, BAND_KNURL, 0.0013f, FLANGE_END, 0.051f);
+        }
+
+        /// <summary>DVI-D。殻は四角で、下の左右の角を斜めに落とす。</summary>
+        private static void AppendDvi(Loft loft, float cable)
+        {
+            const float HOOD_END = 0.042f, FLANGE_END = 0.043f, SHELL_END = 0.0505f, SCREW_X = 0.0160f;
+            AppendDSubHood(loft, cable, 0.0058f, 0.0150f, 0.0080f, HOOD_END, 0.0198f, 0.0066f, FLANGE_END);
+            Section shell = Section.CreateRoundedRect(0.0130f, 0.0042f, 0.0005f, 0.0020f, 1);
+            AppendPrism(loft, shell, FLANGE_END, SHELL_END, BAND_NICKEL, false, false);
+            loft.Face(shell, SHELL_END, FACE_DVI);
+            AppendThumbScrew(loft, -SCREW_X, 0.0035f, 0.031f, HOOD_END, BAND_GRIP, 0.0013f, FLANGE_END, 0.0495f);
+            AppendThumbScrew(loft, SCREW_X, 0.0035f, 0.031f, HOOD_END, BAND_GRIP, 0.0013f, FLANGE_END, 0.0495f);
+        }
+
+        /// <summary>セントロニクス 36 ピン（プリンター側）。幅の広い台形の殻で、ねじは無い。</summary>
+        private static void AppendCentronics36(Loft loft, float cable)
+        {
+            const float HOOD_END = 0.045f, FLANGE_END = 0.047f, SHELL_END = 0.056f;
+            AppendDSubHood(loft, cable, 0.0055f, 0.0300f, 0.0090f, HOOD_END, 0.0340f, 0.0085f, FLANGE_END);
+            Section shell = Section.CreateTrapezoid(0.0262f, 0.0245f, 0.0052f, 0.0008f, 2);
+            AppendPrism(loft, shell, FLANGE_END, SHELL_END, BAND_NICKEL, false, false);
+            loft.Face(shell, SHELL_END, FACE_CENTRONICS);
+        }
+
         /// <summary>USB Type-C。小さな樹脂の胴と、両端が丸い平たい殻。</summary>
         private static void AppendUsbC(Loft loft, float cable)
         {
@@ -958,6 +1049,64 @@ namespace TokageWorks
                     section.u[k] = walked / total;
                 }
                 return section;
+            }
+
+            /// <summary>
+            /// 台形（実寸）。上が広く、4 つの角を丸める。点は上の中央から始まり、上の中央で閉じる。
+            /// 角の丸みの弧は、その角で隣り合う 2 辺の外向きの法線の間を回す。
+            /// </summary>
+            public static Section CreateTrapezoid(float halfTop, float halfBottom, float halfHeight, float radius, int cornerSegments)
+            {
+                cornerSegments = Mathf.Max(cornerSegments, 1);
+                float limit = Mathf.Min(halfBottom, halfHeight) * 0.98f;
+                radius = Mathf.Clamp(radius, 1e-5f, limit);
+
+                // 辺の外向きの法線（左右の辺は下へ向かって内へ傾く）
+                float lean = halfTop - halfBottom;
+                Vector2 left = new Vector2(-2f * halfHeight, -lean).normalized;
+                Vector2 right = new Vector2(2f * halfHeight, -lean).normalized;
+
+                var points = new List<Vector2>();
+                var normals = new List<Vector2>();
+                points.Add(new Vector2(0f, halfHeight));
+                normals.Add(Vector2.up);
+                // 上の左 → 下の左 → 下の右 → 上の右（反時計回り）
+                AddTrapezoidCorner(points, normals, new Vector2(-halfTop, halfHeight), Vector2.up, left, radius, cornerSegments);
+                AddTrapezoidCorner(points, normals, new Vector2(-halfBottom, -halfHeight), left, Vector2.down, radius, cornerSegments);
+                AddTrapezoidCorner(points, normals, new Vector2(halfBottom, -halfHeight), Vector2.down, right, radius, cornerSegments);
+                AddTrapezoidCorner(points, normals, new Vector2(halfTop, halfHeight), right, Vector2.up, radius, cornerSegments);
+                points.Add(new Vector2(0f, halfHeight));
+                normals.Add(Vector2.up);
+
+                var section = new Section { points = points.ToArray(), normals = normals.ToArray(), u = new float[points.Count] };
+                float total = 0f;
+                for (int k = 1; k < points.Count; k++) total += Vector2.Distance(points[k - 1], points[k]);
+                float walked = 0f;
+                for (int k = 1; k < points.Count; k++)
+                {
+                    walked += Vector2.Distance(points[k - 1], points[k]);
+                    section.u[k] = walked / total;
+                }
+                return section;
+            }
+
+            /// <summary>頂点 corner を、法線 from の辺から法線 to の辺へ丸める（反時計回り）</summary>
+            private static void AddTrapezoidCorner(List<Vector2> points, List<Vector2> normals, Vector2 corner,
+                Vector2 from, Vector2 to, float radius, int segments)
+            {
+                // 両方の辺から radius だけ内側にある点が弧の中心
+                Vector2 center = corner - radius * (from + to) / (1f + Vector2.Dot(from, to));
+                float start = Mathf.Atan2(from.y, from.x);
+                float delta = Mathf.Atan2(to.y, to.x) - start;
+                while (delta < 0f) delta += 2f * Mathf.PI;
+                while (delta > 2f * Mathf.PI) delta -= 2f * Mathf.PI;
+                for (int i = 0; i <= segments; i++)
+                {
+                    float angle = start + delta * i / segments;
+                    var direction = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+                    points.Add(center + direction * radius);
+                    normals.Add(direction);
+                }
             }
 
             private static void AddCorner(List<Vector2> points, List<Vector2> normals, Vector2 center, float radius, float startDegrees, int segments)

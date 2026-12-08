@@ -237,6 +237,36 @@ namespace TokageWorks
             },
             new Preset
             {
+                name = "VGA ケーブル（両端 D-sub 15 ピン）",
+                apply = s =>
+                {
+                    s.diameter = 0.0075f; s.segmentLength = 0.02f; s.bendStiffness = 0.55f; s.shapeMemory = 0.65f;
+                    s.meanderStrength = 0.5f; s.meanderWavelength = 1.0f; s.loopAmount = 0.3f; s.loopRadius = 0.13f; s.curlStrength = 0.3f;
+                    s.startConnector = CableConnectorType.Vga; s.endConnector = CableConnectorType.Vga;
+                },
+            },
+            new Preset
+            {
+                name = "DVI ケーブル（両端 DVI-D）",
+                apply = s =>
+                {
+                    s.diameter = 0.008f; s.segmentLength = 0.02f; s.bendStiffness = 0.6f; s.shapeMemory = 0.65f;
+                    s.meanderStrength = 0.5f; s.meanderWavelength = 1.0f; s.loopAmount = 0.3f; s.loopRadius = 0.14f; s.curlStrength = 0.3f;
+                    s.startConnector = CableConnectorType.Dvi; s.endConnector = CableConnectorType.Dvi;
+                },
+            },
+            new Preset
+            {
+                name = "プリンターのケーブル（D-sub 25 → セントロニクス 36）", menuNote = "両端に端子",
+                apply = s =>
+                {
+                    s.diameter = 0.0065f; s.segmentLength = 0.02f; s.bendStiffness = 0.5f; s.shapeMemory = 0.6f;
+                    s.meanderStrength = 0.5f; s.meanderWavelength = 0.9f; s.loopAmount = 0.3f; s.loopRadius = 0.12f; s.curlStrength = 0.3f;
+                    s.startConnector = CableConnectorType.DSub25; s.endConnector = CableConnectorType.Centronics36;
+                },
+            },
+            new Preset
+            {
                 name = "置き方: きれいめ（ゆるい蛇行）", isStyle = true, shortName = "きれいめ", summary = "ゆるく蛇行",
                 apply = s => { s.meanderStrength = 0.3f; s.loopAmount = 0f; s.curlStrength = 0.1f; s.spreadWidth = 0.35f; s.gatherLoops = false; },
             },

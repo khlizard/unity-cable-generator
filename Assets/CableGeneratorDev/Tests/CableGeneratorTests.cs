@@ -1235,6 +1235,7 @@ namespace TokageWorks
                 { "Phone", 6 }, { "AcPlug2P", 7 }, { "AcPlug2PE", 8 }, { "IecC13", 9 }, { "CType30A", 10 },
                 { "Hdmi", 11 }, { "UsbC", 12 }, { "Rj45", 13 }, { "MiniPhone", 14 }, { "Speakon", 15 },
                 { "Xlr5Male", 16 }, { "Xlr5Female", 17 }, { "Bnc", 18 }, { "IecC14", 19 }, { "DcPlug", 20 },
+                { "Vga", 21 }, { "Dvi", 22 }, { "DSub25", 23 }, { "Centronics36", 24 },
                 { "Custom", 100 },
             };
             foreach (KeyValuePair<string, int> pair in expected)
@@ -1263,6 +1264,9 @@ namespace TokageWorks
                 { "BNC ケーブル", new[] { CableConnectorType.Bnc, CableConnectorType.Bnc } },
                 { "電源の延長ケーブル", new[] { CableConnectorType.IecC14, CableConnectorType.IecC13 } },
                 { "AC アダプターのコード", new[] { CableConnectorType.None, CableConnectorType.DcPlug } },
+                { "VGA ケーブル", new[] { CableConnectorType.Vga, CableConnectorType.Vga } },
+                { "DVI ケーブル", new[] { CableConnectorType.Dvi, CableConnectorType.Dvi } },
+                { "プリンターのケーブル", new[] { CableConnectorType.DSub25, CableConnectorType.Centronics36 } },
             };
             foreach (KeyValuePair<string, CableConnectorType[]> pair in cases)
             {

@@ -53,11 +53,11 @@ namespace TokageWorks
 
         // 足した単色の帯の境目（FILL_LOW の範囲を 2 つに分ける）。前の版ではここは使っていなかった
         private const float EXTRA_BAND_SPLIT = 0.68f;
-        // 小さな面の絵（FILL_HIGH の範囲）。横に 8 つ並べられ、今は 3 つ使っている。前の版ではここは使っていなかった
+        // 小さな面の絵（FILL_HIGH の範囲）。横に 8 つ並べられ、今は 7 つ使っている。前の版ではここは使っていなかった
         private const float SMALL_CELL_WIDTH = 0.125f;
         private const float SMALL_CELL_V_CENTER = 0.975f;
         private const float SMALL_CELL_V_HALF = 0.025f;
-        private const int SMALL_CELL_COUNT = 3;
+        private const int SMALL_CELL_COUNT = 7;
         // 面に貼られるのはセルの内側だけ（CableConnectorBuilder の FACE_* と合わせる）
         private const float SMALL_CELL_USED_X = 0.92f;
         private const float SMALL_CELL_USED_Y = 0.84f;
@@ -427,13 +427,120 @@ namespace TokageWorks
                         }
                         return Blend(tex, gold, InsideAmount(sd));
                     }
-                default:
+                case 2:
                     {
                         // USB Type-C の先：ニッケルの殻の内側は暗い空洞（中央の板は機材側にある）
                         if (Mathf.Abs(fx) > 0.93f || Mathf.Abs(fy) > 0.62f) return Nickel(region, CELL_STRENGTH);
                         return Hole(region, CELL_STRENGTH);
                     }
+                case 3: return EvaluateVgaCell(fx, fy, region);
+                case 4: return EvaluateDSub25Cell(fx, fy, region);
+                case 5: return EvaluateDviCell(fx, fy, region);
+                case 6: return EvaluateCentronicsCell(fx, fy, region);
+                default: return Plastic(REGION_FILL_HIGH, 0f);
             }
+        }
+
+        // ---- D-sub 系の先の面（実寸 mm で形を決める。fx、fy は殻の外形の範囲が -1〜1） ----
+
+        // 殻の縁（内側へ向かう幅 mm）
+        private const float SHELL_RIM_MM = 0.5f;
+
+        /// <summary>
+        /// 台形の殻の縁と外側なら true。台形は上が広く、y に応じて half 幅が下の値から上の値へ直線で変わる。
+        /// chamferMm が 0 より大きいときは、下の左右の角を斜めに落とす（DVI-D）。
+        /// </summary>
+        private static bool IsShellRim(float xMm, float yMm, float halfTopMm, float halfBottomMm, float halfHeightMm, float chamferMm)
+        {
+            float t = (yMm + halfHeightMm) / (2f * halfHeightMm);
+            float half = Mathf.Lerp(halfBottomMm, halfTopMm, t);
+            // 斜めの辺までの距離は、横の差に傾きを掛けて近似する
+            float slope = 2f * halfHeightMm;
+            float cos = slope / Mathf.Sqrt(slope * slope + (halfTopMm - halfBottomMm) * (halfTopMm - halfBottomMm));
+            float sd = Mathf.Max((Mathf.Abs(xMm) - half) * cos, Mathf.Abs(yMm) - halfHeightMm);
+            if (chamferMm > 0f && yMm < 0f)
+            {
+                float diagonal = ((Mathf.Abs(xMm) - halfBottomMm) + (-yMm - halfHeightMm) + chamferMm) * 0.70710678f;
+                sd = Mathf.Max(sd, diagonal);
+            }
+            return sd > -SHELL_RIM_MM;
+        }
+
+        private static Texel GoldTexel(int region)
+        {
+            return Make(region, 1f, GOLD_ALBEDO, 1f, 0.82f, CELL_STRENGTH);
+        }
+
+        /// <summary>VGA（D-sub 15 ピン）：暗い穴に、金のピンが 3 列 × 5 本</summary>
+        private static Texel EvaluateVgaCell(float fx, float fy, int region)
+        {
+            const float TOP = 8.1f, BOTTOM = 6.8f, HEIGHT = 3.9f;
+            float x = fx * TOP;
+            float y = fy * HEIGHT;
+            if (IsShellRim(x, y, TOP, BOTTOM, HEIGHT, 0f)) return Nickel(region, CELL_STRENGTH);
+            float sd = float.MaxValue;
+            for (int i = 0; i < 5; i++)
+            {
+                float edge = -4.58f + 2.29f * i;
+                sd = Mathf.Min(sd, CircleSd(x, y, edge, 1.98f, 0.5f));
+                sd = Mathf.Min(sd, CircleSd(x, y, edge, -1.98f, 0.5f));
+                // 真ん中の列は半ピッチずらす
+                sd = Mathf.Min(sd, CircleSd(x, y, -5.72f + 2.29f * i, 0f, 0.5f));
+            }
+            return Blend(Hole(region, CELL_STRENGTH), GoldTexel(region), InsideAmount(sd / HEIGHT));
+        }
+
+        /// <summary>D-sub 25 ピン：暗い穴に、金のピンが上の列 13 本・下の列 12 本</summary>
+        private static Texel EvaluateDSub25Cell(float fx, float fy, int region)
+        {
+            const float TOP = 19.2f, BOTTOM = 17.8f, HEIGHT = 3.9f, PITCH = 2.77f;
+            float x = fx * TOP;
+            float y = fy * HEIGHT;
+            if (IsShellRim(x, y, TOP, BOTTOM, HEIGHT, 0f)) return Nickel(region, CELL_STRENGTH);
+            float sd = float.MaxValue;
+            for (int i = 0; i < 13; i++) sd = Mathf.Min(sd, CircleSd(x, y, (i - 6f) * PITCH, 1.42f, 0.5f));
+            for (int i = 0; i < 12; i++) sd = Mathf.Min(sd, CircleSd(x, y, (i - 5.5f) * PITCH, -1.42f, 0.5f));
+            return Blend(Hole(region, CELL_STRENGTH), GoldTexel(region), InsideAmount(sd / HEIGHT));
+        }
+
+        /// <summary>DVI-D：暗い樹脂に、金の四角いピンが 3 列 × 8 本。左に平たい刃</summary>
+        private static Texel EvaluateDviCell(float fx, float fy, int region)
+        {
+            const float HALF_WIDTH = 13.0f, HEIGHT = 4.2f, PITCH = 1.905f;
+            float x = fx * HALF_WIDTH;
+            float y = fy * HEIGHT;
+            if (IsShellRim(x, y, HALF_WIDTH, HALF_WIDTH, HEIGHT, 2.0f)) return Nickel(region, CELL_STRENGTH);
+            float sd = BoxSd(x, y, -9.5f, 0f, 2.2f, 0.4f);
+            for (int row = 0; row < 3; row++)
+            {
+                for (int i = 0; i < 8; i++)
+                {
+                    sd = Mathf.Min(sd, BoxSd(x, y, 2.5f + (i - 3.5f) * PITCH, (row - 1f) * PITCH, 0.4f, 0.4f));
+                }
+            }
+            return Blend(Hole(region, CELL_STRENGTH), GoldTexel(region), InsideAmount(sd / HEIGHT));
+        }
+
+        /// <summary>セントロニクス 36 ピン：暗い穴の中央に白い樹脂の舌。舌の上下の縁に金の接点が 18 本ずつ</summary>
+        private static Texel EvaluateCentronicsCell(float fx, float fy, int region)
+        {
+            const float TOP = 26.2f, BOTTOM = 24.5f, HEIGHT = 5.2f, PITCH = 2.16f;
+            const float TONGUE_HALF_WIDTH = 21f, TONGUE_HALF_HEIGHT = 1.3f;
+            float x = fx * TOP;
+            float y = fy * HEIGHT;
+            if (IsShellRim(x, y, TOP, BOTTOM, HEIGHT, 0f)) return Nickel(region, CELL_STRENGTH);
+            Texel tex = Blend(Hole(region, CELL_STRENGTH), WhiteResin(region, CELL_STRENGTH),
+                InsideAmount(BoxSd(x, y, 0f, 0f, TONGUE_HALF_WIDTH, TONGUE_HALF_HEIGHT) / HEIGHT));
+            // 接点は舌の縁から内側へ（高さ 0.5mm）
+            float contactY = TONGUE_HALF_HEIGHT - 0.25f;
+            float sd = float.MaxValue;
+            for (int i = 0; i < 18; i++)
+            {
+                float cx = (i - 8.5f) * PITCH;
+                sd = Mathf.Min(sd, BoxSd(x, y, cx, contactY, 0.5f, 0.25f));
+                sd = Mathf.Min(sd, BoxSd(x, y, cx, -contactY, 0.5f, 0.25f));
+            }
+            return Blend(tex, GoldTexel(region), InsideAmount(sd / HEIGHT));
         }
 
         private static Texel EvaluateBand(float u, float v, Color ring)

@@ -72,6 +72,10 @@ namespace TokageWorks
                 case CableConnectorType.Speakon: return 0.0045f;
                 case CableConnectorType.Rj45: return 0.0027f;
                 case CableConnectorType.Rca: return 0.0025f;
+                case CableConnectorType.Vga:
+                case CableConnectorType.Dvi:
+                case CableConnectorType.DSub25:
+                case CableConnectorType.Centronics36: return 0.0036f;
                 default: return 0.0030f;
             }
         }
