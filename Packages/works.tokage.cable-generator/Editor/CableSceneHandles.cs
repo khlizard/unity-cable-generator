@@ -312,7 +312,15 @@ namespace TokageWorks
                     Undo.RecordObject(data, "Roll Cable Connector");
                     if (isStart) s.startConnectorRoll = next;
                     else s.endConnectorRoll = next;
-                    if (ShapeEdited != null) ShapeEdited();
+                    // L字は、回すとケーブルの出る向きが変わるので、形から作り直す
+                    if (CableConnectorBuilder.IsLShaped(connector))
+                    {
+                        if (ControlPointsChanged != null) ControlPointsChanged();
+                    }
+                    else if (ShapeEdited != null)
+                    {
+                        ShapeEdited();
+                    }
                     if (StateChanged != null) StateChanged();
                 }
             }

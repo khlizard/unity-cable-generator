@@ -32,6 +32,8 @@ namespace TokageWorks
         [InspectorName("DVI-D")] Dvi = 22,
         [InspectorName("D-sub 25 ピン（パラレル）")] DSub25 = 23,
         [InspectorName("セントロニクス 36 ピン（プリンター）")] Centronics36 = 24,
+        [InspectorName("DC プラグ（L字）")] DcPlugL = 25,
+        [InspectorName("ミニプラグ 3.5mm（L字）")] MiniPhoneL = 26,
         // 自分で登録した端子（CableConnectorDefinition）。形は定義のメッシュから取る
         [InspectorName("登録した端子")] Custom = 100,
     }
@@ -100,6 +102,12 @@ namespace TokageWorks
         // ケーブルの入口の余裕
         private const float ENTRY_MARGIN = 0.0006f;
 
+        // L字の端子（倍率 1）。頭は機材へ挿す向きの軸、腕はケーブルが出る向きの軸で、2 つの軸は角で直角に交わる
+        // 頭の根元から、機材の面に当たる面までの長さ
+        private const float L_HEAD_FACE = 0.013f;
+        // 腕の根元（ケーブルの入口）から角までの長さ
+        private const float L_ARM = 0.024f;
+
         private static Section circleSection;
 
         private static Section Circle
@@ -152,6 +160,9 @@ namespace TokageWorks
                 case CableConnectorType.Dvi: return 0.0505f;
                 case CableConnectorType.DSub25: return 0.052f;
                 case CableConnectorType.Centronics36: return 0.056f;
+                // L字は、機材の面から、頭の軸と腕の軸が交わる角までの長さ
+                case CableConnectorType.DcPlugL: return L_HEAD_FACE - 0.0065f;
+                case CableConnectorType.MiniPhoneL: return L_HEAD_FACE - 0.0055f;
                 default: return 0f;
             }
         }
@@ -185,6 +196,8 @@ namespace TokageWorks
                 case CableConnectorType.Dvi: return 0.0045f;
                 case CableConnectorType.DSub25: return 0.0045f;
                 case CableConnectorType.Centronics36: return 0.0045f;
+                case CableConnectorType.DcPlugL: return 0.0026f;
+                case CableConnectorType.MiniPhoneL: return 0.0026f;
                 default: return 1f;
             }
         }
@@ -366,18 +379,75 @@ namespace TokageWorks
         {
             if (type == CableConnectorType.None) return 0f;
             float s = GetEffectiveScale(type, scale, cableRadius);
+            // L字は、ケーブルが腕の中へ入る。切り詰める長さも腕の長さで決まる
+            if (IsLShaped(type)) return Mathf.Max(L_ARM - INSERT_DEPTH, 0f) * s;
             return Mathf.Max(GetSeatLength(type, scale, cableRadius) - INSERT_DEPTH * s, 0f);
+        }
+
+        // ---------------------------------------------------------------
+        // L字の端子
+        // ---------------------------------------------------------------
+
+        /// <summary>L字（直角に曲がった）の端子か</summary>
+        public static bool IsLShaped(CableConnectorType type)
+        {
+            return type == CableConnectorType.DcPlugL || type == CableConnectorType.MiniPhoneL;
+        }
+
+        /// <summary>L字の端子の、腕（ケーブルの入口から角まで）の実寸の長さ。L字でなければ 0</summary>
+        public static float GetLArmLength(CableConnectorType type, float scale, float cableRadius)
+        {
+            if (!IsLShaped(type)) return 0f;
+            return L_ARM * GetEffectiveScale(type, scale, cableRadius);
+        }
+
+        /// <summary>頭の軸（機材へ挿す向き）の位置。頭の根元から角までの長さ（倍率 1）</summary>
+        private static float LCornerAlongHead(CableConnectorType type)
+        {
+            return type == CableConnectorType.MiniPhoneL ? 0.0055f : 0.0065f;
+        }
+
+        /// <summary>
+        /// L字の端子から、ケーブルが出る向き。insertAxis は機材へ挿す向き。
+        /// 回転 0 度で、ワールドの上にいちばん近い向き（Scene ビューの黄色い線と同じ）
+        /// </summary>
+        public static Vector3 LExitDirection(Vector3 insertAxis, float roll)
+        {
+            if (insertAxis.sqrMagnitude < 1e-12f) return Vector3.up;
+            Vector3 a = insertAxis.normalized;
+            return Quaternion.AngleAxis(roll, a) * RollBaseUp(a);
+        }
+
+        /// <summary>
+        /// 機材につながない（床に寝かせた）L字の端子の、頭の向き。ケーブルが出る向き exit に直角で、水平。
+        /// roll で exit のまわりに回す。exit がほぼ鉛直のときは、ワールドの右（+X）を基準にする
+        /// </summary>
+        public static Vector3 LLyingAxis(Vector3 exit, float roll)
+        {
+            if (exit.sqrMagnitude < 1e-12f) return Vector3.forward;
+            exit = exit.normalized;
+            Vector3 lying = Vector3.Cross(exit, Vector3.up);
+            if (lying.sqrMagnitude < 1e-6f) lying = Vector3.Cross(exit, Vector3.right);
+            lying.Normalize();
+            return Quaternion.AngleAxis(roll, exit) * lying;
         }
 
         /// <summary>
         /// 端子を追加する。origin は端子の根元（ケーブルが入る面の中心）、axis は先端へ向かう向き。
         /// roll は軸まわりの回転（度）。0 のとき、端子の上はワールドの上を向く。
+        /// L字の端子だけは、origin は角（頭の軸と腕の軸が交わる点）、axis は機材へ挿す向き、
+        /// ケーブルが出る向きは LExitDirection(axis, roll)。
         /// </summary>
         public static void Append(CableConnectorType type, List<Vector3> vertices, List<Vector3> normals, List<Vector4> tangents,
             List<Vector2> uvs, List<int> triangles, Vector3 origin, Vector3 axis, float cableRadius, float scale, float roll = 0f)
         {
             if (type == CableConnectorType.None) return;
             if (axis.sqrMagnitude < 1e-12f) return;
+            if (IsLShaped(type))
+            {
+                AppendLShaped(type, vertices, normals, tangents, uvs, triangles, origin, axis.normalized, cableRadius, scale, roll);
+                return;
+            }
             var loft = new Loft(vertices, normals, tangents, uvs, triangles, origin, axis.normalized, roll,
                 GetEffectiveScale(type, scale, cableRadius));
             // 寸法は倍率 1 の値で書くので、実寸のケーブル半径は倍率で割っておく
@@ -408,6 +478,32 @@ namespace TokageWorks
                 case CableConnectorType.AcPlug2PE: AppendAcPlug2PE(loft, cable); break;
                 case CableConnectorType.IecC13: AppendIecC13(loft, cable); break;
                 case CableConnectorType.CType30A: AppendCType30A(loft, cable); break;
+            }
+        }
+
+        /// <summary>L字の端子。頭（機材へ挿す向き）と腕（ケーブルが出る向き）を、別の積み重ねで作る</summary>
+        private static void AppendLShaped(CableConnectorType type, List<Vector3> vertices, List<Vector3> normals, List<Vector4> tangents,
+            List<Vector2> uvs, List<int> triangles, Vector3 corner, Vector3 insertAxis, float cableRadius, float scale, float roll)
+        {
+            float s = GetEffectiveScale(type, scale, cableRadius);
+            float cable = cableRadius / s;
+            Vector3 exit = LExitDirection(insertAxis, roll);
+            // 頭：根元は角から軸の後ろ側へ。上はケーブルが出る側
+            Vector3 headOrigin = corner - insertAxis * (LCornerAlongHead(type) * s);
+            var head = new Loft(vertices, normals, tangents, uvs, triangles, headOrigin, insertAxis, exit, s);
+            // 腕：ケーブルの入口から角へ向かう（z が増えるほど角に近い）
+            Vector3 armOrigin = corner + exit * (L_ARM * s);
+            var arm = new Loft(vertices, normals, tangents, uvs, triangles, armOrigin, -exit, insertAxis, s);
+            switch (type)
+            {
+                case CableConnectorType.DcPlugL:
+                    AppendDcPlugLHead(head);
+                    AppendDcPlugLArm(arm, cable);
+                    break;
+                case CableConnectorType.MiniPhoneL:
+                    AppendMiniPhoneLHead(head);
+                    AppendMiniPhoneLArm(arm, cable);
+                    break;
             }
         }
 
@@ -825,26 +921,66 @@ namespace TokageWorks
         /// <summary>ミニプラグ 3.5mm（TRS）。細い樹脂の胴の先に、絶縁の輪 2 本とくびれた先端を持つ軸。</summary>
         private static void AppendMiniPhone(Loft loft, float cable)
         {
-            const float BOOT_END = 0.010f, BODY_END = 0.028f, COLLAR_END = 0.030f;
-            const float BOOT_RADIUS = 0.0032f, BODY_RADIUS = 0.0043f, COLLAR = 0.0030f, SHAFT = 0.00175f, c = 0.0004f;
+            const float BOOT_END = 0.010f, BODY_END = 0.028f;
+            const float BOOT_RADIUS = 0.0032f, BODY_RADIUS = 0.0043f, c = 0.0004f;
             AppendBoot(loft, cable, BOOT_END, BOOT_RADIUS, BAND_RUBBER);
             loft.Tube(BOOT_END, BOOT_RADIUS, BOOT_END, BODY_RADIUS - c, BAND_PLASTIC);
             loft.Tube(BOOT_END, BODY_RADIUS - c, BOOT_END + c, BODY_RADIUS, BAND_PLASTIC);
             loft.Tube(BOOT_END + c, BODY_RADIUS, BODY_END - c, BODY_RADIUS, BAND_GRIP);
             loft.Tube(BODY_END - c, BODY_RADIUS, BODY_END, BODY_RADIUS - c, BAND_PLASTIC);
-            loft.Tube(BODY_END, BODY_RADIUS - c, BODY_END, COLLAR, BAND_PLASTIC);
-            loft.Tube(BODY_END, COLLAR, COLLAR_END, COLLAR, BAND_NICKEL);
-            loft.Tube(COLLAR_END, COLLAR, COLLAR_END, SHAFT, BAND_NICKEL);
+            AppendMiniPhoneShaft(loft, 0f);
+        }
+
+        /// <summary>ミニプラグの、胴の先の段・つば・軸。dz は、まっすぐなプラグの位置からずらす量（L字の頭で使う）</summary>
+        private static void AppendMiniPhoneShaft(Loft loft, float dz)
+        {
+            const float BODY_END = 0.028f, COLLAR_END = 0.030f;
+            const float BODY_RADIUS = 0.0043f, COLLAR = 0.0030f, SHAFT = 0.00175f, c = 0.0004f;
+            loft.Tube(BODY_END + dz, BODY_RADIUS - c, BODY_END + dz, COLLAR, BAND_PLASTIC);
+            loft.Tube(BODY_END + dz, COLLAR, COLLAR_END + dz, COLLAR, BAND_NICKEL);
+            loft.Tube(COLLAR_END + dz, COLLAR, COLLAR_END + dz, SHAFT, BAND_NICKEL);
             // 軸：スリーブ → 絶縁 → リング → 絶縁 → チップ
-            loft.Tube(0.0300f, SHAFT, 0.0372f, SHAFT, BAND_NICKEL);
-            loft.Tube(0.0372f, SHAFT, 0.0380f, SHAFT, BAND_PLASTIC);
-            loft.Tube(0.0380f, SHAFT, 0.0405f, SHAFT, BAND_NICKEL);
-            loft.Tube(0.0405f, SHAFT, 0.0413f, SHAFT, BAND_PLASTIC);
-            loft.Tube(0.0413f, SHAFT, 0.0422f, SHAFT, BAND_NICKEL);
-            loft.Tube(0.0422f, SHAFT, 0.0429f, 0.0012f, BAND_NICKEL);
-            loft.Tube(0.0429f, 0.0012f, 0.0438f, 0.0017f, BAND_NICKEL);
-            loft.Tube(0.0438f, 0.0017f, 0.0450f, 0.0007f, BAND_NICKEL);
-            loft.Tube(0.0450f, 0.0007f, 0.0450f, 0f, BAND_NICKEL);
+            loft.Tube(0.0300f + dz, SHAFT, 0.0372f + dz, SHAFT, BAND_NICKEL);
+            loft.Tube(0.0372f + dz, SHAFT, 0.0380f + dz, SHAFT, BAND_PLASTIC);
+            loft.Tube(0.0380f + dz, SHAFT, 0.0405f + dz, SHAFT, BAND_NICKEL);
+            loft.Tube(0.0405f + dz, SHAFT, 0.0413f + dz, SHAFT, BAND_PLASTIC);
+            loft.Tube(0.0413f + dz, SHAFT, 0.0422f + dz, SHAFT, BAND_NICKEL);
+            loft.Tube(0.0422f + dz, SHAFT, 0.0429f + dz, 0.0012f, BAND_NICKEL);
+            loft.Tube(0.0429f + dz, 0.0012f, 0.0438f + dz, 0.0017f, BAND_NICKEL);
+            loft.Tube(0.0438f + dz, 0.0017f, 0.0450f + dz, 0.0007f, BAND_NICKEL);
+            loft.Tube(0.0450f + dz, 0.0007f, 0.0450f + dz, 0f, BAND_NICKEL);
+        }
+
+        /// <summary>ミニプラグ（L字）の頭。後ろを面取りしてふさいだ胴の先に、つばと軸が付く</summary>
+        private static void AppendMiniPhoneLHead(Loft loft)
+        {
+            const float BODY_END = 0.011f, BODY_RADIUS = 0.0043f, c = 0.0004f;
+            AppendLBack(loft, BODY_RADIUS);
+            loft.Tube(L_BACK_CHAMFER, BODY_RADIUS, BODY_END - c, BODY_RADIUS, BAND_GRIP);
+            loft.Tube(BODY_END - c, BODY_RADIUS, BODY_END, BODY_RADIUS - c, BAND_PLASTIC);
+            // 胴の先が 0.011、つばの先が 0.013（まっすぐなプラグより 0.017 手前）
+            AppendMiniPhoneShaft(loft, BODY_END - 0.028f);
+        }
+
+        /// <summary>ミニプラグ（L字）の腕。ブッシュから、胴と同じ色の太さへ広がる</summary>
+        private static void AppendMiniPhoneLArm(Loft loft, float cable)
+        {
+            const float BOOT_END = 0.010f, BOOT_RADIUS = 0.0032f, ARM_RADIUS = 0.0040f, c = 0.0004f;
+            AppendBoot(loft, cable, BOOT_END, BOOT_RADIUS, BAND_RUBBER);
+            loft.Tube(BOOT_END, BOOT_RADIUS, BOOT_END, ARM_RADIUS - c, BAND_PLASTIC);
+            loft.Tube(BOOT_END, ARM_RADIUS - c, BOOT_END + c, ARM_RADIUS, BAND_PLASTIC);
+            // 先は頭の中に入るので、ふさがない
+            loft.Tube(BOOT_END + c, ARM_RADIUS, L_ARM, ARM_RADIUS, BAND_GRIP);
+        }
+
+        // 頭の後ろの面取りの長さ
+        private const float L_BACK_CHAMFER = 0.0015f;
+
+        /// <summary>L字の頭の後ろ。半径 radius の胴へつながる面取りをして、ふさぐ</summary>
+        private static void AppendLBack(Loft loft, float radius)
+        {
+            loft.Tube(0f, 0f, 0f, radius * 0.85f, BAND_PLASTIC);
+            loft.Tube(0f, radius * 0.85f, L_BACK_CHAMFER, radius, BAND_PLASTIC);
         }
 
         /// <summary>スピコン（スピーカー用）。太い樹脂の筒で、先は二重の筒。上にロックのつまみが付く。</summary>
@@ -944,19 +1080,50 @@ namespace TokageWorks
         /// <summary>DC プラグ（外径 5.5mm）。樹脂の胴の先に、穴の開いた金属の筒。</summary>
         private static void AppendDcPlug(Loft loft, float cable)
         {
-            const float BOOT_END = 0.010f, BODY_END = 0.026f, BARREL_END = 0.0355f, HOLE_BOTTOM = 0.029f;
-            const float BOOT_RADIUS = 0.0032f, BODY_RADIUS = 0.0046f, BARREL = 0.00275f, HOLE = 0.00105f, c = 0.0004f;
+            const float BOOT_END = 0.010f, BODY_END = 0.026f;
+            const float BOOT_RADIUS = 0.0032f, BODY_RADIUS = 0.0046f, BARREL = 0.00275f, c = 0.0004f;
             AppendBoot(loft, cable, BOOT_END, BOOT_RADIUS, BAND_RUBBER);
             loft.Tube(BOOT_END, BOOT_RADIUS, BOOT_END, BODY_RADIUS - c, BAND_PLASTIC);
             loft.Tube(BOOT_END, BODY_RADIUS - c, BOOT_END + c, BODY_RADIUS, BAND_PLASTIC);
             loft.Tube(BOOT_END + c, BODY_RADIUS, BODY_END - c, BODY_RADIUS, BAND_GRIP);
             loft.Tube(BODY_END - c, BODY_RADIUS, BODY_END, BODY_RADIUS - c, BAND_PLASTIC);
             loft.Tube(BODY_END, BODY_RADIUS - c, BODY_END, BARREL, BAND_PLASTIC);
-            loft.Tube(BODY_END, BARREL, BARREL_END - c, BARREL, BAND_NICKEL);
-            loft.Tube(BARREL_END - c, BARREL, BARREL_END, BARREL - c * 0.5f, BAND_NICKEL);
-            loft.Tube(BARREL_END, BARREL - c * 0.5f, BARREL_END, HOLE, BAND_NICKEL);
-            loft.Tube(BARREL_END, HOLE, HOLE_BOTTOM, HOLE, BAND_HOLE);
-            loft.Tube(HOLE_BOTTOM, HOLE, HOLE_BOTTOM, 0f, BAND_HOLE);
+            AppendDcBarrel(loft, 0f);
+        }
+
+        /// <summary>DC プラグの、胴の先の金属の筒。dz は、まっすぐなプラグの位置からずらす量（L字の頭で使う）</summary>
+        private static void AppendDcBarrel(Loft loft, float dz)
+        {
+            const float BODY_END = 0.026f, BARREL_END = 0.0355f, HOLE_BOTTOM = 0.029f;
+            const float BARREL = 0.00275f, HOLE = 0.00105f, c = 0.0004f;
+            loft.Tube(BODY_END + dz, BARREL, BARREL_END - c + dz, BARREL, BAND_NICKEL);
+            loft.Tube(BARREL_END - c + dz, BARREL, BARREL_END + dz, BARREL - c * 0.5f, BAND_NICKEL);
+            loft.Tube(BARREL_END + dz, BARREL - c * 0.5f, BARREL_END + dz, HOLE, BAND_NICKEL);
+            loft.Tube(BARREL_END + dz, HOLE, HOLE_BOTTOM + dz, HOLE, BAND_HOLE);
+            loft.Tube(HOLE_BOTTOM + dz, HOLE, HOLE_BOTTOM + dz, 0f, BAND_HOLE);
+        }
+
+        /// <summary>DC プラグ（L字）の頭。後ろを面取りしてふさいだ胴の先に、金属の筒が付く</summary>
+        private static void AppendDcPlugLHead(Loft loft)
+        {
+            const float BODY_END = 0.013f, BODY_RADIUS = 0.0045f, BARREL = 0.00275f, c = 0.0004f;
+            AppendLBack(loft, BODY_RADIUS);
+            loft.Tube(L_BACK_CHAMFER, BODY_RADIUS, BODY_END - c, BODY_RADIUS, BAND_GRIP);
+            loft.Tube(BODY_END - c, BODY_RADIUS, BODY_END, BODY_RADIUS - c, BAND_PLASTIC);
+            loft.Tube(BODY_END, BODY_RADIUS - c, BODY_END, BARREL, BAND_PLASTIC);
+            // 胴の先が 0.013（まっすぐなプラグより 0.013 手前）
+            AppendDcBarrel(loft, BODY_END - 0.026f);
+        }
+
+        /// <summary>DC プラグ（L字）の腕。まっすぐなプラグと同じブッシュから、胴へ広がる</summary>
+        private static void AppendDcPlugLArm(Loft loft, float cable)
+        {
+            const float BOOT_END = 0.010f, BOOT_RADIUS = 0.0032f, ARM_RADIUS = 0.0042f, c = 0.0004f;
+            AppendBoot(loft, cable, BOOT_END, BOOT_RADIUS, BAND_RUBBER);
+            loft.Tube(BOOT_END, BOOT_RADIUS, BOOT_END, ARM_RADIUS - c, BAND_PLASTIC);
+            loft.Tube(BOOT_END, ARM_RADIUS - c, BOOT_END + c, ARM_RADIUS, BAND_PLASTIC);
+            // 先は頭の中に入るので、ふさがない
+            loft.Tube(BOOT_END + c, ARM_RADIUS, L_ARM, ARM_RADIUS, BAND_GRIP);
         }
 
         // ---------------------------------------------------------------
@@ -1152,6 +1319,23 @@ namespace TokageWorks
                 this.axis = axis;
                 Scale = scale;
                 up = Quaternion.AngleAxis(roll, axis) * RollBaseUp(axis);
+                right = Vector3.Cross(up, axis);
+            }
+
+            /// <summary>上を直接指定する版（L字の頭と腕で使う）。up は軸に直交するよう直す</summary>
+            public Loft(List<Vector3> vertices, List<Vector3> normals, List<Vector4> tangents, List<Vector2> uvs,
+                List<int> triangles, Vector3 origin, Vector3 axis, Vector3 upVector, float scale)
+            {
+                this.vertices = vertices;
+                this.normals = normals;
+                this.tangents = tangents;
+                this.uvs = uvs;
+                this.triangles = triangles;
+                this.origin = origin;
+                this.axis = axis;
+                Scale = scale;
+                Vector3 projected = upVector - axis * Vector3.Dot(upVector, axis);
+                up = projected.sqrMagnitude > 1e-12f ? projected.normalized : RollBaseUp(axis);
                 right = Vector3.Cross(up, axis);
             }
 

@@ -316,6 +316,16 @@ namespace TokageWorks
             },
             new Preset
             {
+                name = "AC アダプターのコード（DC プラグ L字）", menuNote = "片側だけ端子",
+                apply = s =>
+                {
+                    s.diameter = 0.0035f; s.segmentLength = 0.012f; s.bendStiffness = 0.2f; s.shapeMemory = 0.5f;
+                    s.meanderStrength = 0.7f; s.meanderWavelength = 0.4f; s.loopAmount = 0.35f; s.loopRadius = 0.05f; s.curlStrength = 0.35f;
+                    s.startConnector = CableConnectorType.None; s.endConnector = CableConnectorType.DcPlugL;
+                },
+            },
+            new Preset
+            {
                 name = "置き方: きれいめ（ゆるい蛇行）", isStyle = true, shortName = "きれいめ", summary = "ゆるく蛇行",
                 apply = s => { s.meanderStrength = 0.3f; s.loopAmount = 0f; s.curlStrength = 0.1f; s.spreadWidth = 0.35f; s.gatherLoops = false; },
             },

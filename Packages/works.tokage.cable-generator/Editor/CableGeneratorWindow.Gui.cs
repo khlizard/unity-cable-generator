@@ -386,6 +386,7 @@ namespace TokageWorks
                     CableAutoRouter.EndOffset offset = CableAutoRouter.MeasureEnd(working, isStart, terminal);
                     string amount = offset.distance >= 0.01f ? $"{offset.distance * 100f:0} cm" : $"{offset.distance * 1000f:0.#} mm";
                     if (offset.angle > CableAutoRouter.END_ANGLE_TOLERANCE) amount += $"、向き {offset.angle:0} 度";
+                    if (offset.rollAngle > CableAutoRouter.END_ANGLE_TOLERANCE) amount += $"、回転 {offset.rollAngle:0} 度";
                     EditorGUILayout.HelpBox($"つなぐ先と {amount} 離れています。", MessageType.Warning);
                     using (new EditorGUILayout.HorizontalScope())
                     {
@@ -394,7 +395,7 @@ namespace TokageWorks
                             ResolveHeldEnd(isStart, true);
                             GUIUtility.ExitGUI();
                         }
-                        bool small = offset.distance <= CableAutoRouter.NUDGE_DISTANCE && offset.angle <= CableAutoRouter.NUDGE_ANGLE;
+                        bool small = offset.distance <= CableAutoRouter.NUDGE_DISTANCE && offset.angle <= CableAutoRouter.NUDGE_ANGLE && offset.CanNudge;
                         if (GUILayout.Button(new GUIContent("ケーブルを寄せる", small
                                 ? "つなぐ先は今のまま。ケーブルの形を残して、端だけ寄せる"
                                 : "つなぐ先は今のまま。ケーブルの形を作り直す（つまんで直した形は残らない）")))
@@ -503,7 +504,19 @@ namespace TokageWorks
                 // 回転
                 if (connector != CableConnectorType.None && !linked)
                 {
-                    Field(isStart ? "settings.startConnectorRoll" : "settings.endConnectorRoll", "端子の回転 (度)", Change.Mesh);
+                    if (CableConnectorBuilder.IsLShaped(s.ResolvedConnector(isStart)))
+                    {
+                        // L字は、回すとケーブルの出る向きが変わるので、形から作り直す
+                        Field(isStart ? "settings.startConnectorRoll" : "settings.endConnectorRoll", "ケーブルの出る向き (度)", Change.Shape);
+                        bool directionUsed = CableShapeInitializer.DirectionUsed(working.settings, working.controlPoints, isStart);
+                        EditorGUILayout.LabelField(" ", directionUsed
+                            ? "Scene ビューの黄色い線の向きにケーブルが出ます。"
+                            : "床に寝かせた端では、プラグの頭の向きを回します。", EditorStyles.wordWrappedMiniLabel);
+                    }
+                    else
+                    {
+                        Field(isStart ? "settings.startConnectorRoll" : "settings.endConnectorRoll", "端子の回転 (度)", Change.Mesh);
+                    }
                 }
             }
         }

@@ -587,6 +587,187 @@ namespace TokageWorks
             }
         }
 
+        // ---------- L字の端子 ----------
+
+        /// <summary>点が、origin から dir の向きの線の上（誤差 1e-4 m）で、距離が (tMin, tMax] にあるか</summary>
+        private static bool HasPointOnRay(Vector3[] positions, Vector3 origin, Vector3 dir, float tMin, float tMax)
+        {
+            foreach (Vector3 p in positions)
+            {
+                float t = Vector3.Dot(p - origin, dir);
+                if (t <= tMin || t > tMax) continue;
+                if ((p - (origin + dir * t)).magnitude < 1e-4f) return true;
+            }
+            return false;
+        }
+
+        /// <summary>端子のサブメッシュ（2 つ目）の頂点を、重複なしで集める</summary>
+        private static List<Vector3> ConnectorVertices(Mesh mesh)
+        {
+            Vector3[] vertices = mesh.vertices;
+            var used = new HashSet<int>(mesh.GetTriangles(1));
+            var result = new List<Vector3>();
+            foreach (int index in used) result.Add(vertices[index]);
+            return result;
+        }
+
+        /// <summary>端子のサブメッシュの面が、どれも表向き（面の向きと頂点法線が同じ側）か確かめる</summary>
+        private static void AssertConnectorFacesOutward(Mesh mesh)
+        {
+            Vector3[] vertices = mesh.vertices;
+            Vector3[] normals = mesh.normals;
+            int[] triangles = mesh.GetTriangles(1);
+            Assert.That(triangles.Length, Is.GreaterThan(300));
+            for (int i = 0; i < triangles.Length; i += 3)
+            {
+                Vector3 a = vertices[triangles[i]];
+                Vector3 b = vertices[triangles[i + 1]];
+                Vector3 c = vertices[triangles[i + 2]];
+                Vector3 face = Vector3.Cross(b - a, c - a);
+                if (face.magnitude < 1e-12f) continue;
+                Vector3 average = normals[triangles[i]] + normals[triangles[i + 1]] + normals[triangles[i + 2]];
+                Assert.That(Vector3.Dot(face / face.magnitude, average.normalized), Is.GreaterThan(0.5f), "裏返った面がある: " + i / 3);
+            }
+        }
+
+        [Test]
+        public void LPlug_WithDirection_CableLeavesAlongTheYellowLine()
+        {
+            CableData data = CreateData(Vector3.zero, new Vector3(1, 0, 0), 1.5f, 5);
+            const CableConnectorType TYPE = CableConnectorType.DcPlugL;
+            data.settings.diameter = 0.004f;
+            data.settings.endConnector = TYPE;
+            data.settings.endConnectorRoll = 0f;
+            CableControlPoint end = data.controlPoints[1];
+            end.position.y = data.settings.Radius;
+            end.useDirection = true;
+            end.direction = new Vector3(0f, 0f, -1f);
+            Mesh mesh = null;
+            try
+            {
+                string message;
+                Assert.IsTrue(CablePipeline.Generate(data, out message), message);
+                Vector3[] positions = data.positions;
+                Vector3 endpoint = end.position;
+                Assert.That(Vector3.Distance(positions[positions.Length - 1], endpoint), Is.LessThan(1e-4f));
+
+                float radius = data.settings.WireRadius;
+                float seat = CableConnectorBuilder.GetSeatLength(TYPE, 1f, radius);
+                float arm = CableConnectorBuilder.GetLArmLength(TYPE, 1f, radius);
+                Vector3 axis = -end.direction.normalized;
+                Vector3 corner = endpoint - axis * seat;
+                Vector3 exit = CableConnectorBuilder.LExitDirection(axis, 0f);
+                // 端点から角まで挿す向きの逆へ進み、角から黄色い線の向きへまっすぐ出る
+                Assert.IsTrue(HasPointOnRay(positions, corner, exit, arm * 0.9f, 0.2f), "黄色い線の上に点がない");
+
+                CableMeshStats stats;
+                mesh = CablePipeline.BuildMesh(data, null, false, out stats);
+                Assert.AreEqual(2, mesh.subMeshCount);
+                Assert.AreEqual(1, stats.connectorCount);
+                List<Vector3> vertices = ConnectorVertices(mesh);
+                float tip = float.MinValue, back = float.MinValue;
+                foreach (Vector3 v in vertices)
+                {
+                    tip = Mathf.Max(tip, Vector3.Dot(v - endpoint, axis));
+                    back = Mathf.Max(back, Vector3.Dot(v - corner, exit));
+                }
+                Assert.That(tip, Is.GreaterThan(0.008f), "筒の先が端点より先へ出ていない");
+                Assert.That(back, Is.GreaterThanOrEqualTo(arm * 0.9f), "腕がケーブルの出る向きへ伸びていない");
+                AssertConnectorFacesOutward(mesh);
+
+                // 回転を 90 度回すと、ケーブルの出る向きも 90 度回る
+                data.settings.endConnectorRoll = 90f;
+                Assert.IsTrue(CablePipeline.Generate(data, out message), message);
+                Vector3 turned = CableConnectorBuilder.LExitDirection(axis, 90f);
+                Assert.That(Vector3.Angle(exit, turned), Is.EqualTo(90f).Within(0.1f));
+                Assert.IsTrue(HasPointOnRay(data.positions, corner, turned, arm * 0.9f, 0.2f), "回したあとの線の上に点がない");
+            }
+            finally
+            {
+                if (mesh != null) Object.DestroyImmediate(mesh);
+                Object.DestroyImmediate(data);
+            }
+        }
+
+        [Test]
+        public void LPlug_LyingEnd_HeadIsHorizontal()
+        {
+            CableData data = CreateData(Vector3.zero, new Vector3(0.6f, 0, 0), 1f, 5);
+            data.settings.diameter = 0.004f;
+            data.settings.endConnector = CableConnectorType.MiniPhoneL;
+            data.settings.endConnectorRoll = 0f;
+            foreach (CableControlPoint cp in data.controlPoints) cp.position.y = data.settings.Radius;
+            Mesh mesh = null;
+            try
+            {
+                string message;
+                Assert.IsTrue(CablePipeline.Generate(data, out message), message);
+                Assert.IsFalse(data.controlPoints[1].useDirection);
+                CableMeshStats stats;
+                mesh = CablePipeline.BuildMesh(data, null, false, out stats);
+                Assert.AreEqual(2, mesh.subMeshCount);
+                Assert.AreEqual(1, stats.connectorCount);
+                var bounds = new Bounds(data.controlPoints[1].position, Vector3.zero);
+                foreach (Vector3 v in ConnectorVertices(mesh)) bounds.Encapsulate(v);
+                // 頭は床と平行（高さは頭の太さほど）で、腕と頭で水平にある程度の広がりがある
+                Assert.That(bounds.size.y, Is.LessThan(0.012f));
+                Assert.That(Mathf.Sqrt(bounds.size.x * bounds.size.x + bounds.size.z * bounds.size.z), Is.GreaterThan(0.03f));
+                AssertConnectorFacesOutward(mesh);
+            }
+            finally
+            {
+                if (mesh != null) Object.DestroyImmediate(mesh);
+                Object.DestroyImmediate(data);
+            }
+        }
+
+        [Test]
+        public void Router_LPlug_RollMismatch_IsNotMatchedAndNotNudged()
+        {
+            CableData data = CreateData(new Vector3(60, 0, 60), new Vector3(61, 0, 60), 1.5f, 5);
+            data.settings.endConnector = CableConnectorType.DcPlugL;
+            data.settings.endConnectorRoll = 0f;
+            CableControlPoint end = data.controlPoints[1];
+            end.useDirection = true;
+            end.direction = Vector3.forward;
+            var terminal = new GameObject("TestLTerminal");
+            try
+            {
+                terminal.transform.position = end.position;
+                // 回転 0 度は、端子の上がワールドの上
+                terminal.transform.rotation = Quaternion.LookRotation(end.direction, Vector3.up);
+                Assert.That(CableConnectorBuilder.ComputeRoll(-terminal.transform.forward, terminal.transform.up), Is.EqualTo(0f).Within(0.01f));
+                CableAutoRouter.EndOffset offset = CableAutoRouter.MeasureEnd(data, false, terminal.transform);
+                Assert.IsTrue(offset.Matches);
+                Assert.IsTrue(offset.CanNudge);
+
+                // 端子を向きの軸のまわりに 90 度回す。位置と向きは合っているが、ケーブルの出る向きが違う
+                terminal.transform.rotation = Quaternion.AngleAxis(90f, end.direction) * terminal.transform.rotation;
+                offset = CableAutoRouter.MeasureEnd(data, false, terminal.transform);
+                Assert.That(offset.distance, Is.LessThan(1e-4f));
+                Assert.That(offset.angle, Is.LessThan(0.01f));
+                Assert.That(offset.rollAngle, Is.EqualTo(90f).Within(0.5f));
+                Assert.IsFalse(offset.Matches);
+                Assert.IsFalse(offset.CanNudge);
+
+                // 直線の端子は、回転がずれても端子の見た目が変わるだけで、ケーブルの形は変わらないので一致のまま
+                data.settings.endConnector = CableConnectorType.DcPlug;
+                offset = CableAutoRouter.MeasureEnd(data, false, terminal.transform);
+                Assert.IsTrue(offset.Matches);
+                Assert.IsTrue(offset.CanNudge);
+
+                // 保存した回転を合わせると、L字も一致する
+                data.settings.endConnector = CableConnectorType.DcPlugL;
+                data.settings.endConnectorRoll = CableConnectorBuilder.ComputeRoll(-terminal.transform.forward, terminal.transform.up);
+                Assert.IsTrue(CableAutoRouter.MeasureEnd(data, false, terminal.transform).Matches);
+            }
+            finally
+            {
+                Object.DestroyImmediate(terminal);
+                Object.DestroyImmediate(data);
+            }
+        }
+
         /// <summary>端子だけを、根元を原点、先端を +Z、上を +Y にして作る（頂点の x・y が、そのまま端子の右・上になる）</summary>
         private static List<Vector3> AppendConnectorAlone(CableConnectorType type)
         {
@@ -1386,6 +1567,7 @@ namespace TokageWorks
                 { "Hdmi", 11 }, { "UsbC", 12 }, { "Rj45", 13 }, { "MiniPhone", 14 }, { "Speakon", 15 },
                 { "Xlr5Male", 16 }, { "Xlr5Female", 17 }, { "Bnc", 18 }, { "IecC14", 19 }, { "DcPlug", 20 },
                 { "Vga", 21 }, { "Dvi", 22 }, { "DSub25", 23 }, { "Centronics36", 24 },
+                { "DcPlugL", 25 }, { "MiniPhoneL", 26 },
                 { "Custom", 100 },
             };
             foreach (KeyValuePair<string, int> pair in expected)
@@ -1417,6 +1599,7 @@ namespace TokageWorks
                 { "VGA ケーブル", new[] { CableConnectorType.Vga, CableConnectorType.Vga } },
                 { "DVI ケーブル", new[] { CableConnectorType.Dvi, CableConnectorType.Dvi } },
                 { "プリンターのケーブル", new[] { CableConnectorType.DSub25, CableConnectorType.Centronics36 } },
+                { "AC アダプターのコード（DC プラグ L字）", new[] { CableConnectorType.None, CableConnectorType.DcPlugL } },
             };
             foreach (KeyValuePair<string, CableConnectorType[]> pair in cases)
             {

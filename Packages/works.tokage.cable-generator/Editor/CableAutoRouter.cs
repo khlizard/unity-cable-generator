@@ -208,8 +208,12 @@ namespace TokageWorks
             public float distance;
             // 向きの差（度）。向き指定を使わない端では 0
             public float angle;
+            // 端子の回転の差（度）。向きを使うL字の端だけ。ほかは 0
+            public float rollAngle;
             /// <summary>端子がないか、端が端子に一致している</summary>
-            public bool Matches => terminal == null || (distance <= END_TOLERANCE && angle <= END_ANGLE_TOLERANCE);
+            public bool Matches => terminal == null || (distance <= END_TOLERANCE && angle <= END_ANGLE_TOLERANCE && rollAngle <= END_ANGLE_TOLERANCE);
+            /// <summary>形を残して端だけ寄せられる（L字の回転がずれていると、ケーブルの出る向きが変わるので作り直す）</summary>
+            public bool CanNudge => rollAngle <= END_ANGLE_TOLERANCE;
         }
 
         /// <summary>端と端子のずれを測る（data はワールド座標）。端子が null なら、ずれなし</summary>
@@ -221,6 +225,13 @@ namespace TokageWorks
             offset.distance = Vector3.Distance(cp.position, terminal.position);
             // つなぐ先に従う端は、向き指定の ON/OFF に関係なく、つなぐ先の向きを記録している
             offset.angle = cp.direction.sqrMagnitude > 1e-8f ? Vector3.Angle(cp.direction, terminal.forward) : 0f;
+            // L字は、端子の上がケーブルの出る向きになるので、回転の差も見る
+            if (cp.direction.sqrMagnitude > 1e-8f && CableConnectorBuilder.IsLShaped(data.settings.ResolvedConnector(isStart)))
+            {
+                float terminalRoll = CableConnectorBuilder.ComputeRoll(-terminal.forward, terminal.up);
+                float storedRoll = isStart ? data.settings.startConnectorRoll : data.settings.endConnectorRoll;
+                offset.rollAngle = Mathf.Abs(Mathf.DeltaAngle(storedRoll, terminalRoll));
+            }
             return offset;
         }
 
@@ -303,6 +314,7 @@ namespace TokageWorks
             public string Label => cable != null ? cable.name : "(null)";
             public float MaxDistance => Mathf.Max(start.distance, end.distance);
             public float MaxAngle => Mathf.Max(start.angle, end.angle);
+            public bool CanNudge => start.CanNudge && end.CanNudge;
             /// <summary>実行の前に、人に確かめるべき変更か（形を作り直す、または端が 1 cm 以上動く）</summary>
             public bool NeedsConfirm => kind == RegenerateKind.Rebuild || (kind == RegenerateKind.Nudge && MaxDistance >= CONFIRM_DISTANCE);
 
@@ -328,6 +340,7 @@ namespace TokageWorks
                     parts.Add(offset.distance >= 0.01f ? $"{name}が {offset.distance * 100f:0} cm 動きます" : $"{name}が {offset.distance * 1000f:0.#} mm 動きます");
                 }
                 if (offset.angle > END_ANGLE_TOLERANCE) parts.Add($"{name}の向きが {offset.angle:0} 度変わります");
+                if (offset.rollAngle > END_ANGLE_TOLERANCE) parts.Add($"{name}の端子の回転が {offset.rollAngle:0} 度変わります");
             }
         }
 
@@ -405,7 +418,7 @@ namespace TokageWorks
                 foreach (bool pinned in asset.userPinned) plan.handEdited |= pinned;
             }
             if (plan.start.Matches && plan.end.Matches) plan.kind = RegenerateKind.Unchanged;
-            else if (asset.HasShape && plan.MaxDistance <= NUDGE_DISTANCE && plan.MaxAngle <= NUDGE_ANGLE) plan.kind = RegenerateKind.Nudge;
+            else if (asset.HasShape && plan.MaxDistance <= NUDGE_DISTANCE && plan.MaxAngle <= NUDGE_ANGLE && plan.CanNudge) plan.kind = RegenerateKind.Nudge;
             else plan.kind = RegenerateKind.Rebuild;
             return plan;
         }

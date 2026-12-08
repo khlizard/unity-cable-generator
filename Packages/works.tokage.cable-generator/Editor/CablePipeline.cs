@@ -82,7 +82,19 @@ namespace TokageWorks
             if (!data.HasShape) return reuse;
             CableMeshOptions options = data.settings.ToMeshOptions();
             options.generateUv2 = forBake && data.settings.generateLightmapUv;
+            // L字の端子は、向き指定を使っている端だけ、機材へ挿す向き（向きの逆）を渡す
+            options.startInsertAxis = InsertAxisFor(data, true);
+            options.endInsertAxis = InsertAxisFor(data, false);
             return CableMeshBuilder.Build(data.positions, data.positions.Length, options, reuse, out stats);
+        }
+
+        /// <summary>L字の端子で、向き指定を使っている端の、機材へ挿す向き。それ以外はゼロ</summary>
+        private static Vector3 InsertAxisFor(CableData data, bool isStart)
+        {
+            if (!CableConnectorBuilder.IsLShaped(data.settings.ResolvedConnector(isStart))) return Vector3.zero;
+            if (!CableShapeInitializer.DirectionUsed(data.settings, data.controlPoints, isStart)) return Vector3.zero;
+            CableControlPoint cp = isStart ? data.controlPoints[0] : data.controlPoints[data.controlPoints.Count - 1];
+            return -cp.direction.normalized;
         }
 
         private static readonly System.Collections.Generic.List<Material> customMaterials = new System.Collections.Generic.List<Material>();

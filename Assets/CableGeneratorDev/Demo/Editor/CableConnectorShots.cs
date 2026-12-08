@@ -37,6 +37,8 @@ namespace TokageWorks
             public float coilPitch = 0f;
             public float coilStraight = 0.05f;
             public float wireRadius = 0f;
+            // L字の端子を、機材の面（+X へ挿す）に挿した形で撮る。ケーブルは回転（roll）で決まる向きへ出る
+            public bool insertL = false;
         }
 
         private const float FIELD_OF_VIEW = 18f;
@@ -68,7 +70,9 @@ namespace TokageWorks
                 case CableConnectorType.UsbB: return 0.0020f;
                 case CableConnectorType.UsbC:
                 case CableConnectorType.MiniPhone:
-                case CableConnectorType.DcPlug: return 0.0018f;
+                case CableConnectorType.MiniPhoneL:
+                case CableConnectorType.DcPlug:
+                case CableConnectorType.DcPlugL: return 0.0018f;
                 case CableConnectorType.AcPlug2P:
                 case CableConnectorType.IecC13:
                 case CableConnectorType.IecC14: return 0.0035f;
@@ -148,16 +152,35 @@ namespace TokageWorks
                 var points = new List<Vector3>();
                 const int COUNT = 48;
                 const float LENGTH = 0.9f;
-                for (int i = 0; i <= COUNT; i++)
+                Vector3 insertAxis = Vector3.zero;
+                if (shot.insertL && CableConnectorBuilder.IsLShaped(type))
                 {
-                    float t = 1f - (float)i / COUNT;
-                    points.Add(new Vector3(-LENGTH * t, 0f, shot.bend * t * t));
+                    // 端点（機材の面）は原点、挿す向きは +X。角から出る向きへまっすぐ伸ばし、先は奥へ曲げる
+                    insertAxis = Vector3.right;
+                    float h = CableConnectorBuilder.GetSeatLength(type, 1f, radius);
+                    Vector3 corner = -insertAxis * h;
+                    Vector3 exit = CableConnectorBuilder.LExitDirection(insertAxis, shot.roll);
+                    for (int i = 0; i <= COUNT; i++)
+                    {
+                        float t = 1f - (float)i / COUNT;
+                        points.Add(corner + exit * (LENGTH * 0.6f * t) - insertAxis * (shot.bend * t * t));
+                    }
+                    points.Add(Vector3.zero);
+                }
+                else
+                {
+                    for (int i = 0; i <= COUNT; i++)
+                    {
+                        float t = 1f - (float)i / COUNT;
+                        points.Add(new Vector3(-LENGTH * t, 0f, shot.bend * t * t));
+                    }
                 }
                 var options = new CableMeshOptions
                 {
                     radius = radius, radialSegments = 20, sampleSpacing = 0f, simplifyTolerance = 0f, capRings = 0,
                     startConnector = CableConnectorType.None, endConnector = type, connectorScale = 1f,
                     endConnectorRoll = shot.roll,
+                    endInsertAxis = insertAxis,
                     coilRadius = shot.coilOuterRadius > radius ? shot.coilOuterRadius - radius : 0f,
                     coilPitch = shot.coilPitch, coilStraightLength = shot.coilStraight, coilPointsPerTurn = 6, coilRadialSegments = 8,
                 };

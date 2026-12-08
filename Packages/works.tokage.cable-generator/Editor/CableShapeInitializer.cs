@@ -164,6 +164,25 @@ namespace TokageWorks
             return DirectionShortage(settings, cps, settings.cableLength / settings.SegmentCount);
         }
 
+        /// <summary>
+        /// 端の向き指定を、生成が実際に使うか（BuildSpans と同じ判定）。向き指定が ON で向きがあり、余長が足りているときだけ true。
+        /// </summary>
+        public static bool DirectionUsed(CableSettings settings, List<CableControlPoint> cps, bool isStart)
+        {
+            if (cps == null || cps.Count < 2) return false;
+            return DirectionUsed(settings, cps, isStart, settings.cableLength / settings.SegmentCount);
+        }
+
+        private static bool DirectionUsed(CableSettings settings, List<CableControlPoint> cps, bool isStart, float segLen)
+        {
+            CableControlPoint cp = isStart ? cps[0] : cps[cps.Count - 1];
+            if (!cp.useDirection || cp.direction.sqrMagnitude <= 1e-8f) return false;
+            float free = settings.cableLength - RequiredLength(cps, settings);
+            float reserve = Mathf.Max(PlugLength(settings, true, segLen),
+                PlugLength(settings, false, segLen)) * DIRECTION_RESERVE_FACTOR;
+            return free > reserve;
+        }
+
         private static float DirectionShortage(CableSettings settings, List<CableControlPoint> cps, float segLen)
         {
             int last = cps.Count - 1;
@@ -282,23 +301,46 @@ namespace TokageWorks
             // 端子を付ける端は、端子の長さぶんまでまっすぐにする（端子の根元でケーブルが折れて見えないように）
             float startPlugLength = PlugLength(settings, true, segLen);
             float endPlugLength = PlugLength(settings, false, segLen);
-            // 向き指定の区間で全長を使い切らないようにする
-            float free = settings.cableLength - RequiredLength(cps, settings);
-            float reserve = Mathf.Max(startPlugLength, endPlugLength) * DIRECTION_RESERVE_FACTOR;
-            bool startPlug = cps[0].useDirection && cps[0].direction.sqrMagnitude > 1e-8f && free > reserve;
-            bool endPlug = cps[last].useDirection && cps[last].direction.sqrMagnitude > 1e-8f && free > reserve;
+            // 向き指定の区間で全長を使い切らないようにする（DirectionUsed が余長を見る）
+            bool startPlug = DirectionUsed(settings, cps, true, segLen);
+            bool endPlug = DirectionUsed(settings, cps, false, segLen);
             directionShortage = DirectionShortage(settings, cps, segLen);
 
             Vector3 startPos = cps[0].position;
             Vector3 endPos = cps[last].position;
             Vector3 cursor = startPos;
+            Vector3 tail = endPos;
             if (startPlug)
             {
-                Vector3 p = startPos + cps[0].direction.normalized * startPlugLength;
-                spans.Add(new Span { a = startPos, b = p, rigid = true });
-                cursor = p;
+                if (CableConnectorBuilder.IsLShaped(settings.ResolvedConnector(true)))
+                {
+                    // L字は、端点から角まで挿す向きの逆へ進み、そこで直角に曲がって、ケーブルが出る向きへ進む
+                    List<Vector3> path = LPlugPath(settings, true, startPos, cps[0].direction.normalized, startPlugLength);
+                    cursor = path[path.Count - 1];
+                    spans.Add(new Span { a = startPos, b = cursor, rigid = true, fixedPath = path });
+                }
+                else
+                {
+                    Vector3 p = startPos + cps[0].direction.normalized * startPlugLength;
+                    spans.Add(new Span { a = startPos, b = p, rigid = true });
+                    cursor = p;
+                }
             }
-            Vector3 tail = endPlug ? endPos + cps[last].direction.normalized * endPlugLength : endPos;
+            List<Vector3> endPath = null;
+            if (endPlug)
+            {
+                if (CableConnectorBuilder.IsLShaped(settings.ResolvedConnector(false)))
+                {
+                    // 端点から出る向きの順の経路を作り、向きを逆にしてケーブル側からたどる
+                    endPath = LPlugPath(settings, false, endPos, cps[last].direction.normalized, endPlugLength);
+                    endPath.Reverse();
+                    tail = endPath[0];
+                }
+                else
+                {
+                    tail = endPos + cps[last].direction.normalized * endPlugLength;
+                }
+            }
 
             var current = new Span { a = cursor };
             for (int i = 1; i <= last; i++)
@@ -328,18 +370,37 @@ namespace TokageWorks
                     current.guides.Add(cps[i].position);
                 }
             }
-            if (endPlug) spans.Add(new Span { a = tail, b = endPos, rigid = true });
+            if (endPlug) spans.Add(new Span { a = tail, b = endPos, rigid = true, fixedPath = endPath });
             return spans;
+        }
+
+        /// <summary>
+        /// L字の端子の端の、まっすぐに保つ経路（端点から始まる）。端点から角まで direction へ進み、
+        /// そこで曲がって、ケーブルが出る向き（Scene ビューの黄色い線）へ plugLength まで進む
+        /// </summary>
+        private static List<Vector3> LPlugPath(CableSettings settings, bool isStart, Vector3 endpoint, Vector3 direction, float plugLength)
+        {
+            float seat = settings.ConnectorSeatLength(isStart);
+            Vector3 corner = endpoint + direction * seat;
+            Vector3 exit = CableConnectorBuilder.LExitDirection(-direction, isStart ? settings.startConnectorRoll : settings.endConnectorRoll);
+            return new List<Vector3> { endpoint, corner, corner + exit * (plugLength - seat) };
         }
 
         /// <summary>向き指定の端で、まっすぐに保つ長さ（セグメント長の整数倍）</summary>
         private static float PlugLength(CableSettings settings, bool isStart, float segLen)
         {
             float length = PLUG_LENGTH_DIAMETERS * settings.diameter;
-            if (settings.ResolvedConnector(isStart) != CableConnectorType.None)
+            CableConnectorType connector = settings.ResolvedConnector(isStart);
+            if (connector != CableConnectorType.None)
             {
                 float seat = settings.ConnectorSeatLength(isStart);
                 length = Mathf.Max(length, seat + settings.diameter);
+                // L字は、角まで（seat）と、腕の長さと、ケーブルの太さぶんまっすぐにする
+                if (CableConnectorBuilder.IsLShaped(connector))
+                {
+                    float arm = CableConnectorBuilder.GetLArmLength(connector, settings.connectorScale, settings.WireRadius);
+                    length = Mathf.Max(length, seat + arm + settings.diameter);
+                }
             }
             return Mathf.Max(1, Mathf.CeilToInt(length / segLen - 1e-4f)) * segLen;
         }

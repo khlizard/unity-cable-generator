@@ -24,6 +24,8 @@ namespace TokageWorks
         public float connectorScale;                // 端子の倍率（0 以下は 1 とみなす）
         public float startConnectorRoll;            // 始点側の端子の、軸まわりの回転（度）
         public float endConnectorRoll;              // 終点側の端子の、軸まわりの回転（度）
+        public Vector3 startInsertAxis;             // 始点側のL字の端子を、機材へ挿す向き。ゼロなら向き指定を使わない（L字以外では使わない）
+        public Vector3 endInsertAxis;               // 終点側のL字の端子を、機材へ挿す向き。ゼロなら向き指定を使わない（L字以外では使わない）
         public CableConnectorDefinition startCustomConnector;   // 始点側が「登録した端子」のときの定義
         public CableConnectorDefinition endCustomConnector;     // 終点側が「登録した端子」のときの定義
         // カール（らせん）。coilRadius が 0 ならカールしない。radius は線の半径として使う
@@ -164,6 +166,10 @@ namespace TokageWorks
             float connectorScale = options.connectorScale > 0f ? options.connectorScale : 1f;
             Vector3 startPoint = centerBuffer[0];
             Vector3 endPoint = centerBuffer[n - 1];
+            // L字の端子は、角の位置と、頭の向き・回転をここで決める
+            bool startL = false, endL = false;
+            Vector3 startCorner = Vector3.zero, startAxis = Vector3.zero, endCorner = Vector3.zero, endAxis = Vector3.zero;
+            float startRoll = options.startConnectorRoll, endRoll = options.endConnectorRoll;
             float startTrim = CableConnectorBuilder.GetTrimLength(startConnector, options.startCustomConnector, connectorScale, radius);
             float endTrim = CableConnectorBuilder.GetTrimLength(endConnector, options.endCustomConnector, connectorScale, radius);
             if (startTrim + endTrim > 0f)
@@ -178,11 +184,32 @@ namespace TokageWorks
                 }
                 else
                 {
-                    if (startConnector != CableConnectorType.None) TrimStart(centerBuffer, startTrim);
+                    if (startConnector != CableConnectorType.None)
+                    {
+                        startL = CableConnectorBuilder.IsLShaped(startConnector);
+                        if (startL)
+                        {
+                            TrimLShaped(centerBuffer, startConnector, connectorScale, radius, startPoint, options.startInsertAxis,
+                                options.startConnectorRoll, startTrim, out startCorner, out startAxis, out startRoll);
+                        }
+                        else
+                        {
+                            TrimStart(centerBuffer, startTrim);
+                        }
+                    }
                     if (endConnector != CableConnectorType.None)
                     {
                         centerBuffer.Reverse();
-                        TrimStart(centerBuffer, endTrim);
+                        endL = CableConnectorBuilder.IsLShaped(endConnector);
+                        if (endL)
+                        {
+                            TrimLShaped(centerBuffer, endConnector, connectorScale, radius, endPoint, options.endInsertAxis,
+                                options.endConnectorRoll, endTrim, out endCorner, out endAxis, out endRoll);
+                        }
+                        else
+                        {
+                            TrimStart(centerBuffer, endTrim);
+                        }
                         centerBuffer.Reverse();
                     }
                     n = centerBuffer.Count;
@@ -268,6 +295,12 @@ namespace TokageWorks
             {
                 AddCap(centerBuffer[0], -tangentFrames[0], normalFrames[0], radius, radial, capRings, capHeight, true);
             }
+            else if (startL)
+            {
+                CableConnectorBuilder.Append(startConnector, vertexBuffer, normalBuffer, tangentBuffer, uvBuffer, connectorTriangleBuffer,
+                    startCorner, startAxis, radius, connectorScale, startRoll);
+                stats.connectorCount++;
+            }
             else
             {
                 AddConnector(startConnector, options.startCustomConnector, centerBuffer[0], startPoint, -tangentFrames[0], radius,
@@ -277,6 +310,12 @@ namespace TokageWorks
             if (endConnector == CableConnectorType.None)
             {
                 AddCap(centerBuffer[n - 1], tangentFrames[n - 1], normalFrames[n - 1], radius, radial, capRings, capHeight, false);
+            }
+            else if (endL)
+            {
+                CableConnectorBuilder.Append(endConnector, vertexBuffer, normalBuffer, tangentBuffer, uvBuffer, connectorTriangleBuffer,
+                    endCorner, endAxis, radius, connectorScale, endRoll);
+                stats.connectorCount++;
             }
             else
             {
@@ -410,6 +449,61 @@ namespace TokageWorks
             Vector3 cut = Vector3.Lerp(pts[index], pts[index + 1], t);
             if (index > 0) pts.RemoveRange(0, index);
             pts[0] = cut;
+        }
+
+        /// <summary>
+        /// L字の端子の端を切り詰める。pts[0] が端点（先頭が端になるよう、終点側は反転して渡す）。
+        /// insertAxis（機材へ挿す向き）があれば、角から出る向きの線の上でケーブルを切る。
+        /// なければ（床に寝かせた端）、弧の長さ trim で切り、頭が水平になるよう向きと回転を決める。
+        /// corner は端子の角、axis は頭の向き、rollOut は端子に渡す回転（度）
+        /// </summary>
+        private static void TrimLShaped(List<Vector3> pts, CableConnectorType type, float scale, float radius, Vector3 endpoint,
+            Vector3 insertAxis, float roll, float trim, out Vector3 corner, out Vector3 axis, out float rollOut)
+        {
+            // 切る前の、端から外へ向かう接線
+            Vector3 outward = pts.Count >= 2 ? SafeNormalize(pts[0] - pts[1], Vector3.right) : Vector3.right;
+            if (insertAxis.sqrMagnitude > 1e-8f)
+            {
+                Vector3 a = insertAxis.normalized;
+                Vector3 c = endpoint - a * CableConnectorBuilder.GetSeatLength(type, scale, radius);
+                Vector3 exit = CableConnectorBuilder.LExitDirection(a, roll);
+                if (TrimAlongExitLine(pts, c, exit, trim))
+                {
+                    corner = c;
+                    axis = a;
+                    rollOut = roll;
+                    return;
+                }
+            }
+            TrimStart(pts, trim);
+            corner = endpoint;
+            Vector3 cableDirection = SafeNormalize(pts[0] - corner, -outward);
+            axis = CableConnectorBuilder.LLyingAxis(cableDirection, roll);
+            rollOut = CableConnectorBuilder.ComputeRoll(axis, cableDirection);
+        }
+
+        /// <summary>
+        /// 端（pts[0]）から進み、角 corner から exit の向きへ trim だけ離れた点（exit の向きの成分がはじめて trim に届く所）で切る。
+        /// その点が新しい端になる。届かなければ何も変えずに false
+        /// </summary>
+        private static bool TrimAlongExitLine(List<Vector3> pts, Vector3 corner, Vector3 exit, float trim)
+        {
+            int count = pts.Count;
+            float previous = Vector3.Dot(pts[0] - corner, exit);
+            for (int i = 0; i + 1 < count; i++)
+            {
+                float next = Vector3.Dot(pts[i + 1] - corner, exit);
+                if (previous < trim && next >= trim)
+                {
+                    if (i > 0) pts.RemoveRange(0, i);
+                    pts[0] = corner + exit * trim;
+                    // 次の点とほぼ同じ位置なら、重ならないよう次の点を外す（最後の 1 区間は残す）
+                    if (pts.Count > 2 && (pts[1] - pts[0]).sqrMagnitude < 1e-10f) pts.RemoveAt(1);
+                    return true;
+                }
+                previous = next;
+            }
+            return false;
         }
 
         /// <summary>
