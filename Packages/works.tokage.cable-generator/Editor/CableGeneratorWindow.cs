@@ -413,7 +413,7 @@ namespace TokageWorks
         /// <summary>「やめる」。変えたものがあれば、捨ててよいか確かめる</summary>
         private void Cancel()
         {
-            if (changed && !EditorUtility.DisplayDialog("やめる", "保存していない変更を捨てます。", "捨てる", "戻る")) return;
+            if (changed && !EditorUtility.DisplayDialog("やめる", "変更を保存していません。保存せずにやめますか？", "保存せずにやめる", "戻る")) return;
             ShowMessage(null, MessageType.None);
             ExitToIdle();
         }
