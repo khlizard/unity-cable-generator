@@ -22,10 +22,10 @@ namespace TokageWorks
         public const string PLAYER = "Player";
         public const string STRIP = "PowerStrip";
         // つなぐ先の名前
-        public const string PORT_PLAYER_OUT = "Port_Player_Out";
-        public const string PORT_MIXER_IN = "Port_Mixer_In";
-        public const string PORT_MIXER_POWER = "Port_Mixer_Power";
-        public const string PORT_STRIP = "Port_Strip_1";
+        public const string PORT_PLAYER_OUT = "Port_Player_RCA_Out";
+        public const string PORT_MIXER_IN = "Port_Mixer_RCA_In";
+        public const string PORT_MIXER_POWER = "Port_Mixer_Power_Inlet";
+        public const string PORT_STRIP = "Port_Strip_Outlet1";
 
         // 照明スタンド（巻きつけのカットだけで使う。ほかのカットに映らないよう、シーンでは非表示にしてある）
         public const string STAND = "LightStand";
@@ -109,7 +109,7 @@ namespace TokageWorks
             Jack(mixer, new Vector3(-0.26f, 0.785f, 0.13f), white);
             Port(PORT_MIXER_IN, mixer, new Vector3(-0.44f, 0.795f, 0.13f), Quaternion.identity);
             Port(PORT_MIXER_POWER, mixer, new Vector3(-0.26f, 0.785f, 0.13f), Quaternion.identity);
-            Port("Port_Mixer_In2", mixer, new Vector3(-0.41f, 0.795f, 0.13f), Quaternion.identity);
+            Port("Port_Mixer_RCA_In2", mixer, new Vector3(-0.41f, 0.795f, 0.13f), Quaternion.identity);
 
             GameObject player = Box(PLAYER, new Vector3(0.34f, 0.80f, -0.04f), new Vector3(0.42f, 0.12f, 0.34f), gearSilver, null);
             Decor("RearPanel", player, new Vector3(0.34f, 0.80f, 0.1305f), new Vector3(0.38f, 0.09f, 0.002f), panel);
@@ -117,7 +117,7 @@ namespace TokageWorks
             Jack(player, new Vector3(0.46f, 0.805f, 0.13f), jack);
             Jack(player, new Vector3(0.43f, 0.805f, 0.13f), jack);
             Port(PORT_PLAYER_OUT, player, new Vector3(0.46f, 0.805f, 0.13f), Quaternion.identity);
-            Port("Port_Player_Out2", player, new Vector3(0.43f, 0.805f, 0.13f), Quaternion.identity);
+            Port("Port_Player_RCA_Out2", player, new Vector3(0.43f, 0.805f, 0.13f), Quaternion.identity);
 
             // 床の電源タップ（差し込み口は上向き）
             GameObject strip = Box(STRIP, new Vector3(0.45f, 0.02f, 0.95f), new Vector3(0.32f, 0.04f, 0.07f), white, null);
@@ -130,7 +130,7 @@ namespace TokageWorks
             // 残りの差し込み口にも目印を置く（どこをクリックしても、つなぐ先に入るように）
             for (int i = 1; i < 4; i++)
             {
-                Port("Port_Strip_" + (i + 1), strip, new Vector3(0.34f + i * 0.07f, 0.04f, 0.95f), Quaternion.Euler(-90f, 0f, 0f));
+                Port("Port_Strip_Outlet" + (i + 1), strip, new Vector3(0.34f + i * 0.07f, 0.04f, 0.95f), Quaternion.Euler(-90f, 0f, 0f));
             }
 
             // 飾り（スピーカーに見立てた箱）
@@ -152,7 +152,7 @@ namespace TokageWorks
             Rod("Foot", STAND_POSITION, STAND_POSITION + Vector3.up * 0.04f, 0.022f, gearDark, stand.transform, false);
             GameObject head = Box("Stand_Light", STAND_POSITION + new Vector3(0f, 1.78f, 0f), new Vector3(0.24f, 0.16f, 0.14f), gearDark, stand.transform);
             Decor("Inlet", head, STAND_INLET + new Vector3(0f, 0f, 0.0005f), new Vector3(0.03f, 0.025f, 0.002f), white);
-            Port("Port_Light_In", head, STAND_INLET, Quaternion.identity);
+            Port("Port_Light_Inlet", head, STAND_INLET, Quaternion.identity);
             Decor("Lens", head, STAND_POSITION + new Vector3(0f, 1.78f, -0.0705f), new Vector3(0.20f, 0.12f, 0.002f), white);
             stand.SetActive(false);
 
