@@ -110,6 +110,12 @@ namespace TokageWorks
             // ツールのマテリアルは設定の色のものに取り替える（独自のマテリアルはそのまま）
             Material cable = CableMaterialLibrary.ResolveCable(data.material, s.color);
             if (mesh == null || mesh.subMeshCount < 2) return new[] { cable };
+            if (s.TripleCordActive)
+            {
+                int cordSubmeshes, connectorSubmeshes;
+                CableMeshBuilder.GetTripleLayout(s.tripleColorCords, s.HasConnector, out cordSubmeshes, out connectorSubmeshes);
+                if (mesh.subMeshCount == cordSubmeshes + connectorSubmeshes) return GetTripleMaterials(data, cable, cordSubmeshes, connectorSubmeshes);
+            }
             bool hasBuiltin;
             CableMeshBuilder.GetConnectorLayout(s.startConnector, s.startCustomConnector, s.endConnector, s.endCustomConnector,
                 out hasBuiltin, customMaterials);
@@ -130,6 +136,26 @@ namespace TokageWorks
                 customMaterials.Clear();
             }
             return GetMaterials(data, cable, hasBuiltin, mesh.subMeshCount);
+        }
+
+        private static readonly CableColor[] TRIPLE_CABLE_COLORS = { CableColor.Yellow, CableColor.White, CableColor.Red };
+        private static readonly CableConnectorColor[] TRIPLE_RING_COLORS = { CableConnectorColor.Yellow, CableConnectorColor.White, CableConnectorColor.Red };
+
+        /// <summary>3 本並びのマテリアル。[線（黄・白・赤、または 1 つ）, 端子（黄・白・赤）]（CableMeshBuilder.GetTripleLayout と同じ並び）</summary>
+        private static Material[] GetTripleMaterials(CableData data, Material cable, int cordSubmeshes, int connectorSubmeshes)
+        {
+            CableSettings s = data.settings;
+            var result = new Material[cordSubmeshes + connectorSubmeshes];
+            for (int i = 0; i < cordSubmeshes; i++)
+            {
+                result[i] = s.tripleColorCords ? CableMaterialLibrary.ResolveCable(data.material, TRIPLE_CABLE_COLORS[i]) : cable;
+            }
+            for (int i = 0; i < connectorSubmeshes; i++)
+            {
+                CableColor body = s.tripleColorCords ? TRIPLE_CABLE_COLORS[i] : s.color;
+                result[cordSubmeshes + i] = CableMaterialLibrary.ResolveConnector(data.connectorMaterial, TRIPLE_RING_COLORS[i], body);
+            }
+            return result;
         }
 
         /// <summary>[ケーブル, 同梱の端子, 登録した端子…] を count 個に並べる（customMaterials は呼ぶ前に埋めておく）</summary>

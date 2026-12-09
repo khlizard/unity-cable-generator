@@ -221,6 +221,7 @@ namespace TokageWorks
                 typeIndex = 0;
             }
             DrawCoil();
+            DrawTripleCord();
             // 硬さとマテリアルは種類と色で決まるので、かんたんでは出さない
             if (detailed)
             {
@@ -263,6 +264,17 @@ namespace TokageWorks
                 Mark(Change.Mesh);
             }
             EditorGUILayout.LabelField(" ", "「直径」がカールの外側の太さになります。間隔を広げると、伸びたカールになります。", EditorStyles.wordWrappedMiniLabel);
+        }
+
+        /// <summary>3 本並びの ON/OFF。細かい値は「5 メッシュ」に置く</summary>
+        private void DrawTripleCord()
+        {
+            Field("settings.tripleCord", "3 本並び", Change.Mesh);
+            CableGuiProbe.Mark("tripleCord");
+            if (working.settings.tripleCord && !working.settings.TripleCordActive)
+            {
+                EditorGUILayout.HelpBox("3 本並びは、カールと、L字・登録した端子とは一緒に使えません", MessageType.Info);
+            }
         }
 
         /// <summary>色の見本を並べて、押して選ぶ（ドロップダウンより一目で分かる）</summary>
@@ -872,6 +884,12 @@ namespace TokageWorks
                 {
                     EditorGUILayout.LabelField(" ", $"実際に使う間隔は {effective * 1000f:0.0} mm です（折れの上限を使うため）。", EditorStyles.wordWrappedMiniLabel);
                 }
+            }
+            if (s.tripleCord)
+            {
+                Field("settings.tripleSplitLength", "分かれる長さ (m)", Change.Mesh);
+                Field("settings.tripleJackPitch", "差し込み口の間隔 (m)", Change.Mesh);
+                Field("settings.tripleColorCords", "線を色分けする", Change.Mesh);
             }
             // キャップは、端子のない端にだけ付く
             if (s.ResolvedConnector(true) == CableConnectorType.None || s.ResolvedConnector(false) == CableConnectorType.None)

@@ -45,6 +45,10 @@ namespace TokageWorks
         public string endCustomConnector;
         // CableColor の名前（Black、White、Gray、Red、Blue、Yellow、Green）。ケーブルと端子の胴の色。空なら黒（前に作ったケーブルを作り直すときは、その色のまま）
         public string color;
+        // true なら 3 本並び（黄・白・赤の AV ケーブル）にする。RCA の端子に使う。false ならプリセットのまま
+        public bool tripleCord;
+        // 3 本並びの、端の端子の間隔 (m)。0 ならプリセットのまま
+        public float tripleJackPitch;
     }
 
     /// <summary>
@@ -829,59 +833,67 @@ namespace TokageWorks
             bool ok = false;
             try
             {
-                CableSettings s = data.settings;
-                // プリセット → 個別の上書きの順
-                if (!string.IsNullOrEmpty(c.preset))
+                CableSettings s;
+                if (existing != null)
                 {
-                    CablePresets.Preset found = CablePresets.Find(c.preset);
-                    if (found == null)
+                    // 作り直すときは、前に作ったときの設定（太さ・硬さ・端子・色など）をそのまま使い、経路と長さだけ決め直す。
+                    // プリセットは作るときに読み込むだけ。ツールの更新でプリセットの中身が変わっても、作ったケーブルは変わらない
+                    data.settings = existing.settings.Clone();
+                    s = data.settings;
+                }
+                else
+                {
+                    s = data.settings;
+                    // プリセット → 個別の上書きの順
+                    if (!string.IsNullOrEmpty(c.preset))
                     {
-                        message = "プリセットが見つかりません: " + c.preset;
-                        return null;
+                        CablePresets.Preset found = CablePresets.Find(c.preset);
+                        if (found == null)
+                        {
+                            message = "プリセットが見つかりません: " + c.preset;
+                            return null;
+                        }
+                        found.Apply(s);
                     }
-                    found.Apply(s);
-                }
-                s.seed = c.seed;
-                if (c.diameter > 0f) s.diameter = c.diameter;
-                CableConnectorType type;
-                if (!string.IsNullOrEmpty(c.startConnector))
-                {
-                    if (Enum.TryParse(c.startConnector, true, out type)) s.startConnector = type;
-                    else warnings.Add("startConnector を読めません: " + c.startConnector);
-                }
-                if (!string.IsNullOrEmpty(c.endConnector))
-                {
-                    if (Enum.TryParse(c.endConnector, true, out type)) s.endConnector = type;
-                    else warnings.Add("endConnector を読めません: " + c.endConnector);
-                }
-                if (!string.IsNullOrEmpty(c.startCustomConnector))
-                {
-                    CableConnectorDefinition definition = CableConnectorDefinition.Load(c.startCustomConnector);
-                    if (definition != null) { s.startConnector = CableConnectorType.Custom; s.startCustomConnector = definition; }
-                    else warnings.Add("startCustomConnector が見つかりません: " + c.startCustomConnector);
-                }
-                if (!string.IsNullOrEmpty(c.endCustomConnector))
-                {
-                    CableConnectorDefinition definition = CableConnectorDefinition.Load(c.endCustomConnector);
-                    if (definition != null) { s.endConnector = CableConnectorType.Custom; s.endCustomConnector = definition; }
-                    else warnings.Add("endCustomConnector が見つかりません: " + c.endCustomConnector);
-                }
-                if (!string.IsNullOrEmpty(c.connectorColor))
-                {
-                    CableConnectorColor color;
-                    if (Enum.TryParse(c.connectorColor, true, out color)) s.connectorColor = color;
-                    else warnings.Add("connectorColor を読めません: " + c.connectorColor);
-                }
-                if (!string.IsNullOrEmpty(c.color))
-                {
-                    CableColor color;
-                    if (Enum.TryParse(c.color, true, out color) && Enum.IsDefined(typeof(CableColor), color)) s.color = color;
-                    else warnings.Add("color を読めません: " + c.color);
-                }
-                else if (existing != null)
-                {
-                    // 指定が無ければ、作り直す前の色のまま
-                    s.color = existing.settings.color;
+                    s.seed = c.seed;
+                    if (c.diameter > 0f) s.diameter = c.diameter;
+                    CableConnectorType type;
+                    if (!string.IsNullOrEmpty(c.startConnector))
+                    {
+                        if (Enum.TryParse(c.startConnector, true, out type)) s.startConnector = type;
+                        else warnings.Add("startConnector を読めません: " + c.startConnector);
+                    }
+                    if (!string.IsNullOrEmpty(c.endConnector))
+                    {
+                        if (Enum.TryParse(c.endConnector, true, out type)) s.endConnector = type;
+                        else warnings.Add("endConnector を読めません: " + c.endConnector);
+                    }
+                    if (!string.IsNullOrEmpty(c.startCustomConnector))
+                    {
+                        CableConnectorDefinition definition = CableConnectorDefinition.Load(c.startCustomConnector);
+                        if (definition != null) { s.startConnector = CableConnectorType.Custom; s.startCustomConnector = definition; }
+                        else warnings.Add("startCustomConnector が見つかりません: " + c.startCustomConnector);
+                    }
+                    if (!string.IsNullOrEmpty(c.endCustomConnector))
+                    {
+                        CableConnectorDefinition definition = CableConnectorDefinition.Load(c.endCustomConnector);
+                        if (definition != null) { s.endConnector = CableConnectorType.Custom; s.endCustomConnector = definition; }
+                        else warnings.Add("endCustomConnector が見つかりません: " + c.endCustomConnector);
+                    }
+                    if (!string.IsNullOrEmpty(c.connectorColor))
+                    {
+                        CableConnectorColor color;
+                        if (Enum.TryParse(c.connectorColor, true, out color)) s.connectorColor = color;
+                        else warnings.Add("connectorColor を読めません: " + c.connectorColor);
+                    }
+                    if (!string.IsNullOrEmpty(c.color))
+                    {
+                        CableColor color;
+                        if (Enum.TryParse(c.color, true, out color) && Enum.IsDefined(typeof(CableColor), color)) s.color = color;
+                        else warnings.Add("color を読めません: " + c.color);
+                    }
+                    if (c.tripleCord) s.tripleCord = true;
+                    if (c.tripleJackPitch > 0f) s.tripleJackPitch = c.tripleJackPitch;
                 }
                 s.Validate();
 

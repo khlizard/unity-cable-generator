@@ -48,6 +48,7 @@ Other buttons you will use often:
 | 棒に巻きつける / 棒を 2 か所クリックして追加 | Wrap around a pole: click the pole twice (where the wrap starts and ends) |
 | 色 | Color of the cable and plug bodies: black, white, gray, red, blue, yellow, green |
 | カール | Coiled cord, like headphone or guitar cables |
+| 3 本並び | Three cords side by side (yellow, white, red AV cable) that split into three plugs at each end |
 | ケーブルの出る向き（上・下・左・右） | Which way the cable leaves an L-shaped plug (DC, 3.5 mm mini) |
 | たるみ (%) | Slack: extra length added to the path, in percent |
 | 点をつまんで直す | Grab points on the cable and drag them |

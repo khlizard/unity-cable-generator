@@ -363,6 +363,18 @@ namespace TokageWorks
             return (reference - axis * Vector3.Dot(reference, axis)).normalized;
         }
 
+        /// <summary>
+        /// 3 本並びで、3 つの端子を並べる向き（黄 → 赤の向き）。端子の上（回転 roll を足した RollBaseUp）と軸に直交する。
+        /// </summary>
+        public static Vector3 TripleRowDirection(Vector3 axis, float roll)
+        {
+            if (axis.sqrMagnitude < 1e-12f) return Vector3.right;
+            axis = axis.normalized;
+            Vector3 up = Quaternion.AngleAxis(roll, axis) * RollBaseUp(axis);
+            Vector3 row = Vector3.Cross(up, axis);
+            return row.sqrMagnitude < 1e-12f ? Vector3.right : row.normalized;
+        }
+
         /// <summary>端子の上を up に向けるための回転（度）。axis は端子の軸（ケーブル側から先端へ向かう向き）。</summary>
         public static float ComputeRoll(Vector3 axis, Vector3 up)
         {

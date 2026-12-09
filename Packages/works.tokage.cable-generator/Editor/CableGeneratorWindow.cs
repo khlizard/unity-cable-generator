@@ -38,7 +38,7 @@ namespace TokageWorks
         [SerializeField] private string bakeName = CableAssetBaker.DEFAULT_NAME;
         [SerializeField] private bool autoGenerate = true;
         // 「種類」の選択。0 はカスタム、1 以上は CablePresets.TYPES の番号 + 1
-        // 初めは「電源ケーブル（標準）」（CableSettings の既定値と同じ中身）
+        // 初めは「電源ケーブル（標準）」。作業用のケーブルを作るときに、この種類を当てる
         [SerializeField] private int typeIndex = 1;
         // 種類のメニューで選んだ値（typeIndex と同じ数え方）。メニューは描画の外で閉じるので、次の描画で当てる。-1 は無し
         private int pickedType = -1;
@@ -164,6 +164,8 @@ namespace TokageWorks
                 working.hideFlags = HideFlags.DontSave;
                 working.name = "CableWorking";
                 working.autoLength = true;
+                // 種類の欄が最初に出す種類（typeIndex）の値を入れておく
+                if (typeIndex > 0 && typeIndex <= CablePresets.TYPES.Length) CablePresets.TYPES[typeIndex - 1].Apply(working.settings);
             }
             if (working.material == null) working.material = CableMaterialLibrary.GetCable(CableMaterialLibrary.Selected, working.settings.color);
             if (serializedWorking == null || serializedWorking.targetObject != working)

@@ -64,46 +64,55 @@ namespace TokageWorks
             s.coilStraightLength = defaults.coilStraightLength;
             s.coilPointsPerTurn = defaults.coilPointsPerTurn;
             s.coilRadialSegments = defaults.coilRadialSegments;
+            s.tripleCord = defaults.tripleCord;
+            s.tripleSplitLength = defaults.tripleSplitLength;
+            s.tripleJackPitch = defaults.tripleJackPitch;
+            s.tripleColorCords = defaults.tripleColorCords;
         }
-
-        private const string NOTE_BARE = "線だけ・端子なし";
 
         public static readonly Preset[] ALL =
         {
             new Preset
             {
-                name = "電源ケーブル（標準）", menuNote = NOTE_BARE,
+                name = "電源ケーブル（標準）", menuNote = "接地 2P → IEC C13",
                 apply = s =>
                 {
                     s.diameter = 0.008f; s.segmentLength = 0.02f; s.bendStiffness = 0.5f; s.shapeMemory = 0.6f;
                     s.meanderStrength = 0.55f; s.meanderWavelength = 0.9f; s.loopAmount = 0.3f; s.loopRadius = 0.12f; s.curlStrength = 0.25f;
+                    s.startConnector = CableConnectorType.AcPlug2PE; s.endConnector = CableConnectorType.IecC13;
                 },
             },
             new Preset
             {
-                name = "電源ケーブル（太・硬い）", menuNote = NOTE_BARE,
+                name = "電源ケーブル（太・硬い）", menuNote = "接地 2P → IEC C13",
                 apply = s =>
                 {
-                    s.diameter = 0.011f; s.segmentLength = 0.025f; s.bendStiffness = 0.75f; s.shapeMemory = 0.7f;
+                    // 1.0.0 では 11mm。IEC C13 の端子に入る太さ（9mm）にした
+                    s.diameter = 0.009f; s.segmentLength = 0.025f; s.bendStiffness = 0.75f; s.shapeMemory = 0.7f;
                     s.meanderStrength = 0.4f; s.meanderWavelength = 1.4f; s.loopAmount = 0.2f; s.loopRadius = 0.18f; s.curlStrength = 0.3f;
+                    s.startConnector = CableConnectorType.AcPlug2PE; s.endConnector = CableConnectorType.IecC13;
                 },
             },
             new Preset
             {
-                name = "マイク・音響ケーブル (XLR)", menuNote = NOTE_BARE,
+                name = "マイク・音響ケーブル (XLR)", menuNote = "XLR メス → フォーン",
                 apply = s =>
                 {
                     s.diameter = 0.006f; s.segmentLength = 0.018f; s.bendStiffness = 0.4f; s.shapeMemory = 0.65f;
                     s.meanderStrength = 0.6f; s.meanderWavelength = 0.8f; s.loopAmount = 0.4f; s.loopRadius = 0.11f; s.curlStrength = 0.4f;
+                    // XLR ケーブル（メス → オス）と同じ太さ・硬さなので、端子で分ける（マイクをミキサーやアンプのフォーンの口へ）
+                    s.startConnector = CableConnectorType.XlrFemale; s.endConnector = CableConnectorType.Phone;
                 },
             },
             new Preset
             {
-                name = "細いケーブル (USB・RCA)", menuNote = NOTE_BARE,
+                name = "細いケーブル (USB・RCA)", menuNote = "USB Type-A → Type-C",
                 apply = s =>
                 {
                     s.diameter = 0.004f; s.segmentLength = 0.012f; s.bendStiffness = 0.25f; s.shapeMemory = 0.5f;
                     s.meanderStrength = 0.7f; s.meanderWavelength = 0.45f; s.loopAmount = 0.35f; s.loopRadius = 0.06f; s.curlStrength = 0.35f;
+                    // USB ケーブル（Type-A → Type-B）と同じ太さ・硬さなので、端子で分ける（充電・スマホ用）
+                    s.startConnector = CableConnectorType.UsbA; s.endConnector = CableConnectorType.UsbC;
                 },
             },
             new Preset
@@ -178,14 +187,16 @@ namespace TokageWorks
             },
             new Preset
             {
-                name = "太い多芯ケーブル", menuNote = NOTE_BARE,
+                name = "太い多芯ケーブル", menuNote = "両端 スピコン",
                 apply = s =>
                 {
-                    s.diameter = 0.016f; s.segmentLength = 0.035f; s.bendStiffness = 0.9f; s.shapeMemory = 0.75f;
+                    // 多芯のスピーカーケーブル（バイアンプ用など）。1.0.0 では 16mm。スピコンの端子に入る太さ（15mm）にした
+                    s.diameter = 0.015f; s.segmentLength = 0.035f; s.bendStiffness = 0.9f; s.shapeMemory = 0.75f;
                     s.meanderStrength = 0.3f; s.meanderWavelength = 2.2f; s.loopAmount = 0.15f; s.loopRadius = 0.3f; s.curlStrength = 0.2f;
+                    s.startConnector = CableConnectorType.Speakon; s.endConnector = CableConnectorType.Speakon;
                 },
             },
-            // ここから下の種類は 1.0.1 で足した。記録した名前で引くので、前の種類の並びと名前は変えない
+            // ここから下の種類は 1.0.1 で足した。スクリプト（CableConnection.preset）が名前で呼ぶので名前は変えず、ウィンドウが番号で覚えているので並びも変えない
             new Preset
             {
                 name = "HDMI ケーブル（両端に端子）",
@@ -343,6 +354,17 @@ namespace TokageWorks
             },
             new Preset
             {
+                name = "AV ケーブル（3 色の RCA）",
+                apply = s =>
+                {
+                    s.diameter = 0.004f; s.segmentLength = 0.014f; s.bendStiffness = 0.3f; s.shapeMemory = 0.55f;
+                    s.meanderStrength = 0.65f; s.meanderWavelength = 0.5f; s.loopAmount = 0.35f; s.loopRadius = 0.07f; s.curlStrength = 0.35f;
+                    s.startConnector = CableConnectorType.Rca; s.endConnector = CableConnectorType.Rca;
+                    s.tripleCord = true; s.tripleSplitLength = 0.12f; s.tripleJackPitch = 0.016f; s.tripleColorCords = true;
+                },
+            },
+            new Preset
+            {
                 name = "置き方: きれいめ（ゆるい蛇行）", isStyle = true, shortName = "きれいめ", summary = "ゆるく蛇行",
                 apply = s => { s.meanderStrength = 0.3f; s.loopAmount = 0f; s.curlStrength = 0.1f; s.spreadWidth = 0.35f; s.gatherLoops = false; },
             },
@@ -367,7 +389,7 @@ namespace TokageWorks
         /// <summary>種類の一覧の分類（この順に並べる）。一覧が長いので、まず用途で選べるようにする</summary>
         public static readonly string[] CATEGORIES = { "音響", "映像・PC", "電源", "その他" };
 
-        // 種類の名前から分類へ。名前は保存したケーブルの記録に使うので、分類は名前の外に持つ
+        // 種類の名前から分類へ。名前はスクリプトが種類を呼ぶのに使うので、分類は名前の外に持つ
         private static readonly System.Collections.Generic.Dictionary<string, string> CATEGORY_OF =
             new System.Collections.Generic.Dictionary<string, string>
             {
@@ -380,6 +402,7 @@ namespace TokageWorks
                 { "ヘッドホンのカールコード（ミニプラグ）", "音響" },
                 { "ギターのカールシールド（フォーン）", "音響" },
                 { "細いケーブル (USB・RCA)", "映像・PC" },
+                { "AV ケーブル（3 色の RCA）", "映像・PC" },
                 { "USB ケーブル（Type-A → Type-B）", "映像・PC" },
                 { "HDMI ケーブル（両端に端子）", "映像・PC" },
                 { "USB Type-C ケーブル（両端に端子）", "映像・PC" },
@@ -397,7 +420,7 @@ namespace TokageWorks
                 { "AC アダプターのコード（DC プラグ）", "電源" },
                 { "AC アダプターのコード（DC プラグ L字）", "電源" },
                 { "DMX ケーブル（5 ピン メス → オス）", "その他" },
-                { "太い多芯ケーブル", "その他" },
+                { "太い多芯ケーブル", "音響" },
             };
 
         /// <summary>種類の分類。分類の無い種類（足し忘れ）は「その他」</summary>

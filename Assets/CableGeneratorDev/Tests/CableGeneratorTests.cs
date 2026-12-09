@@ -479,6 +479,190 @@ namespace TokageWorks
             };
         }
 
+        // ---------- 3 本並び ----------
+
+        private static CableMeshOptions TripleOptions(bool colorCords, CableConnectorType connector)
+        {
+            CableMeshOptions options = ConnectorOptions(connector, connector);
+            options.sampleSpacing = 0.01f;
+            options.tripleCord = true;
+            options.tripleSplitLength = 0.12f;
+            options.tripleJackPitch = 0.016f;
+            options.tripleColorCords = colorCords;
+            return options;
+        }
+
+        private static readonly Vector3[] TRIPLE_STRAIGHT = { Vector3.zero, new Vector3(0.25f, 0, 0), new Vector3(0.5f, 0, 0) };
+
+        [Test]
+        public void Triple_Submeshes_FollowColorCordsSetting()
+        {
+            CableMeshStats stats;
+            Mesh colored = CableMeshBuilder.Build(TRIPLE_STRAIGHT, TRIPLE_STRAIGHT.Length, TripleOptions(true, CableConnectorType.Rca), null, out stats);
+            Mesh plain = CableMeshBuilder.Build(TRIPLE_STRAIGHT, TRIPLE_STRAIGHT.Length, TripleOptions(false, CableConnectorType.Rca), null, out stats);
+            Mesh bare = CableMeshBuilder.Build(TRIPLE_STRAIGHT, TRIPLE_STRAIGHT.Length, TripleOptions(true, CableConnectorType.None), null, out stats);
+            try
+            {
+                Assert.AreEqual(3 + 3, colored.subMeshCount);
+                Assert.AreEqual(1 + 3, plain.subMeshCount);
+                Assert.AreEqual(3, bare.subMeshCount);
+                for (int i = 0; i < colored.subMeshCount; i++) Assert.That(colored.GetIndices(i).Length, Is.GreaterThan(0), "submesh " + i);
+            }
+            finally
+            {
+                Object.DestroyImmediate(colored);
+                Object.DestroyImmediate(plain);
+                Object.DestroyImmediate(bare);
+            }
+        }
+
+        [Test]
+        public void Triple_StatsCountsSixPlugs()
+        {
+            CableMeshStats stats;
+            Mesh mesh = CableMeshBuilder.Build(TRIPLE_STRAIGHT, TRIPLE_STRAIGHT.Length, TripleOptions(true, CableConnectorType.Rca), null, out stats);
+            try
+            {
+                Assert.AreEqual(6, stats.connectorCount);
+                Assert.AreEqual(mesh.vertexCount, stats.vertexCount);
+                Assert.That(stats.length, Is.GreaterThan(0.3f));
+            }
+            finally
+            {
+                Object.DestroyImmediate(mesh);
+            }
+        }
+
+        [Test]
+        public void Triple_Materials_MatchSubmeshCount()
+        {
+            CableData data = CreateData(new Vector3(0, 0, 0), new Vector3(0.5f, 0, 0), 0.6f, 3);
+            try
+            {
+                data.settings.startConnector = CableConnectorType.Rca;
+                data.settings.endConnector = CableConnectorType.Rca;
+                data.settings.diameter = 0.004f;
+                data.settings.tripleCord = true;
+                Assert.IsTrue(data.settings.TripleCordActive);
+                foreach (bool colorCords in new[] { true, false })
+                {
+                    data.settings.tripleColorCords = colorCords;
+                    CableMeshStats stats;
+                    Mesh mesh = CableMeshBuilder.Build(TRIPLE_STRAIGHT, TRIPLE_STRAIGHT.Length, data.settings.ToMeshOptions(), null, out stats);
+                    try
+                    {
+                        Assert.AreEqual(colorCords ? 6 : 4, mesh.subMeshCount);
+                        Assert.AreEqual(mesh.subMeshCount, CablePipeline.GetMaterials(data, mesh).Length);
+                    }
+                    finally
+                    {
+                        Object.DestroyImmediate(mesh);
+                    }
+                }
+                // L字の端子とは一緒に使えない
+                data.settings.endConnector = CableConnectorType.DcPlugL;
+                Assert.IsFalse(data.settings.TripleCordActive);
+                Assert.IsFalse(data.settings.ToMeshOptions().tripleCord);
+            }
+            finally
+            {
+                Object.DestroyImmediate(data);
+            }
+        }
+
+        // サブメッシュの頂点のうち、x が範囲の中にあるものの z・y の中心
+        private static Vector2 PlugCenterZY(Mesh mesh, int subMesh, float xMin, float xMax)
+        {
+            Vector3[] vertices = mesh.vertices;
+            int[] indices = mesh.GetIndices(subMesh);
+            var min = new Vector2(float.MaxValue, float.MaxValue);
+            var max = new Vector2(float.MinValue, float.MinValue);
+            foreach (int index in indices)
+            {
+                Vector3 v = vertices[index];
+                if (v.x < xMin || v.x > xMax) continue;
+                min = Vector2.Min(min, new Vector2(v.z, v.y));
+                max = Vector2.Max(max, new Vector2(v.z, v.y));
+            }
+            Assert.That(min.x, Is.LessThan(float.MaxValue), "範囲に頂点が無い");
+            return (min + max) * 0.5f;
+        }
+
+        [Test]
+        public void Triple_Plugs_AreSpacedByJackPitchPerpendicularToCable()
+        {
+            CableMeshOptions options = TripleOptions(true, CableConnectorType.Rca);
+            CableMeshStats stats;
+            Mesh mesh = CableMeshBuilder.Build(TRIPLE_STRAIGHT, TRIPLE_STRAIGHT.Length, options, null, out stats);
+            try
+            {
+                // 端子のサブメッシュは 3〜5（黄・白・赤）。始点側は x が小さい側、終点側は大きい側
+                for (int end = 0; end < 2; end++)
+                {
+                    float xMin = end == 0 ? -0.1f : 0.35f;
+                    float xMax = end == 0 ? 0.15f : 0.6f;
+                    Vector2 yellow = PlugCenterZY(mesh, 3, xMin, xMax);
+                    Vector2 white = PlugCenterZY(mesh, 4, xMin, xMax);
+                    Vector2 red = PlugCenterZY(mesh, 5, xMin, xMax);
+                    // 水平（y が同じ）で、ケーブルに直交する向き（z）に、間隔 pitch で並ぶ
+                    Assert.AreEqual(white.y, yellow.y, 1e-3f);
+                    Assert.AreEqual(white.y, red.y, 1e-3f);
+                    Assert.AreEqual(options.tripleJackPitch, Mathf.Abs(yellow.x - white.x), 2e-3f);
+                    Assert.AreEqual(options.tripleJackPitch, Mathf.Abs(red.x - white.x), 2e-3f);
+                    // 黄と赤は、白をはさんで反対側
+                    Assert.That((yellow.x - white.x) * (red.x - white.x), Is.LessThan(0f));
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(mesh);
+            }
+        }
+
+        [Test]
+        public void Triple_Off_KeepsSingleCordOutput()
+        {
+            CableMeshOptions plain = ConnectorOptions(CableConnectorType.Rca, CableConnectorType.Rca);
+            plain.sampleSpacing = 0.01f;
+            CableMeshOptions off = plain;
+            off.tripleCord = false;
+            off.tripleSplitLength = 0.3f;
+            off.tripleJackPitch = 0.05f;
+            off.tripleColorCords = false;
+            CableMeshStats a, b;
+            Mesh meshA = CableMeshBuilder.Build(TRIPLE_STRAIGHT, TRIPLE_STRAIGHT.Length, plain, null, out a);
+            Mesh meshB = CableMeshBuilder.Build(TRIPLE_STRAIGHT, TRIPLE_STRAIGHT.Length, off, null, out b);
+            try
+            {
+                Assert.AreEqual(2, meshA.subMeshCount);
+                Assert.AreEqual(meshA.subMeshCount, meshB.subMeshCount);
+                Assert.AreEqual(a.vertexCount, b.vertexCount);
+                Assert.AreEqual(a.triangleCount, b.triangleCount);
+                Assert.AreEqual(a.length, b.length, 1e-6f);
+                CollectionAssert.AreEqual(meshA.vertices, meshB.vertices);
+            }
+            finally
+            {
+                Object.DestroyImmediate(meshA);
+                Object.DestroyImmediate(meshB);
+            }
+        }
+
+        [Test]
+        public void Triple_Preset_HasCategoryAndTurnsOnTripleCord()
+        {
+            CablePresets.Preset preset = CablePresets.Find("AV ケーブル");
+            Assert.IsNotNull(preset);
+            Assert.IsTrue(CablePresets.HasCategory(preset));
+            var settings = new CableSettings();
+            preset.apply(settings);
+            Assert.IsTrue(settings.tripleCord);
+            Assert.IsTrue(settings.TripleCordActive);
+            // 別の種類に切り替えると、3 本並びは戻る
+            CablePresets.ResetTypeFields(settings);
+            Assert.IsFalse(settings.tripleCord);
+        }
+
         [Test]
         public void Connector_BothEnds_AddsSecondSubmeshFacingOutward()
         {
@@ -1531,7 +1715,7 @@ namespace TokageWorks
             Assert.AreEqual(CableConnectorType.MiniPhone, s.endConnector);
             Assert.AreEqual(1f, CableConnectorBuilder.GetEffectiveScale(CableConnectorType.MiniPhone, 1f, s.WireRadius), 1e-6f);
 
-            CablePresets.Find("電源ケーブル（標準）").Apply(s);
+            CablePresets.Find("延長コード・リール").Apply(s);
             Assert.IsFalse(s.coil);
             Assert.AreEqual(CableConnectorType.None, s.endConnector);
 
@@ -1828,6 +2012,12 @@ namespace TokageWorks
                 { "DMX ケーブル", new[] { CableConnectorType.Xlr5Female, CableConnectorType.Xlr5Male } },
                 { "BNC ケーブル", new[] { CableConnectorType.Bnc, CableConnectorType.Bnc } },
                 { "電源の延長ケーブル", new[] { CableConnectorType.IecC14, CableConnectorType.IecC13 } },
+                // 1.0.0 からある「〜ケーブル」の種類にも、1.0.1 で端子を付けた
+                { "電源ケーブル（標準）", new[] { CableConnectorType.AcPlug2PE, CableConnectorType.IecC13 } },
+                { "電源ケーブル（太・硬い）", new[] { CableConnectorType.AcPlug2PE, CableConnectorType.IecC13 } },
+                { "マイク・音響ケーブル", new[] { CableConnectorType.XlrFemale, CableConnectorType.Phone } },
+                { "細いケーブル", new[] { CableConnectorType.UsbA, CableConnectorType.UsbC } },
+                { "太い多芯ケーブル", new[] { CableConnectorType.Speakon, CableConnectorType.Speakon } },
                 { "AC アダプターのコード", new[] { CableConnectorType.None, CableConnectorType.DcPlug } },
                 { "VGA ケーブル", new[] { CableConnectorType.Vga, CableConnectorType.Vga } },
                 { "DVI ケーブル", new[] { CableConnectorType.Dvi, CableConnectorType.Dvi } },
@@ -1911,7 +2101,7 @@ namespace TokageWorks
         [Test]
         public void Presets_KeepRecordedNames_AndOldStyleName()
         {
-            // 保存済みのケーブルは、種類の名前の先頭を記録している。一覧の表記を足しても、名前は変えない
+            // スクリプト（CableConnection.preset）は、種類を名前の先頭で呼ぶ。一覧の表記を足しても、名前は変えない
             foreach (string recorded in new[] { "RCA ケーブル", "マイク・音響ケーブル", "延長コード・リール", "機材の電源ケーブル", "電源ケーブル（標準）" })
             {
                 CablePresets.Preset found = CablePresets.Find(recorded);
@@ -2650,6 +2840,75 @@ namespace TokageWorks
             {
                 Object.DestroyImmediate(port);
                 Object.DestroyImmediate(data);
+            }
+        }
+
+        [Test]
+        public void Presets_CableNamedTypes_HaveConnectorsAtBothEnds()
+        {
+            // 「〜ケーブル」という種類なら、両端に端子が付く（コード・幹線など、片側だけの種類は名前で分かる）
+            foreach (CablePresets.Preset type in CablePresets.TYPES)
+            {
+                if (!type.name.Contains("ケーブル")) continue;
+                var s = new CableSettings();
+                type.Apply(s);
+                Assert.AreNotEqual(CableConnectorType.None, s.startConnector, type.name);
+                Assert.AreNotEqual(CableConnectorType.None, s.endConnector, type.name);
+            }
+        }
+
+        [Test]
+        public void Regenerate_ScriptCable_KeepsSavedSettings_NotThePreset()
+        {
+            GameObject root = null, go = null;
+            try
+            {
+                CableBackup.RootFolder = BACKUP_FOLDER;
+                root = new GameObject("__CableRegenerateTestRoot");
+                Transform from = new GameObject("PortA").transform;
+                Transform to = new GameObject("PortB").transform;
+                from.SetParent(root.transform);
+                to.SetParent(root.transform);
+                from.position = new Vector3(40f, 0.3f, 40f);
+                from.rotation = Quaternion.LookRotation(Vector3.right, Vector3.up);
+                to.position = new Vector3(41.5f, 0.3f, 40f);
+                to.rotation = Quaternion.LookRotation(Vector3.left, Vector3.up);
+                var c = new CableConnection
+                {
+                    name = "TestScriptKeep",
+                    fromPath = CableAutoRouter.GetPath(from),
+                    toPath = CableAutoRouter.GetPath(to),
+                    preset = "RCA ケーブル",
+                    color = "Red",
+                };
+                string message;
+                go = CableAutoRouter.Connect(c, TEMP_FOLDER, null, out message);
+                Assert.IsNotNull(go, message);
+                CableData asset;
+                Assert.IsTrue(CableAssetBaker.TryFindAsset(go, out asset));
+                Assert.AreEqual(CableConnectorType.Rca, asset.settings.endConnector);
+
+                // 作ったあとでプリセットの中身が変わったときと同じ状態：保存した設定がプリセットと違う
+                asset.settings.diameter = 0.0042f;
+                asset.settings.endConnector = CableConnectorType.None;
+                EditorUtility.SetDirty(asset);
+
+                // 形を作り直すほど動かしても、太さ・端子・色は保存したまま。プリセットを当て直さない
+                to.position += Vector3.up * 1.3f;
+                string line = CableAutoRouter.Regenerate(go, out message, true);
+                Assert.That(line, Does.Contain("作り直した"), line);
+                Assert.IsTrue(CableAssetBaker.TryFindAsset(go, out asset));
+                Assert.AreEqual(0.0042f, asset.settings.diameter, 1e-6f);
+                Assert.AreEqual(CableConnectorType.Rca, asset.settings.startConnector);
+                Assert.AreEqual(CableConnectorType.None, asset.settings.endConnector);
+                Assert.AreEqual(CableColor.Red, asset.settings.color);
+            }
+            finally
+            {
+                if (go != null) Object.DestroyImmediate(go);
+                AssetDatabase.DeleteAsset(TEMP_FOLDER);
+                if (root != null) Object.DestroyImmediate(root);
+                CleanBackup();
             }
         }
 

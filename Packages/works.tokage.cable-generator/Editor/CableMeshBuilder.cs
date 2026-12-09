@@ -35,6 +35,11 @@ namespace TokageWorks
         public int coilPointsPerTurn;        // 1 巻きの点の数
         public int coilRadialSegments;       // カールの線の、円周の分割数
         public bool coilNormalMap;           // 試作：らせんを形で作らず、太い管にしてノーマルマップで描く（カールの部分は最後のサブメッシュ）
+        // 3 本並び。radius は 1 本の線の半径として使う。L字・登録した端子とカールでは使えない（そのときは 1 本のまま）
+        public bool tripleCord;              // true なら、中心線のまわりに 3 本の線を平たく並べて描く（黄・白・赤の順）
+        public float tripleSplitLength;      // 両端から、3 本に分かれる区間の長さ (m)
+        public float tripleJackPitch;        // 端の 3 つの端子の間隔 (m)
+        public bool tripleColorCords;        // true なら、線を黄・白・赤のサブメッシュに分ける（false なら線は 1 つのサブメッシュ）
     }
 
     /// <summary>生成したメッシュの統計情報。</summary>
@@ -167,6 +172,10 @@ namespace TokageWorks
             if (n < 2)
             {
                 return mesh;
+            }
+            if (options.tripleCord && !coil && !coilTube && TripleSupported(options))
+            {
+                return BuildTriple(mesh, options, radius, radial, capRings, capHeight, out stats);
             }
 
             // 端子を付ける端は、端子に隠れるぶんだけ中心線を切り詰める。端点（切る前の端）は端子の向きと位置に使う
@@ -393,6 +402,341 @@ namespace TokageWorks
             stats.triangleCount = (triangleBuffer.Count + connectorTriangleBuffer.Count + customTriangleCount + coilTriangleBuffer.Count) / 3;
             stats.length = totalLength;
             return mesh;
+        }
+
+        // ---------------------------------------------------------------
+        // 3 本並び
+        // ---------------------------------------------------------------
+
+        /// <summary>端から端子の手前（まっすぐな部分）に足す余白 (m)</summary>
+        private const float TRIPLE_HOLD_MARGIN = 0.01f;
+        private static readonly List<float> tripleAngleBuffer = new List<float>();
+        private static readonly List<Vector3> tripleDirBuffer = new List<Vector3>();
+        private static readonly List<float> tripleSpacingBuffer = new List<float>();
+        private static readonly List<Vector3> tripleTempBuffer = new List<Vector3>();
+        private static readonly List<Vector3> tripleCordBuffer = new List<Vector3>();
+        private static readonly List<int>[] tripleCordTriangles = { new List<int>(), new List<int>(), new List<int>() };
+        private static readonly List<int>[] tripleConnectorTriangles = { new List<int>(), new List<int>(), new List<int>() };
+
+        /// <summary>
+        /// 3 本並びのサブメッシュの並び。線は、色分けするなら黄・白・赤の 3 つ、しなければ 1 つ。
+        /// 端子があれば、そのあとに黄・白・赤の 3 つ（両端の同じ色の端子をまとめる）。
+        /// メッシュを作る側と、マテリアルを並べる側（CablePipeline.GetMaterials）の両方が、これを使って並びをそろえる。
+        /// </summary>
+        public static void GetTripleLayout(bool colorCords, bool hasConnector, out int cordSubmeshes, out int connectorSubmeshes)
+        {
+            cordSubmeshes = colorCords ? 3 : 1;
+            connectorSubmeshes = hasConnector ? 3 : 0;
+        }
+
+        // 3 本並びにできる端子か（L字・登録した端子は、1 本のまま）
+        private static bool TripleSupported(CableMeshOptions options)
+        {
+            CableConnectorType start = CableConnectorBuilder.Resolve(options.startConnector, options.startCustomConnector);
+            CableConnectorType end = CableConnectorBuilder.Resolve(options.endConnector, options.endCustomConnector);
+            return start != CableConnectorType.Custom && end != CableConnectorType.Custom &&
+                   !CableConnectorBuilder.IsLShaped(start) && !CableConnectorBuilder.IsLShaped(end);
+        }
+
+        /// <summary>
+        /// 中心線をそのまま使い、そのまわりに 3 本の線（黄・白・赤）を平たく並べたメッシュを作る。
+        /// 真ん中は線どうしが触れ、両端の端子の近くで 3 つの端子の間隔まで開く。
+        /// </summary>
+        private static Mesh BuildTriple(Mesh mesh, CableMeshOptions options, float radius, int radial, int capRings, float capHeight, out CableMeshStats stats)
+        {
+            stats = new CableMeshStats();
+            int n = centerBuffer.Count;
+            CableConnectorType startConnector = CableConnectorBuilder.Resolve(options.startConnector, options.startCustomConnector);
+            CableConnectorType endConnector = CableConnectorBuilder.Resolve(options.endConnector, options.endCustomConnector);
+            float connectorScale = options.connectorScale > 0f ? options.connectorScale : 1f;
+            float startTrim = CableConnectorBuilder.GetTrimLength(startConnector, options.startCustomConnector, connectorScale, radius);
+            float endTrim = CableConnectorBuilder.GetTrimLength(endConnector, options.endCustomConnector, connectorScale, radius);
+            Vector3 startPoint = centerBuffer[0];
+            Vector3 endPoint = centerBuffer[n - 1];
+
+            // 弧長（切る前の中心線）
+            arcLengths.Clear();
+            arcLengths.Add(0f);
+            for (int i = 1; i < n; i++) arcLengths.Add(arcLengths[i - 1] + Vector3.Distance(centerBuffer[i], centerBuffer[i - 1]));
+            float length = arcLengths[n - 1];
+            if (startTrim + endTrim > 0f && length < startTrim + endTrim + MIN_LENGTH_WITH_CONNECTORS)
+            {
+                // 端子より短いケーブルには付けない
+                startConnector = CableConnectorType.None;
+                endConnector = CableConnectorType.None;
+                startTrim = 0f;
+                endTrim = 0f;
+            }
+            bool hasStart = startConnector != CableConnectorType.None;
+            bool hasEnd = endConnector != CableConnectorType.None;
+
+            ComputeFrames(centerBuffer);
+
+            // 端子の軸（切った所から端点へ向かう向き）と、端子を並べる向き
+            float pitch = Mathf.Max(options.tripleJackPitch, MIN_SPACING);
+            Vector3 startRow = Vector3.zero, endRow = Vector3.zero;
+            if (hasStart)
+            {
+                tripleTempBuffer.Clear();
+                tripleTempBuffer.AddRange(centerBuffer);
+                TrimStart(tripleTempBuffer, startTrim);
+                Vector3 axis = SafeNormalize(startPoint - tripleTempBuffer[0], -tangentFrames[0]);
+                // 始点は端子の軸がケーブルの進む向きと逆なので、並びの向きも逆にして、まっすぐなケーブルでねじれないようにする
+                startRow = -CableConnectorBuilder.TripleRowDirection(axis, options.startConnectorRoll);
+            }
+            if (hasEnd)
+            {
+                tripleTempBuffer.Clear();
+                tripleTempBuffer.AddRange(centerBuffer);
+                tripleTempBuffer.Reverse();
+                TrimStart(tripleTempBuffer, endTrim);
+                Vector3 axis = SafeNormalize(endPoint - tripleTempBuffer[0], tangentFrames[n - 1]);
+                endRow = CableConnectorBuilder.TripleRowDirection(axis, options.endConnectorRoll);
+            }
+
+            // 端子の手前のまっすぐな長さ（hold）と、3 本へ分かれる長さ（split）。短いときは、同じ割合で縮める
+            float holdStart = hasStart ? startTrim + TRIPLE_HOLD_MARGIN : 0f;
+            float splitStart = hasStart ? Mathf.Max(options.tripleSplitLength, 0f) : 0f;
+            float holdEnd = hasEnd ? endTrim + TRIPLE_HOLD_MARGIN : 0f;
+            float splitEnd = hasEnd ? Mathf.Max(options.tripleSplitLength, 0f) : 0f;
+            float regions = holdStart + splitStart + holdEnd + splitEnd;
+            if (regions > length && regions > 1e-9f)
+            {
+                float shrink = length / regions;
+                holdStart *= shrink; splitStart *= shrink; holdEnd *= shrink; splitEnd *= shrink;
+            }
+
+            // 真ん中の、線を並べる向き。接線に直交する面の中の角度（nrm を 0、bin を 90 度）で持ち、
+            // 前の点から 2π の差を詰めて、急に反転しないようにする
+            tripleAngleBuffer.Clear();
+            float previousAngle = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                Vector3 t = tangentFrames[i];
+                Vector3 nrm = normalFrames[i];
+                Vector3 bin = Vector3.Cross(t, nrm);
+                float vertical = Mathf.Abs(t.y);
+                float blend = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((vertical - 0.75f) / 0.15f));
+                float angle;
+                if (i == 0 && blend >= 1f)
+                {
+                    angle = 0.5f * Mathf.PI;
+                }
+                else if (blend >= 1f)
+                {
+                    // ほぼ鉛直：運んできた枠のまま（角度を変えない）
+                    angle = previousAngle;
+                }
+                else
+                {
+                    Vector3 w = SafeNormalize(Vector3.Cross(Vector3.up, t), nrm);
+                    angle = Mathf.Atan2(Vector3.Dot(w, bin), Vector3.Dot(w, nrm));
+                    if (i > 0)
+                    {
+                        angle += 2f * Mathf.PI * Mathf.Round((previousAngle - angle) / (2f * Mathf.PI));
+                        if (blend > 0f) angle = Mathf.Lerp(angle, previousAngle, blend);
+                    }
+                }
+                tripleAngleBuffer.Add(angle);
+                previousAngle = angle;
+            }
+
+            // 端の角度。真ん中の向きに近い側（回転が 180 度以内）を選ぶ
+            float angleStart = 0f, angleEnd = 0f;
+            if (hasStart)
+            {
+                int target = IndexAtLength(holdStart + splitStart, false);
+                angleStart = NearestAngle(RowAngle(startRow, 0), tripleAngleBuffer[target]);
+            }
+            if (hasEnd)
+            {
+                int target = IndexAtLength(length - (holdEnd + splitEnd), true);
+                angleEnd = NearestAngle(RowAngle(endRow, n - 1), tripleAngleBuffer[target]);
+            }
+
+            // 点ごとの並べる向きと、中心からの間隔
+            tripleDirBuffer.Clear();
+            tripleSpacingBuffer.Clear();
+            float trunkSpacing = radius * 2f;
+            for (int i = 0; i < n; i++)
+            {
+                float s = arcLengths[i];
+                float angle = tripleAngleBuffer[i];
+                float spacing = trunkSpacing;
+                float dStart = s;
+                float dEnd = length - s;
+                if (hasStart && dStart < holdStart + splitStart)
+                {
+                    float u = dStart <= holdStart ? 0f : Mathf.SmoothStep(0f, 1f, (dStart - holdStart) / Mathf.Max(splitStart, 1e-6f));
+                    angle = Mathf.Lerp(angleStart, angle, u);
+                    spacing = Mathf.Lerp(pitch, trunkSpacing, u);
+                }
+                else if (hasEnd && dEnd < holdEnd + splitEnd)
+                {
+                    float u = dEnd <= holdEnd ? 0f : Mathf.SmoothStep(0f, 1f, (dEnd - holdEnd) / Mathf.Max(splitEnd, 1e-6f));
+                    angle = Mathf.Lerp(angleEnd, angle, u);
+                    spacing = Mathf.Lerp(pitch, trunkSpacing, u);
+                }
+                tripleDirBuffer.Add(Mathf.Cos(angle) * normalFrames[i] + Mathf.Sin(angle) * Vector3.Cross(tangentFrames[i], normalFrames[i]));
+                tripleSpacingBuffer.Add(spacing);
+            }
+
+            // 3 本を順に作る（o = -1, 0, +1 が黄・白・赤）
+            vertexBuffer.Clear();
+            normalBuffer.Clear();
+            tangentBuffer.Clear();
+            uvBuffer.Clear();
+            for (int k = 0; k < 3; k++)
+            {
+                tripleCordTriangles[k].Clear();
+                tripleConnectorTriangles[k].Clear();
+            }
+            int ringVerts = radial + 1;
+            float vScale = 1f / (2f * Mathf.PI * radius);
+            int plugs = 0;
+            float centerLength = 0f;
+            for (int k = 0; k < 3; k++)
+            {
+                float o = k - 1;
+                tripleCordBuffer.Clear();
+                for (int i = 0; i < n; i++) tripleCordBuffer.Add(centerBuffer[i] + o * tripleSpacingBuffer[i] * tripleDirBuffer[i]);
+                Vector3 cordStart = tripleCordBuffer[0];
+                Vector3 cordEnd = tripleCordBuffer[n - 1];
+                if (hasStart) TrimStart(tripleCordBuffer, startTrim);
+                if (hasEnd)
+                {
+                    tripleCordBuffer.Reverse();
+                    TrimStart(tripleCordBuffer, endTrim);
+                    tripleCordBuffer.Reverse();
+                }
+                int m = tripleCordBuffer.Count;
+                ComputeFrames(tripleCordBuffer);
+
+                triangleBuffer.Clear();
+                int baseIndex = vertexBuffer.Count;
+                float walked = 0f;
+                for (int i = 0; i < m; i++)
+                {
+                    if (i > 0) walked += Vector3.Distance(tripleCordBuffer[i], tripleCordBuffer[i - 1]);
+                    Vector3 t = tangentFrames[i];
+                    Vector3 nrm = normalFrames[i];
+                    AddRing(tripleCordBuffer[i], t, nrm, Vector3.Cross(t, nrm), radius, 0f, radial, walked * vScale);
+                }
+                if (k == 1) centerLength = walked;
+                for (int i = 0; i < m - 1; i++)
+                {
+                    int row0 = baseIndex + i * ringVerts;
+                    int row1 = row0 + ringVerts;
+                    for (int j = 0; j < radial; j++)
+                    {
+                        int a = row0 + j;
+                        int b = a + 1;
+                        int c = row1 + j;
+                        int d = c + 1;
+                        triangleBuffer.Add(a);
+                        triangleBuffer.Add(b);
+                        triangleBuffer.Add(c);
+                        triangleBuffer.Add(b);
+                        triangleBuffer.Add(d);
+                        triangleBuffer.Add(c);
+                    }
+                }
+
+                // 端：端子を付ける端は、切った所から線の端点へ向けて端子を置く。付けない端はキャップ
+                if (!hasStart)
+                {
+                    AddCap(tripleCordBuffer[0], -tangentFrames[0], normalFrames[0], radius, radial, capRings, capHeight, true);
+                }
+                else
+                {
+                    AppendTriplePlug(startConnector, tripleCordBuffer[0], cordStart, -tangentFrames[0], radius, connectorScale,
+                        options.startConnectorRoll, tripleConnectorTriangles[k]);
+                    plugs++;
+                }
+                if (!hasEnd)
+                {
+                    AddCap(tripleCordBuffer[m - 1], tangentFrames[m - 1], normalFrames[m - 1], radius, radial, capRings, capHeight, false);
+                }
+                else
+                {
+                    AppendTriplePlug(endConnector, tripleCordBuffer[m - 1], cordEnd, tangentFrames[m - 1], radius, connectorScale,
+                        options.endConnectorRoll, tripleConnectorTriangles[k]);
+                    plugs++;
+                }
+                tripleCordTriangles[options.tripleColorCords ? k : 0].AddRange(triangleBuffer);
+            }
+            triangleBuffer.Clear();
+
+            // メッシュへ反映
+            int cordSubmeshes, connectorSubmeshes;
+            GetTripleLayout(options.tripleColorCords, hasStart || hasEnd, out cordSubmeshes, out connectorSubmeshes);
+            int vertexCount = vertexBuffer.Count;
+            mesh.indexFormat = vertexCount > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16;
+            mesh.SetVertices(vertexBuffer);
+            mesh.SetNormals(normalBuffer);
+            mesh.SetTangents(tangentBuffer);
+            mesh.SetUVs(0, uvBuffer);
+            mesh.subMeshCount = cordSubmeshes + connectorSubmeshes;
+            int triangleIndexCount = 0;
+            for (int i = 0; i < cordSubmeshes; i++)
+            {
+                mesh.SetTriangles(tripleCordTriangles[i], i);
+                triangleIndexCount += tripleCordTriangles[i].Count;
+            }
+            for (int i = 0; i < connectorSubmeshes; i++)
+            {
+                mesh.SetTriangles(tripleConnectorTriangles[i], cordSubmeshes + i);
+                triangleIndexCount += tripleConnectorTriangles[i].Count;
+            }
+            mesh.RecalculateBounds();
+            if (options.generateUv2)
+            {
+                Unwrapping.GenerateSecondaryUVSet(mesh);
+            }
+            stats.vertexCount = vertexCount;
+            stats.triangleCount = triangleIndexCount / 3;
+            stats.length = centerLength;
+            stats.connectorCount = plugs;
+            return mesh;
+        }
+
+        /// <summary>3 本並びの端子を 1 つ付ける。cut は切ったあとの線の端、endpoint は切る前の線の端点</summary>
+        private static void AppendTriplePlug(CableConnectorType type, Vector3 cut, Vector3 endpoint, Vector3 fallbackAxis,
+            float radius, float scale, float roll, List<int> triangles)
+        {
+            Vector3 axis = SafeNormalize(endpoint - cut, fallbackAxis);
+            Vector3 origin = endpoint - axis * CableConnectorBuilder.GetSeatLength(type, scale, radius);
+            CableConnectorBuilder.Append(type, vertexBuffer, normalBuffer, tangentBuffer, uvBuffer, triangles, origin, axis, radius, scale, roll);
+        }
+
+        // 切る前の中心線で、弧長 s に最も近い点の番号（fromEnd が true なら、s 以下でいちばん後ろ。false なら s 以上でいちばん前）
+        private static int IndexAtLength(float s, bool fromEnd)
+        {
+            int n = arcLengths.Count;
+            if (fromEnd)
+            {
+                for (int i = n - 1; i >= 0; i--) if (arcLengths[i] <= s) return i;
+                return 0;
+            }
+            for (int i = 0; i < n; i++) if (arcLengths[i] >= s) return i;
+            return n - 1;
+        }
+
+        // 端子を並べる向き row を、点 index の枠（nrm・bin）での角度にする
+        private static float RowAngle(Vector3 row, int index)
+        {
+            Vector3 t = tangentFrames[index];
+            Vector3 nrm = normalFrames[index];
+            Vector3 bin = Vector3.Cross(t, nrm);
+            Vector3 projected = row - t * Vector3.Dot(row, t);
+            if (projected.sqrMagnitude < 1e-12f) return 0f;
+            return Mathf.Atan2(Vector3.Dot(projected, bin), Vector3.Dot(projected, nrm));
+        }
+
+        // angle と 2π の差だけ違う角度のうち、reference にいちばん近いもの
+        private static float NearestAngle(float angle, float reference)
+        {
+            return angle + 2f * Mathf.PI * Mathf.Round((reference - angle) / (2f * Mathf.PI));
         }
 
         // ---------------------------------------------------------------

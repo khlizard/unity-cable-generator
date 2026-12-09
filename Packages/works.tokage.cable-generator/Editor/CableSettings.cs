@@ -121,6 +121,29 @@ namespace TokageWorks
         // 試作：カールを、らせんの形ではなく「太い管＋ノーマルマップ」で描く。ウィンドウには出していない（比べて決めるまで）
         [HideInInspector] public bool coilNormalMap = false;
 
+        // ---------- 3 本並び（既存の項目の後ろに足している。古いアセットは 1 本のまま） ----------
+        [Tooltip("3 本の線を平たく並べた形（黄・白・赤の AV ケーブル）にする。見た目だけで、シミュレーションは 1 本の「直径」で行う")]
+        public bool tripleCord = false;
+        [Tooltip("両端から、3 本に分かれる区間の長さ (m)")]
+        public float tripleSplitLength = 0.12f;
+        [Tooltip("端の 3 つの端子の間隔＝差し込み口の間隔 (m)")]
+        public float tripleJackPitch = 0.016f;
+        [Tooltip("線の被覆を黄・白・赤に色分けする。OFF ならケーブルの色")]
+        public bool tripleColorCords = true;
+
+        /// <summary>3 本並びが効くか。カール、L字・登録した端子とは一緒に使えず、そのときは 1 本のまま</summary>
+        public bool TripleCordActive
+        {
+            get
+            {
+                if (!tripleCord || coil) return false;
+                CableConnectorType start = ResolvedConnector(true);
+                CableConnectorType end = ResolvedConnector(false);
+                if (start == CableConnectorType.Custom || end == CableConnectorType.Custom) return false;
+                return !CableConnectorBuilder.IsLShaped(start) && !CableConnectorBuilder.IsLShaped(end);
+            }
+        }
+
         /// <summary>メッシュにする線の半径。カールのときは線の直径の半分、そうでなければケーブルの半径</summary>
         public float WireRadius => coil ? Mathf.Min(coilWireDiameter, diameter) * 0.5f : Radius;
 
@@ -249,6 +272,8 @@ namespace TokageWorks
             coilStraightLength = Mathf.Clamp(coilStraightLength, 0f, 10f);
             coilPointsPerTurn = Mathf.Clamp(coilPointsPerTurn, 4, 16);
             coilRadialSegments = Mathf.Clamp(coilRadialSegments, 3, 12);
+            tripleSplitLength = Mathf.Clamp(tripleSplitLength, 0.02f, 1f);
+            tripleJackPitch = Mathf.Clamp(tripleJackPitch, 0.005f, 0.1f);
         }
 
         public CableSettings Clone()
@@ -268,6 +293,10 @@ namespace TokageWorks
                 coilPointsPerTurn = coilPointsPerTurn,
                 coilRadialSegments = coilRadialSegments,
                 coilNormalMap = coilNormalMap,
+                tripleCord = TripleCordActive,
+                tripleSplitLength = tripleSplitLength,
+                tripleJackPitch = tripleJackPitch,
+                tripleColorCords = tripleColorCords,
                 sampleSpacing = meshSampleSpacing,
                 simplifyTolerance = simplifyTolerance,
                 maxBendAngle = maxBendAngle,

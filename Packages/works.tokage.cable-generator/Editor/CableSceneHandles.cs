@@ -375,6 +375,18 @@ namespace TokageWorks
             {
                 Handles.DrawLine(cp.position, cp.position + up * radius);
             }
+            if (s.TripleCordActive)
+            {
+                // 3 本並び：3 つの端子が並ぶ向きが分かるよう、黄と赤の端子の位置に円を出す（真ん中は白）
+                // 始点は、メッシュと同じく並びの向きを逆にする（CableMeshBuilder.BuildTriple）
+                Vector3 row = CableConnectorBuilder.TripleRowDirection(axis, roll) * (isStart ? -1f : 1f);
+                float discRadius = s.tripleJackPitch * 0.4f;
+                Handles.color = Color.yellow;
+                Handles.DrawSolidDisc(cp.position - row * s.tripleJackPitch, axis, discRadius);
+                Handles.color = Color.red;
+                Handles.DrawSolidDisc(cp.position + row * s.tripleJackPitch, axis, discRadius);
+                Handles.color = Color.yellow;
+            }
             // つなぐ先に従う端の回転は、つなぐ先で決まる。L字だけは丸いプラグなので、つないでも回せる
             if (!locked || CableConnectorBuilder.IsLShaped(connector))
             {
