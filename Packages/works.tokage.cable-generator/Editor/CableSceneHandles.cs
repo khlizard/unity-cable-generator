@@ -666,6 +666,44 @@ namespace TokageWorks
         }
 
         /// <summary>
+        /// マウスの光線から maxDistance 以内を通る目印のうち、いちばん光線に近いもの（狭い段から順に見る）。光線が当たった点 hitPoint より
+        /// maxDistance を超えて奥にある目印（機材の裏側など、見えていないもの）は選ばない。
+        /// 画面で見える丸の中を押せばつながるよう、当たった点からの距離ではなく光線からの距離で見る。
+        /// 同梱の小物のように Collider の無い物では、光線は床に当たるので、当たった点からは目印が遠くなる。
+        /// 光線上の点までの距離は光線までの距離以上なので、当たった点から maxDistance 以内の目印は必ず選ばれる
+        /// </summary>
+        public static Transform FindTerminalOnRay(GameObject picked, Ray ray, Vector3 hitPoint, float maxDistance)
+        {
+            var scopes = new List<List<Transform>>();
+            CollectTerminalScopes(picked, scopes);
+            return NearestTerminalOnRay(scopes, ray, hitPoint, maxDistance);
+        }
+
+        private static Transform NearestTerminalOnRay(List<List<Transform>> scopes, Ray ray, Vector3 hitPoint, float maxDistance)
+        {
+            Vector3 direction = ray.direction.normalized;
+            float farthest = Vector3.Dot(hitPoint - ray.origin, direction) + maxDistance;
+            foreach (List<Transform> markers in scopes)
+            {
+                Transform best = null;
+                float bestDistance = maxDistance * maxDistance;
+                foreach (Transform t in markers)
+                {
+                    if (t == null) continue;
+                    Vector3 v = t.position - ray.origin;
+                    float along = Vector3.Dot(v, direction);
+                    if (along < 0f || along > farthest) continue;
+                    float d = (v - direction * along).sqrMagnitude;
+                    if (d > bestDistance) continue;
+                    best = t;
+                    bestDistance = d;
+                }
+                if (best != null) return best;
+            }
+            return null;
+        }
+
+        /// <summary>
         /// 端を置くときに見せる目印：picked から親をたどり、point から maxDistance 以内に目印がある最初の段の、その範囲の目印をすべて into に入れる
         /// </summary>
         public static void FindTerminalsAround(GameObject picked, Vector3 point, float maxDistance, List<Transform> into)
@@ -691,7 +729,7 @@ namespace TokageWorks
 
         /// <summary>
         /// マウスの下の差し込み口の目印を調べ直す。狭い段から順に見て、TERMINAL_REVEAL_DISTANCE 以内に目印がある最初の段の目印を見せ、
-        /// そのうち TERMINAL_SNAP_DISTANCE 以内でいちばん近いもの（クリックしたらつながるもの）を portSnap にする
+        /// そのうちマウスの光線から TERMINAL_SNAP_DISTANCE 以内でいちばん近いもの（クリックしたらつながるもの）を portSnap にする
         /// </summary>
         private void UpdatePorts(Vector2 mousePosition, CableSettings settings, bool onCollider, Vector3 surfacePoint)
         {
@@ -710,7 +748,7 @@ namespace TokageWorks
                 CollectTerminalScopes(picked, portScopes);
             }
             TerminalsAround(portScopes, surfacePoint, TERMINAL_REVEAL_DISTANCE, portShown);
-            portSnap = NearestTerminal(portScopes, surfacePoint, TERMINAL_SNAP_DISTANCE);
+            portSnap = NearestTerminalOnRay(portScopes, HandleUtility.GUIPointToWorldRay(mousePosition), surfacePoint, TERMINAL_SNAP_DISTANCE);
         }
 
         private void ClearPorts()

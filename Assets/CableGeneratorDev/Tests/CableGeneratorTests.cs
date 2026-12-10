@@ -2366,6 +2366,49 @@ namespace TokageWorks
         }
 
         [Test]
+        public void Terminal_FindOnRay_ConnectsAPortOfAPropWithoutCollider()
+        {
+            // 同梱の電源タップと同じ：Collider が無く、差し込み口は上面（床から 4.2 cm）にある。光線は床に当たる
+            var strip = new GameObject("__CableTerminalRayStrip");
+            try
+            {
+                strip.transform.position = new Vector3(70f, 300f, 70f);
+                Transform outlet = new GameObject("Port_Outlet1").transform;
+                outlet.SetParent(strip.transform, false);
+                outlet.localPosition = new Vector3(0f, 0.042f, 0f);
+                Transform back = new GameObject("Port_Back").transform;
+                back.SetParent(strip.transform, false);
+                back.localPosition = new Vector3(0.3f, 0.042f, 0.4f);
+                Vector3 floor = strip.transform.position;
+                float limit = CableSceneHandles.TERMINAL_SNAP_DISTANCE;
+
+                // 斜め上から差し込み口を狙う。床に当たった点は差し込み口から 4 cm より遠い
+                Vector3 eye = outlet.position + new Vector3(0f, 1f, -1f);
+                var ray = new Ray(eye, outlet.position - eye);
+                float enter = (floor.y - eye.y) / ray.direction.y;
+                Vector3 hit = ray.GetPoint(enter);
+                Assert.Greater(Vector3.Distance(hit, outlet.position), 0.04f);
+                Assert.IsNull(CableSceneHandles.FindNearbyTerminal(strip, hit, limit));
+                Assert.AreSame(outlet, CableSceneHandles.FindTerminalOnRay(strip, ray, hit, limit));
+
+                // 光線から 3 cm より離れていれば、つながない
+                var aside = new Ray(eye + new Vector3(0.05f, 0f, 0f), ray.direction);
+                Assert.IsNull(CableSceneHandles.FindTerminalOnRay(strip, aside, hit + new Vector3(0.05f, 0f, 0f), limit));
+
+                // 当たった面より奥にある目印（機材の裏側など）は、光線の近くでも選ばない
+                Vector3 eyeBack = back.position + new Vector3(0f, 0f, -1f);
+                var throughFront = new Ray(eyeBack, Vector3.forward);
+                Vector3 frontFace = back.position + new Vector3(0f, 0f, -0.3f);
+                Assert.IsNull(CableSceneHandles.FindTerminalOnRay(strip, throughFront, frontFace, limit));
+                Assert.IsNull(CableSceneHandles.FindTerminalOnRay(null, ray, hit, limit));
+            }
+            finally
+            {
+                Object.DestroyImmediate(strip);
+            }
+        }
+
+        [Test]
         public void Terminal_FindAround_ShowsThePortsOfTheDeviceUnderTheMouse()
         {
             var device = new GameObject("__CableTerminalAroundDevice");

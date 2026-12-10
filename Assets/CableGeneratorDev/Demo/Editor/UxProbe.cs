@@ -225,6 +225,12 @@ namespace TokageWorks
                 return Shot(new Result { message = "課題 " + task + " の始まりの状態にしました。" });
             }
             if (cmd == "status") return new Result { message = RunMainValue(Status) };
+            // マニュアル用の写真を撮るとき：直前のクリックの赤い十字を消して撮る
+            if (cmd == "nomark")
+            {
+                lastClick = new Vector2(-1f, -1f);
+                return Shot(new Result { message = "十字を消して撮りました。" });
+            }
 
             // ダイアログが開いている間は、答えるまでほかの操作はできない
             DialogInfo dialog = FindDialog();
