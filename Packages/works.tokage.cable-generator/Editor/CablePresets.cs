@@ -195,7 +195,7 @@ namespace TokageWorks
                     s.startConnector = CableConnectorType.Speakon; s.endConnector = CableConnectorType.Speakon;
                 },
             },
-            // ここから下の種類は 1.0.1 で足した。スクリプト（CableConnection.preset）が名前で呼ぶので名前は変えず、ウィンドウが番号で覚えているので並びも変えない
+            // ここから下の種類は 1.1.0 で足した。スクリプト（CableConnection.preset）が名前で呼ぶので名前は変えず、ウィンドウが番号で覚えているので並びも変えない
             new Preset
             {
                 name = "HDMI ケーブル（両端に端子）",

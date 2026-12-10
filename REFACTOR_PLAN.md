@@ -21,7 +21,7 @@
 | 依頼の前提 | 実際 | 計画への影響 |
 |---|---|---|
 | シーンのコンポーネントにデータが保存される | シーンに残るのは `MeshFilter` と `MeshRenderer` だけ。設定と形は `CableData`（ScriptableObject の .asset）にあり、メッシュはそのサブアセット。シーンはメッシュを GUID で参照する | 互換の確認の中心は .asset。再シリアライズの確認も .asset を対象にする |
-| 過去の版は v1.x, v2.x… | 公開しているのは **v1.0.0 だけ**（1.1〜1.3 は告知前に 1.0.0 にまとめ直した）。1.0.1 は未公開 | fixture は `v1.0.0` の 1 組。1.0.1 で足した項目は未公開なので互換の義務はないが、ワールドの保存済み 28 本のために同じく守る |
+| 過去の版は v1.x, v2.x… | 公開しているのは **v1.0.0 だけ**（1.1〜1.3 は告知前に 1.0.0 にまとめ直した）。1.1.0（開発中）は未公開 | fixture は `v1.0.0` の 1 組。1.0.1 で足した項目は未公開なので互換の義務はないが、ワールドの保存済み 28 本のために同じく守る |
 | `[SerializeReference]`、`IEditorOnly`、EditorOnly タグ、Runtime asmdef | どれも無い。asmdef は Editor 専用の 1 つだけ（`includePlatforms: Editor`） | `[MovedFrom]` は不要。ビルドへの混入は、asmdef を Editor 専用のまま保てば起きない |
 | `StartAssetEditing` の try/finally | 使っていない | 守る対象が無い。今回は足さない（挙動が変わるため） |
 | Undo グループの処理 | `IncrementCurrentGroup`・`CollapseUndoOperations`・`SetCurrentGroupName` は使っていない。`RecordObject` の 1 回が 1 段になる | 「呼ぶ順と回数」を守る。グループの処理は足さない |
@@ -87,7 +87,6 @@
 | CableLegacyFolder.cs | 74 | 1.0.0 の保存先からの引っ越し | AssetDatabase |
 | CablePaths.cs | 77 | フォルダの場所 | AssetDatabase |
 | CableProps.cs | 92 | 同梱の小物を置く | PrefabUtility、Undo |
-| CableCoilNormalMap.cs | 114 | カールのノーマルマップ（試作） | File、AssetDatabase |
 | CablePenetrationCheck.cs | 214 | 物に食い込んでいる所を探す | Physics |
 
 ### パッケージの外でこのコードに頼っているもの
@@ -165,7 +164,6 @@ v1.0.0 から今までの変更は、**項目を後ろに足しただけ**（`Ca
 | P14 | 低 | 低 | マジックナンバーと文字列：光線の長さ `2000f`（4 か所）、巻き数の範囲 `0.25f`〜`30f`（4 か所）、Undo の名前の重複、シェーダー名とプロパティ名約 25 個 | SceneHandles.cs:568 ほか、Gui.cs:770 ほか |
 | P15 | 低 | 低 | 内部メソッド `HandleUtility.IntersectRayMesh` をリフレクションで呼ぶ。見つからないと黙って Collider に切り替わる | SceneHandles.cs:806-828 |
 | P16 | 低 | 低 | static な状態：`CableGeneratorWindow.active`（窓が 2 つあると後の方）、メッシュ生成の作業用リスト約 30 個（再入できない）、`CablePipeline.customMaterials` | Window.cs:83、MeshBuilder.cs:64-88 |
-| P17 | 低 | 低 | マテリアルを「取得」すると、アセットを作ることがある（カールのノーマルマップ） | CablePipeline.cs:129 |
 
 ## 5. 分ける形（案）
 

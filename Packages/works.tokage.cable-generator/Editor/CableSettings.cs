@@ -118,8 +118,6 @@ namespace TokageWorks
         [Range(4, 16)] public int coilPointsPerTurn = 6;
         [Tooltip("カールのときの、線の円周方向の分割数")]
         [Range(3, 12)] public int coilRadialSegments = 6;
-        // 試作：カールを、らせんの形ではなく「太い管＋ノーマルマップ」で描く。ウィンドウには出していない（比べて決めるまで）
-        [HideInInspector] public bool coilNormalMap = false;
 
         // ---------- 3 本並び（既存の項目の後ろに足している。古いアセットは 1 本のまま） ----------
         [Tooltip("3 本の線を平たく並べ、両端で黄・白・赤の端子に分かれる形（AV ケーブル）にする。線はケーブルの色。見た目だけで、シミュレーションは 1 本の「直径」で行う")]
@@ -290,7 +288,6 @@ namespace TokageWorks
                 coilStraightLength = coilStraightLength,
                 coilPointsPerTurn = coilPointsPerTurn,
                 coilRadialSegments = coilRadialSegments,
-                coilNormalMap = coilNormalMap,
                 tripleCord = TripleCordActive,
                 tripleSplitLength = tripleSplitLength,
                 tripleJackPitch = tripleJackPitch,

@@ -36,7 +36,7 @@
 - 物理：`bendStiffness`、`shapeMemory`、`gravity`、`friction`、`damping`、`selfCollision`、`environmentCollision`、`collisionMask`、`useFloorPlane`、`floorHeight`、`substeps`、`maxSteps`
 - メッシュ：`radialSegments`、`meshSampleSpacing`、`simplifyTolerance`、`maxBendAngle`、`capRings`、`capHeight`、`generateLightmapUv`
 - 端子：`startConnector`、`endConnector`、`connectorColor`、`connectorScale`、`startConnectorRoll`、`endConnectorRoll`
-- 1.0.1 で足したもの：`startCustomConnector`、`endCustomConnector`、`color`、`coil`、`coilWireDiameter`、`coilPitch`、`coilStraightLength`、`coilPointsPerTurn`、`coilRadialSegments`、`coilNormalMap`、`tripleCord`、`tripleSplitLength`、`tripleJackPitch`
+- 1.1.0 で足したもの（未公開）：`startCustomConnector`、`endCustomConnector`、`color`、`coil`、`coilWireDiameter`、`coilPitch`、`coilStraightLength`、`coilPointsPerTurn`、`coilRadialSegments`、`tripleCord`、`tripleSplitLength`、`tripleJackPitch`
 
 ## CableControlPoint（[Serializable]、CableData.controlPoints の要素）
 

@@ -34,7 +34,6 @@ namespace TokageWorks
         public float coilStraightLength;     // 両端の、カールしない長さ (m)
         public int coilPointsPerTurn;        // 1 巻きの点の数
         public int coilRadialSegments;       // カールの線の、円周の分割数
-        public bool coilNormalMap;           // 試作：らせんを形で作らず、太い管にしてノーマルマップで描く（カールの部分は最後のサブメッシュ）
         // 3 本並び。radius は 1 本の線の半径として使う。L字・登録した端子とカールでは使えない（そのときは 1 本のまま）
         public bool tripleCord;              // true なら、中心線のまわりに 3 本の線を平たく並べて描く（端子は黄・白・赤の順）
         public float tripleSplitLength;      // 両端から、3 本に分かれる区間の長さ (m)
@@ -77,11 +76,6 @@ namespace TokageWorks
         private static readonly List<Vector2> uvBuffer = new List<Vector2>();
         private static readonly List<int> triangleBuffer = new List<int>();
         private static readonly List<int> connectorTriangleBuffer = new List<int>();
-        // 試作：カールを太い管で描くときの、カールの部分のサブメッシュと、輪ごとの頂点の始まり
-        private static readonly List<int> coilTriangleBuffer = new List<int>();
-        private static readonly List<int> ringMainBuffer = new List<int>();
-        private static readonly List<int> ringCoilBuffer = new List<int>();
-        private static readonly List<bool> ringInCoilBuffer = new List<bool>();
         // 登録した端子のサブメッシュ（マテリアルごとに 1 つ）
         private static readonly List<Material> customMaterialBuffer = new List<Material>();
         private static readonly List<List<int>> customTriangleBuffers = new List<List<int>>();
@@ -151,11 +145,7 @@ namespace TokageWorks
 
             float radius = Mathf.Max(options.radius, MIN_RADIUS);
             bool coil = options.coilRadius > MIN_RADIUS && options.coilPitch > MIN_SPACING;
-            // 試作：らせんを形で作らず、カールの部分だけ外径の太さの管にして、ノーマルマップでらせんを描く
-            bool coilTube = coil && options.coilNormalMap;
-            if (coilTube) coil = false;
             int radial = Mathf.Max(coil && options.coilRadialSegments > 0 ? options.coilRadialSegments : options.radialSegments, MIN_RADIAL_SEGMENTS);
-            if (coilTube) radial = Mathf.Max(radial, COIL_TUBE_RADIAL_SEGMENTS);
             int capRings = Mathf.Clamp(options.capRings, 0, MAX_CAP_RINGS);
             float capHeight = Mathf.Max(options.capHeight, 0f);
 
@@ -172,7 +162,7 @@ namespace TokageWorks
             {
                 return mesh;
             }
-            if (options.tripleCord && !coil && !coilTube && TripleSupported(options))
+            if (options.tripleCord && !coil && TripleSupported(options))
             {
                 return BuildTriple(mesh, options, radius, radial, capRings, capHeight, out stats);
             }
@@ -241,9 +231,6 @@ namespace TokageWorks
                 BuildCoil(centerBuffer, options);
                 n = centerBuffer.Count;
             }
-            float coilStart = 0f, coilEnd = 0f;
-            bool coilTubeActive = coilTube && PrepareCoilTube(centerBuffer, options, out coilStart, out coilEnd);
-            n = centerBuffer.Count;
 
             ComputeFrames(centerBuffer);
 
@@ -253,10 +240,6 @@ namespace TokageWorks
             uvBuffer.Clear();
             triangleBuffer.Clear();
             connectorTriangleBuffer.Clear();
-            coilTriangleBuffer.Clear();
-            ringMainBuffer.Clear();
-            ringCoilBuffer.Clear();
-            ringInCoilBuffer.Clear();
             // 端子のサブメッシュの並び（短すぎて端子を外したあとの種類で決める）
             bool hasBuiltin;
             GetConnectorLayout(startConnector, options.startCustomConnector, endConnector, options.endCustomConnector,
@@ -283,53 +266,34 @@ namespace TokageWorks
                 Vector3 t = tangentFrames[i];
                 Vector3 nrm = normalFrames[i];
                 Vector3 bin = Vector3.Cross(t, nrm);
-                float s = arcLengths[i];
-                float v = s * vScale;
-                float ringRadius = radius;
-                float slope = 0f;
-                bool inCoil = false;
-                if (coilTubeActive)
+                float v = arcLengths[i] * vScale;
+                for (int k = 0; k <= radial; k++)
                 {
-                    inCoil = s >= coilStart - COIL_TUBE_EPSILON && s <= coilEnd + COIL_TUBE_EPSILON;
-                    ringRadius = CoilTubeRadius(s, radius, options, coilStart, coilEnd);
-                    // 太さが変わる所では、面の向きを軸の方へ傾ける
-                    const float h = 1e-4f;
-                    slope = (CoilTubeRadius(s + h, radius, options, coilStart, coilEnd) - CoilTubeRadius(s - h, radius, options, coilStart, coilEnd)) / (2f * h);
-                    // 境目の輪は、カールでない側（v が長さ）とカールの側（v が巻き数）の 2 つを作る
-                    bool boundary = Mathf.Abs(s - coilStart) <= COIL_TUBE_EPSILON || Mathf.Abs(s - coilEnd) <= COIL_TUBE_EPSILON;
-                    ringMainBuffer.Add(vertexBuffer.Count);
-                    if (boundary || !inCoil) AddRing(c, t, nrm, bin, ringRadius, slope, radial, v);
-                    ringCoilBuffer.Add(vertexBuffer.Count);
-                    if (inCoil) AddRing(c, t, nrm, bin, ringRadius, slope, radial, (s - coilStart) / options.coilPitch);
-                    if (!boundary)
-                    {
-                        // 片方しか作っていないので、どちらも同じ輪を指す
-                        if (inCoil) ringMainBuffer[i] = ringCoilBuffer[i];
-                        else ringCoilBuffer[i] = ringMainBuffer[i];
-                    }
-                    ringInCoilBuffer.Add(inCoil);
-                    continue;
+                    float a = 2f * Mathf.PI * k / radial;
+                    float ca = Mathf.Cos(a);
+                    float sa = Mathf.Sin(a);
+                    Vector3 rad = ca * nrm + sa * bin;
+                    Vector3 circ = -sa * nrm + ca * bin;
+                    vertexBuffer.Add(c + radius * rad);
+                    normalBuffer.Add(rad);
+                    tangentBuffer.Add(new Vector4(circ.x, circ.y, circ.z, 1f));
+                    uvBuffer.Add(new Vector2((float)k / radial, v));
                 }
-                AddRing(c, t, nrm, bin, ringRadius, slope, radial, v);
             }
             for (int i = 0; i < n - 1; i++)
             {
-                bool coilSegment = coilTubeActive && ringInCoilBuffer[i] && ringInCoilBuffer[i + 1];
-                int row0 = !coilTubeActive ? i * ringVerts : coilSegment ? ringCoilBuffer[i] : ringMainBuffer[i];
-                int row1 = !coilTubeActive ? (i + 1) * ringVerts : coilSegment ? ringCoilBuffer[i + 1] : ringMainBuffer[i + 1];
-                List<int> target = coilSegment ? coilTriangleBuffer : triangleBuffer;
                 for (int k = 0; k < radial; k++)
                 {
-                    int a = row0 + k;
+                    int a = i * ringVerts + k;
                     int b = a + 1;
-                    int c = row1 + k;
+                    int c = a + ringVerts;
                     int d = c + 1;
-                    target.Add(a);
-                    target.Add(b);
-                    target.Add(c);
-                    target.Add(b);
-                    target.Add(d);
-                    target.Add(c);
+                    triangleBuffer.Add(a);
+                    triangleBuffer.Add(b);
+                    triangleBuffer.Add(c);
+                    triangleBuffer.Add(b);
+                    triangleBuffer.Add(d);
+                    triangleBuffer.Add(c);
                 }
             }
 
@@ -378,9 +342,7 @@ namespace TokageWorks
             // 同梱の端子は 2 つ目のサブメッシュ（マテリアルを分ける）。登録した端子は、そのあとにマテリアルごとに 1 つずつ。
             // 端子がなければサブメッシュは 1 つのまま
             int builtinCount = hasBuiltin ? 1 : 0;
-            // 試作のカールの管は、いちばん最後のサブメッシュ
-            bool hasCoilSubmesh = coilTriangleBuffer.Count > 0;
-            mesh.subMeshCount = 1 + builtinCount + customMaterialBuffer.Count + (hasCoilSubmesh ? 1 : 0);
+            mesh.subMeshCount = 1 + builtinCount + customMaterialBuffer.Count;
             mesh.SetTriangles(triangleBuffer, 0);
             if (hasBuiltin) mesh.SetTriangles(connectorTriangleBuffer, 1);
             int customTriangleCount = 0;
@@ -389,7 +351,6 @@ namespace TokageWorks
                 mesh.SetTriangles(customTriangleBuffers[i], 1 + builtinCount + i);
                 customTriangleCount += customTriangleBuffers[i].Count;
             }
-            if (hasCoilSubmesh) mesh.SetTriangles(coilTriangleBuffer, mesh.subMeshCount - 1);
             mesh.RecalculateBounds();
 
             if (options.generateUv2)
@@ -398,7 +359,7 @@ namespace TokageWorks
             }
 
             stats.vertexCount = vertexCount;
-            stats.triangleCount = (triangleBuffer.Count + connectorTriangleBuffer.Count + customTriangleCount + coilTriangleBuffer.Count) / 3;
+            stats.triangleCount = (triangleBuffer.Count + connectorTriangleBuffer.Count + customTriangleCount) / 3;
             stats.length = totalLength;
             return mesh;
         }
@@ -804,101 +765,6 @@ namespace TokageWorks
         }
 
         // ---------------------------------------------------------------
-        // 試作：カールを太い管＋ノーマルマップで描く
-        // ---------------------------------------------------------------
-
-        // 太い管の円周の分割数（輪郭が角ばらないように）
-        private const int COIL_TUBE_RADIAL_SEGMENTS = 10;
-        // 境目の 2 巻きに足す輪の数（片側）
-        private const int COIL_TUBE_EDGE_RINGS = 8;
-        private const float COIL_TUBE_EPSILON = 1e-5f;
-        private static readonly List<float> insertBuffer = new List<float>();
-
-        /// <summary>
-        /// カールの範囲（BuildCoil と同じ決め方）を求め、太さが変わる境目に輪を足す。短すぎてカールにしないときは false
-        /// </summary>
-        private static bool PrepareCoilTube(List<Vector3> pts, CableMeshOptions options, out float s0, out float s1)
-        {
-            s0 = s1 = 0f;
-            int n = pts.Count;
-            if (n < 2) return false;
-            float total = 0f;
-            for (int i = 1; i < n; i++) total += Vector3.Distance(pts[i], pts[i - 1]);
-            float pitch = options.coilPitch;
-            float straight = Mathf.Clamp(options.coilStraightLength, 0f, total * 0.15f);
-            s0 = straight;
-            s1 = total - straight;
-            if (s1 - s0 < pitch * 4f) return false;
-
-            insertBuffer.Clear();
-            float edge = pitch * 2f;
-            for (int j = 0; j <= COIL_TUBE_EDGE_RINGS; j++)
-            {
-                float f = (float)j / COIL_TUBE_EDGE_RINGS;
-                insertBuffer.Add(s0 + edge * f);
-            }
-            for (int j = COIL_TUBE_EDGE_RINGS; j >= 0; j--)
-            {
-                float f = (float)j / COIL_TUBE_EDGE_RINGS;
-                insertBuffer.Add(s1 - edge * f);
-            }
-            InsertAtArcLengths(pts, insertBuffer);
-            return true;
-        }
-
-        /// <summary>中心線の、弧長 positions（小さい順）の所に点を足す。近くに点があれば足さない</summary>
-        private static void InsertAtArcLengths(List<Vector3> pts, List<float> positions)
-        {
-            coilBuffer.Clear();
-            coilBuffer.Add(pts[0]);
-            float walked = 0f;
-            int next = 0;
-            for (int i = 1; i < pts.Count; i++)
-            {
-                Vector3 a = pts[i - 1];
-                Vector3 b = pts[i];
-                float length = Vector3.Distance(a, b);
-                while (next < positions.Count && positions[next] < walked + length - COIL_TUBE_EPSILON)
-                {
-                    float s = positions[next++];
-                    if (s > walked + COIL_TUBE_EPSILON && length > 1e-9f)
-                    {
-                        coilBuffer.Add(Vector3.Lerp(a, b, (s - walked) / length));
-                    }
-                }
-                coilBuffer.Add(b);
-                walked += length;
-            }
-            pts.Clear();
-            pts.AddRange(coilBuffer);
-        }
-
-        /// <summary>弧長 s の所の管の半径。まっすぐな所は線の半径、カールの所は外径の半径。境目の 2 巻きでなめらかに変える</summary>
-        private static float CoilTubeRadius(float s, float wireRadius, CableMeshOptions options, float s0, float s1)
-        {
-            if (s <= s0 || s >= s1) return wireRadius;
-            float edge = Mathf.Min(s - s0, s1 - s) / (options.coilPitch * 2f);
-            return wireRadius + options.coilRadius * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(edge));
-        }
-
-        /// <summary>中心 c のまわりに 1 本の輪の頂点を足す。slope は軸に沿った半径の変わり方（面の向きを傾ける）</summary>
-        private static void AddRing(Vector3 c, Vector3 t, Vector3 nrm, Vector3 bin, float ringRadius, float slope, int radial, float v)
-        {
-            for (int k = 0; k <= radial; k++)
-            {
-                float a = 2f * Mathf.PI * k / radial;
-                float ca = Mathf.Cos(a);
-                float sa = Mathf.Sin(a);
-                Vector3 rad = ca * nrm + sa * bin;
-                Vector3 circ = -sa * nrm + ca * bin;
-                vertexBuffer.Add(c + ringRadius * rad);
-                normalBuffer.Add(slope != 0f ? (rad - slope * t).normalized : rad);
-                tangentBuffer.Add(new Vector4(circ.x, circ.y, circ.z, 1f));
-                uvBuffer.Add(new Vector2((float)k / radial, v));
-            }
-        }
-
-        // ---------------------------------------------------------------
         // 端子
         // ---------------------------------------------------------------
 
@@ -1008,6 +874,23 @@ namespace TokageWorks
         // ---------------------------------------------------------------
         // キャップ
         // ---------------------------------------------------------------
+
+        /// <summary>中心 c のまわりに 1 本の輪の頂点を足す。slope は軸に沿った半径の変わり方（面の向きを傾ける）</summary>
+        private static void AddRing(Vector3 c, Vector3 t, Vector3 nrm, Vector3 bin, float ringRadius, float slope, int radial, float v)
+        {
+            for (int k = 0; k <= radial; k++)
+            {
+                float a = 2f * Mathf.PI * k / radial;
+                float ca = Mathf.Cos(a);
+                float sa = Mathf.Sin(a);
+                Vector3 rad = ca * nrm + sa * bin;
+                Vector3 circ = -sa * nrm + ca * bin;
+                vertexBuffer.Add(c + ringRadius * rad);
+                normalBuffer.Add(slope != 0f ? (rad - slope * t).normalized : rad);
+                tangentBuffer.Add(new Vector4(circ.x, circ.y, circ.z, 1f));
+                uvBuffer.Add(new Vector2((float)k / radial, v));
+            }
+        }
 
         /// <summary>
         /// 端のキャップを追加する。dir は端から外へ向かう方向。
