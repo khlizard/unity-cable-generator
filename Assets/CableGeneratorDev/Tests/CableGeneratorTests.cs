@@ -521,6 +521,135 @@ namespace TokageWorks
         }
 
         [Test]
+        public void Follow_Path_TripleFollower_IsShiftedByItsWholeWidth()
+        {
+            // 沿わせる側が 3 本並び。横へは 3 本ぶんの幅だけずらし、高さは 1 本の半径で床に寝る
+            var s = new CableSettings { diameter = 0.004f, tripleCord = true };
+            Assert.IsTrue(s.TripleCordActive, "3 本並びが使える設定");
+            float halfWidth = CableFollow.HalfWidth(s);
+            Assert.AreEqual(s.Radius + s.diameter, halfWidth, 1e-6f);
+            Vector3[] path;
+            float side;
+            string error;
+            Assert.IsTrue(CableFollow.TryBuildPath(FollowLeader(), FOLLOW_LEADER_RADIUS, FOLLOW_LEADER_RADIUS, halfWidth, s.Radius,
+                new Vector3(0f, s.Radius, 0.05f), new Vector3(1f, s.Radius, 0.05f), out path, out side, out error), error);
+            foreach (Vector3 p in path)
+            {
+                Assert.AreEqual(FOLLOW_LEADER_RADIUS + halfWidth, p.z, 1e-3f, "両脇の線が元のケーブルに重ならない");
+                Assert.AreEqual(s.Radius, p.y, 1e-4f);
+            }
+            // 1 本のケーブルは、これまでどおり半径ぶん
+            Assert.AreEqual(new CableSettings { diameter = 0.004f }.Radius, CableFollow.HalfWidth(new CableSettings { diameter = 0.004f }), 1e-6f);
+        }
+
+        [Test]
+        public void Follow_Path_OnWall_IsShiftedAlongTheWall()
+        {
+            // 壁（+Z を向いた面）に沿って横に走るケーブル。ずらす向きは壁の中でも宙でもなく、壁に沿った上下。
+            // 端点が下にあるので、下へずらす。壁からの離れ具合は、太さの差だけ合わせる（壁に寝る）
+            var leader = new Vector3[11];
+            for (int i = 0; i <= 10; i++) leader[i] = new Vector3(i * 0.1f, 1f, FOLLOW_LEADER_RADIUS);
+            const float radius = 0.003f;
+            System.Func<Vector3, Vector3, Vector3> wall = (p, t) => Vector3.forward;
+            Vector3[] path;
+            float side;
+            string error;
+            Assert.IsTrue(CableFollow.TryBuildPath(leader, FOLLOW_LEADER_RADIUS, FOLLOW_LEADER_RADIUS, radius, radius, wall,
+                new Vector3(0f, 0.9f, radius), new Vector3(1f, 0.9f, radius), out path, out side, out error), error);
+            float offset = FOLLOW_LEADER_RADIUS + radius;
+            foreach (Vector3 p in path)
+            {
+                Assert.AreEqual(radius, p.z, 1e-4f, "壁に寝る（壁の中にも、手前の宙にも出ない）");
+                Assert.Less(p.y, 1f - offset + 1e-3f, "壁に沿って、端点のある下へずれる");
+                Assert.Greater(p.y, 1f - offset - 1e-3f);
+            }
+        }
+
+        [Test]
+        public void Follow_FindRestNormal_FindsWallAndPrefersFloorInTheCorner()
+        {
+            var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            floor.transform.position = new Vector3(0f, -0.5f, 0f);
+            floor.transform.localScale = new Vector3(4f, 1f, 4f);
+            // 表の面が z = 0 で +Z を向く壁
+            var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            wall.transform.position = new Vector3(0f, 1f, -0.5f);
+            wall.transform.localScale = new Vector3(4f, 2f, 1f);
+            try
+            {
+                Physics.SyncTransforms();
+                Vector3 onWall = CableFollow.FindRestNormal(new Vector3(0f, 1f, FOLLOW_LEADER_RADIUS), Vector3.right, FOLLOW_LEADER_RADIUS, ~0);
+                Assert.Greater(onWall.z, 0.9f, "壁の法線");
+                Vector3 corner = CableFollow.FindRestNormal(new Vector3(0f, FOLLOW_LEADER_RADIUS, FOLLOW_LEADER_RADIUS), Vector3.right, FOLLOW_LEADER_RADIUS, ~0);
+                Assert.Greater(corner.y, 0.9f, "床と壁の角では床");
+                Vector3 air = CableFollow.FindRestNormal(new Vector3(0f, 1f, 1f), Vector3.right, FOLLOW_LEADER_RADIUS, ~0);
+                Assert.AreEqual(Vector3.zero, air, "宙では見つからない");
+            }
+            finally
+            {
+                Object.DestroyImmediate(floor);
+                Object.DestroyImmediate(wall);
+            }
+        }
+
+        [Test]
+        public void ReverseEnds_SwapsEndsAndKeepsTheRoute()
+        {
+            var data = ScriptableObject.CreateInstance<CableData>();
+            try
+            {
+                const float cableRadius = 0.003f;
+                var start = new CableControlPoint { position = Vector3.zero, useDirection = true, direction = Vector3.up };
+                var end = new CableControlPoint { position = new Vector3(1.2f, 0f, 0f) };
+                CableControlPoint wrap = CableWrap.Create(new Vector3(0.3f, 0f, 0.2f), new Vector3(0.3f, 0.4f, 0.2f), 0.02f, Vector3.zero);
+                wrap.wrapJitter = 0f;
+                wrap.wrapTurns = -0.75f; // 端数の巻きで、巻き終わりの向きも確かめる（1 巻き以下なら、ばらつき 0 で軸方向の進みが等間隔）
+                var followPath = new[] { new Vector3(0.6f, 0f, 0f), new Vector3(0.7f, 0f, 0f), new Vector3(0.8f, 0f, 0f) };
+                var follow = new CableControlPoint { position = followPath[0], followPath = (Vector3[])followPath.Clone(), followName = "Leader", followSide = 1f };
+                data.controlPoints.AddRange(new[] { start, wrap, follow, end });
+                data.fromPath = "Desk/Port_A";
+                data.toPath = "Floor/Port_B";
+                data.positions = new[] { Vector3.zero, Vector3.right };
+                List<Vector3> wrapBefore = CableWrap.BuildPath(wrap, cableRadius, 1);
+
+                data.ReverseEnds();
+
+                var cps = data.controlPoints;
+                Assert.AreSame(end, cps[0], "終点だった点が始点になる");
+                Assert.AreSame(start, cps[3]);
+                Assert.AreEqual(Vector3.up, cps[3].direction, "端の向き（端から伸びる向き）はそのまま");
+                Assert.AreEqual("Floor/Port_B", data.fromPath, "つなぐ先の記録も入れ替わる");
+                Assert.AreEqual("Desk/Port_A", data.toPath);
+                Assert.IsFalse(data.HasShape, "端子の長さが端ごとに違うので、形は作り直す");
+
+                Assert.AreSame(follow, cps[1]);
+                Assert.AreEqual(followPath[2], follow.followPath[0], "沿わせた経路は反対からたどる");
+                Assert.AreEqual(follow.followPath[0], follow.position);
+                Assert.AreEqual(-1f, follow.followSide, "経路の向きが逆なので、ずらした側の符号も逆");
+
+                Assert.AreSame(wrap, cps[2]);
+                Assert.AreEqual(-0.75f, wrap.wrapTurns, "螺旋の巻きの向きは、どちらの端からたどっても同じ");
+                List<Vector3> wrapAfter = CableWrap.BuildPath(wrap, cableRadius, 1);
+                Assert.AreEqual(wrapBefore.Count, wrapAfter.Count);
+                for (int i = 0; i < wrapAfter.Count; i++)
+                {
+                    Assert.Less(Vector3.Distance(wrapBefore[wrapBefore.Count - 1 - i], wrapAfter[i]), 1e-4f, "同じ螺旋を逆からたどる（" + i + "）");
+                }
+
+                // もう一度入れ替えると元に戻る
+                data.ReverseEnds();
+                Assert.AreSame(start, data.controlPoints[0]);
+                Assert.AreEqual(followPath[0], follow.followPath[0]);
+                Assert.AreEqual(1f, follow.followSide);
+                Assert.AreEqual("Desk/Port_A", data.fromPath);
+            }
+            finally
+            {
+                Object.DestroyImmediate(data);
+            }
+        }
+
+        [Test]
         public void Follow_Path_FailsWhenEndsAreAtTheSamePlace()
         {
             Vector3[] path;
@@ -1205,7 +1334,7 @@ namespace TokageWorks
                 StringAssert.Contains("TestDeskTop", CablePenetrationCheck.Describe(hits, true));
                 // なじませる前は、まずなじませるよう勧める。なじませたあとは、固定の中間点を勧める
                 StringAssert.Contains("重力でなじませる", CablePenetrationCheck.Describe(hits, false));
-                StringAssert.Contains("固定", CablePenetrationCheck.Describe(hits, true));
+                StringAssert.Contains("中間点を足す", CablePenetrationCheck.Describe(hits, true));
 
                 // 天板の上に載っている線（中心は面から半径ぶん上）は、突き抜けではない
                 float top = 0.75f + 0.02f + settings.Radius;

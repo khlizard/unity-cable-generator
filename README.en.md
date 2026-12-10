@@ -32,7 +32,7 @@ Use any one of these. Each of them installs the tool to `Packages/works.tokage.c
 ## Usage
 
 1. Open `Tools > TokageWorks > Cable Generator` from the Unity menu
-2. Press "＋ 新しいケーブルを作る" (Create a new cable) and choose the cable type from "種類" (Type)
+2. Press "＋ 新しいケーブルを作る" (Create a new cable) and choose a preset from "プリセット" (Preset)
 3. Click the start point and the end point in the Scene view
 4. Press "重力でなじませる" (Settle with gravity), and when the shape has settled, press "保存" (Save)
 

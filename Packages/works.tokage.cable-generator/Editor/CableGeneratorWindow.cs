@@ -183,6 +183,15 @@ namespace TokageWorks
             handles.endLocked = endTerminal != null;
             handles.startTerminal = holdStart ? null : startTerminal;
             handles.endTerminal = holdEnd ? null : endTerminal;
+            handles.followExclude = editingObject;
+            // 沿わせるケーブルを選んでいるあいだは、作っている途中のケーブルのメッシュを隠し、中心線だけを薄く出す
+            // （沿わせる元のケーブルと重なって見え、どちらを押したか分からなくなるため）
+            if (previewObject != null)
+            {
+                var previewRenderer = previewObject.GetComponent<MeshRenderer>();
+                bool show = handles.mode != CableSceneHandles.Mode.PickFollow;
+                if (previewRenderer != null && previewRenderer.enabled != show) previewRenderer.enabled = show;
+            }
             handles.OnSceneGUI(view, working);
         }
 
@@ -352,15 +361,19 @@ namespace TokageWorks
             Vector3[] path;
             float side;
             string error;
-            if (!CableFollow.TryBuildPath(leader, halfWidth, leaderRadius, working.settings.Radius,
-                    cps[0].position, cps[cps.Count - 1].position, out path, out side, out error))
+            // 元のケーブルが壁に沿って走っていれば、壁に沿った向きへずらす（床や机の上なら水平にずらす）
+            int mask = working.settings.collisionMask;
+            Physics.SyncTransforms();
+            System.Func<Vector3, Vector3, Vector3> restNormal = (p, t) => CableFollow.FindRestNormal(p, t, leaderRadius, mask);
+            if (!CableFollow.TryBuildPath(leader, halfWidth, leaderRadius, CableFollow.HalfWidth(working.settings), working.settings.Radius,
+                    restNormal, cps[0].position, cps[cps.Count - 1].position, out path, out side, out error))
             {
                 handles.ShowNotice(error);
                 return;
             }
             int existing = cps.Count - 2;
             if (existing > 0 && !EditorUtility.DisplayDialog("ほかのケーブルに沿わせる",
-                    $"今の中間点（巻きつけを含む）{existing} 個を消して、「{cable.name}」に沿う経路に置き換えます。", "置き換える", "やめる"))
+                    $"今ある中間点・巻きつけ・沿わせた経路（あわせて {existing} 個）を消して、「{cable.name}」に沿う経路に置き換えます。", "置き換える", "やめる"))
             {
                 return;
             }
@@ -368,6 +381,9 @@ namespace TokageWorks
             handles.selectedPoint = -1;
             handles.SetMode(CableSceneHandles.Mode.None);
             OnControlPointsChanged();
+            // どこまで沿ったかは見ただけでは分かりにくい。長さと、沿わない所がどこかを知らせる
+            ShowMessage($"「{cable.name}」の横に {CableMath.PolylineLength(path, path.Length):0.00} m 沿わせました。" +
+                "始点と終点の近くは沿わずに、それぞれの端へ向かいます。", MessageType.Info);
         }
 
         /// <summary>クリックして置いた端のすぐ近くに目印があった。その端をつなぐ先に従わせる</summary>
@@ -466,12 +482,41 @@ namespace TokageWorks
             Repaint();
         }
 
-        /// <summary>「やめる」。変えたものがあれば、捨ててよいか確かめる</summary>
+        /// <summary>「キャンセル」。変えたものがあれば、捨ててよいか確かめる</summary>
         private void Cancel()
         {
-            if (changed && !EditorUtility.DisplayDialog("やめる", "変更を保存していません。保存せずにやめますか？", "保存せずにやめる", "戻る")) return;
+            if (changed && !EditorUtility.DisplayDialog("キャンセル", "変更を保存していません。保存せずに最初の画面へ戻りますか？", "保存せずに戻る", "編集を続ける")) return;
             ShowMessage(null, MessageType.None);
             ExitToIdle();
+        }
+
+        /// <summary>
+        /// 始点と終点を入れ替える。端子の設定は始点・終点のまま残るので、端子の付く端が反対になる
+        /// （片側だけに端子が付く種類で、置く順を逆にしたとき）。経路とつなぐ先は、向きを逆にして残す
+        /// </summary>
+        private void SwapEnds()
+        {
+            if (working.controlPoints.Count < 2) return;
+            runner.Stop();
+            Undo.RecordObjects(new Object[] { this, working }, "Swap Cable Ends");
+            working.ReverseEnds();
+            Transform keepTerminal = startTerminal;
+            startTerminal = endTerminal;
+            endTerminal = keepTerminal;
+            bool keepHold = holdStart;
+            holdStart = holdEnd;
+            holdEnd = keepHold;
+            changed = true;
+            handles.selectedPoint = -1;
+            serializedWorking.Update();
+            Generate(false);
+            CableSettings s = working.settings;
+            string note = s.HasConnector
+                ? $"始点と終点を入れ替えました。始点：{s.ConnectorDisplayName(true)}、終点：{s.ConnectorDisplayName(false)}。"
+                : "始点と終点を入れ替えました。";
+            bool hasMessage = !string.IsNullOrEmpty(message);
+            ShowMessage(hasMessage ? note + "\n" + message : note, hasMessage && messageType == MessageType.Warning ? MessageType.Warning : MessageType.Info);
+            Repaint();
         }
 
         private void StartNew()
@@ -541,6 +586,8 @@ namespace TokageWorks
                 ShowMessage(null, MessageType.None);
             }
             serializedWorking.Update();
+            // 保存した形が突き抜けていれば、開いたときに知らせる（合わせ直した形は、なじませていないことがある）
+            if (shapeSettled) CheckPenetration(true);
             UpdatePreview();
         }
 

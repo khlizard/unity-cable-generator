@@ -210,6 +210,24 @@ namespace TokageWorks
             return cp;
         }
 
+        /// <summary>
+        /// ケーブルの向きを逆にしたとき（始点と終点を入れ替えたとき）に、同じ螺旋を反対の端からたどるようにする。
+        /// 巻き始めと巻き終わりを入れ替え、巻き始めの向きを、今の巻き終わりの向きにする。
+        /// 螺旋の向き（右巻き・左巻き）は、どちらの端からたどっても変わらないので、巻き数の符号はそのまま
+        /// </summary>
+        public static void Reverse(CableControlPoint cp)
+        {
+            if (!IsValid(cp)) return;
+            Vector3 axis = (cp.wrapEnd - cp.position).normalized;
+            Vector3 u = StartDirection(cp);
+            float angle = cp.wrapTurns * 360f;
+            Vector3 endDirection = Quaternion.AngleAxis(angle, axis) * u;
+            Vector3 keep = cp.position;
+            cp.position = cp.wrapEnd;
+            cp.wrapEnd = keep;
+            cp.wrapStartDirection = endDirection;
+        }
+
         // 巻き数の初期値を決めるときの、1 巻きで進む長さ (m)
         public const float DEFAULT_PITCH = 0.15f;
     }

@@ -122,7 +122,7 @@ namespace TokageWorks
                     detailed = mode == 1;
                     EditorPrefs.SetBool(PREF_DETAILED, detailed);
                 }
-                if (GUILayout.Button(new GUIContent("やめる", "保存せずに、最初の画面へ戻る"), EditorStyles.toolbarButton, GUILayout.Width(52f)))
+                if (GUILayout.Button(new GUIContent("キャンセル", "保存せずに、最初の画面へ戻る"), EditorStyles.toolbarButton, GUILayout.Width(64f)))
                 {
                     Cancel();
                     GUIUtility.ExitGUI();
@@ -130,20 +130,20 @@ namespace TokageWorks
             }
         }
 
-        // ---------- 1 ケーブルの種類 ----------
+        // ---------- 1 プリセット ----------
 
         private void DrawType()
         {
-            Header("1　ケーブルの種類");
+            Header("1　プリセット");
 
-            // 種類が多いので、音響・映像・電源などの分類から選ぶ（「分類/名前」で Unity がサブメニューにする）
+            // プリセットが多いので、音響・映像・電源などの分類から選ぶ（「分類/名前」で Unity がサブメニューにする）
             int[] typeOfItem;
             string[] names = CablePresets.BuildTypeMenu(out typeOfItem);
             typeIndex = Mathf.Clamp(typeIndex, 0, CablePresets.TYPES.Length);
             int current = Mathf.Max(System.Array.IndexOf(typeOfItem, typeIndex - 1), 0);
             // 欄には名前だけを出す（Popup に任せると「分類/」まで出る）。押すとメニューを開き、選んだ結果は次の描画で受け取る
             Rect row = EditorGUILayout.GetControlRect();
-            Rect field = EditorGUI.PrefixLabel(row, new GUIContent("種類", "用途（音響・映像・PC・電源・その他）から選ぶ。選ぶと、太さ・硬さ・端子・曲がり方がまとめて入る"));
+            Rect field = EditorGUI.PrefixLabel(row, new GUIContent("プリセット", "用途（音響・映像・PC・電源・その他）から選ぶ。選ぶと、太さ・硬さ・端子・曲がり方がまとめて入る"));
             string label = names[current].Substring(names[current].LastIndexOf('/') + 1);
             if (EditorGUI.DropdownButton(field, new GUIContent(label), FocusType.Keyboard, EditorStyles.popup))
             {
@@ -172,6 +172,8 @@ namespace TokageWorks
             string ends = typeSettings.HasConnector
                 ? $"始点：{typeSettings.ConnectorDisplayName(true)}\n終点：{typeSettings.ConnectorDisplayName(false)}"
                 : "端子は付きません（線だけ）";
+            // かんたんでは「3 本並び」の欄を出さないので、3 本並びのプリセットならここに書く
+            if (!detailed && typeSettings.TripleCordActive) ends += "\n黄・白・赤の 3 本が並んだケーブル";
             EditorGUILayout.LabelField(" ", ends, EditorStyles.wordWrappedMiniLabel);
 
             // かんたんでは長さはいつも自動。自動を切った古いケーブルを開いたときだけ、全長の欄が出る
@@ -222,7 +224,7 @@ namespace TokageWorks
             }
             DrawCoil();
             DrawTripleCord();
-            // 硬さとマテリアルは種類と色で決まるので、かんたんでは出さない
+            // 硬さとマテリアルはプリセットと色で決まるので、かんたんでは出さない
             if (detailed)
             {
                 EditorGUI.BeginChangeCheck();
@@ -267,12 +269,16 @@ namespace TokageWorks
         }
 
         /// <summary>
-        /// 3 本並びの ON/OFF。分かれる長さと差し込み口の間隔は「5 メッシュ」に置く
+        /// 3 本並びの ON/OFF。詳細だけに出す（かんたんでは、プリセットで決まる。プリセットの欄の下に書く）。
+        /// 分かれる長さと差し込み口の間隔は「5 メッシュ」に置く
         /// </summary>
         private void DrawTripleCord()
         {
-            Field("settings.tripleCord", "3 本並び", Change.Mesh);
-            CableGuiProbe.Mark("tripleCord");
+            if (detailed)
+            {
+                Field("settings.tripleCord", "3 本並び", Change.Mesh);
+                CableGuiProbe.Mark("tripleCord");
+            }
             if (!working.settings.tripleCord) return;
             if (!working.settings.TripleCordActive)
             {
@@ -347,6 +353,19 @@ namespace TokageWorks
             Header("2　両端と経路");
             DrawEndpoint(true);
             DrawEndpoint(false);
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                GUILayout.FlexibleSpace();
+                using (new EditorGUI.DisabledScope(working.controlPoints.Count < 2 || runner.IsRunning))
+                {
+                    if (GUILayout.Button(new GUIContent("始点と終点を入れ替える", "両端を入れ替える。端子は始点・終点の設定のままなので、端子の付く端が反対になる。中間点・巻きつけ・沿わせた経路・つなぐ先は残す"), EditorStyles.miniButton))
+                    {
+                        SwapEnds();
+                        GUIUtility.ExitGUI();
+                    }
+                }
+                CableGuiProbe.Mark("swapEnds");
+            }
 
             CableSettings s = working.settings;
             if (CableConnectorBuilder.UsesColorRing(s.startConnector) || CableConnectorBuilder.UsesColorRing(s.endConnector))
@@ -948,7 +967,12 @@ namespace TokageWorks
             string status = simulationStatus;
             if (string.IsNullOrEmpty(status) && working.HasShape && !shapeSettled && !runner.IsRunning)
             {
-                status = "次は「重力でなじませる」を押してください";
+                bool followed = false;
+                foreach (CableControlPoint cp in working.controlPoints) followed |= CableFollow.IsValid(cp);
+                // 沿わせた区間がずれると思って、押さずに保存する人がいた
+                status = followed
+                    ? "次は「重力でなじませる」を押してください（沿わせた区間は動きません）"
+                    : "次は「重力でなじませる」を押してください";
             }
             EditorGUILayout.LabelField(string.IsNullOrEmpty(status) ? " " : status, EditorStyles.wordWrappedMiniLabel);
             if (handles.mode == CableSceneHandles.Mode.Grab) DrawGrabTools();
@@ -972,6 +996,8 @@ namespace TokageWorks
 
             EditorGUILayout.Space(4f);
             bakeName = EditorGUILayout.TextField(new GUIContent("名前", "アセットとオブジェクトの名前。同じ名前があれば連番を付ける"), bakeName);
+            // 新しく保存するとき、同じ名前があれば、付く名前を先に出す（今あるケーブルを上書きするのかと心配になるため）
+            if (editingAsset == null) DrawBakeNameNote();
             if (detailed) DrawBakeFolder();
 
             using (new EditorGUI.DisabledScope(!working.HasShape || runner.IsRunning))
@@ -992,6 +1018,18 @@ namespace TokageWorks
             }
 
             DrawInfo();
+        }
+
+        private void DrawBakeNameNote()
+        {
+            string folder = string.IsNullOrEmpty(bakeFolder) ? CableAssetBaker.DEFAULT_FOLDER : bakeFolder.TrimEnd('/');
+            string name = string.IsNullOrEmpty(bakeName) ? CableAssetBaker.DEFAULT_NAME : bakeName;
+            if (!AssetDatabase.IsValidFolder(folder)) return;
+            string path = AssetDatabase.GenerateUniqueAssetPath(folder + "/" + name + ".asset");
+            string finalName = System.IO.Path.GetFileNameWithoutExtension(path);
+            if (string.IsNullOrEmpty(finalName) || finalName == name) return;
+            // 名前の途中（「Cable 1」の空白）で折り返さないよう、名前の中の空白は折り返さない空白にする
+            EditorGUILayout.LabelField(" ", $"同じ名前のケーブルがあるので、「{finalName.Replace(' ', '\u00A0')}」として保存します（今あるケーブルは変わりません）。", EditorStyles.wordWrappedMiniLabel);
         }
 
         private void DrawBakeFolder()
@@ -1074,6 +1112,18 @@ namespace TokageWorks
             else if (!string.IsNullOrEmpty(message))
             {
                 EditorGUILayout.HelpBox(message, messageType);
+            }
+            // なじませたあとも突き抜けていれば、直す操作（中間点を足す）をその場に置く
+            if (handles.penetrations.Count > 0 && shapeSettled && !runner.IsRunning && working.controlPoints.Count >= 2)
+            {
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    GUILayout.FlexibleSpace();
+                    ModeToggle(new GUIContent(handles.mode == CableSceneHandles.Mode.AddPoint ? "中間点の追加を終える" : "中間点を足す",
+                            "押してから、Scene ビューで、赤い印の外側（机の上など）をクリックする"),
+                        CableSceneHandles.Mode.AddPoint, true);
+                    CableGuiProbe.Mark("penetrationAddPoint");
+                }
             }
         }
     }

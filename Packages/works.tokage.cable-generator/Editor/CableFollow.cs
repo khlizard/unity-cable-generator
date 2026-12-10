@@ -51,8 +51,14 @@ namespace TokageWorks
             CableSettings s = asset.settings;
             float scale = go.transform.lossyScale.x;
             radius = s.Radius * scale;
-            halfWidth = (s.TripleCordActive ? s.Radius + s.diameter : s.Radius) * scale;
+            halfWidth = HalfWidth(s) * scale;
             return true;
+        }
+
+        /// <summary>ケーブルの横幅の半分（3 本並びなら 3 本ぶん）</summary>
+        public static float HalfWidth(CableSettings s)
+        {
+            return s.TripleCordActive ? s.Radius + s.diameter : s.Radius;
         }
 
         /// <summary>
@@ -64,6 +70,28 @@ namespace TokageWorks
         /// <param name="radius">沿わせるケーブルの半径</param>
         /// <param name="side">どちら側へずらしたか（CableControlPoint.followSide）</param>
         public static bool TryBuildPath(IList<Vector3> leader, float leaderHalfWidth, float leaderRadius, float radius,
+            Vector3 start, Vector3 end, out Vector3[] path, out float side, out string error)
+        {
+            return TryBuildPath(leader, leaderHalfWidth, leaderRadius, radius, radius, start, end, out path, out side, out error);
+        }
+
+        /// <summary>
+        /// 沿わせるケーブルが 3 本並びのときに使う。halfWidth は沿わせるケーブルの横幅の半分（横へずらす量に使う）、
+        /// radius は 1 本の線の半径（高さを合わせるのに使う）
+        /// </summary>
+        public static bool TryBuildPath(IList<Vector3> leader, float leaderHalfWidth, float leaderRadius, float halfWidth, float radius,
+            Vector3 start, Vector3 end, out Vector3[] path, out float side, out string error)
+        {
+            return TryBuildPath(leader, leaderHalfWidth, leaderRadius, halfWidth, radius, null, start, end, out path, out side, out error);
+        }
+
+        /// <summary>
+        /// 元のケーブルが寝ている面の向きを渡すときに使う。restNormal は、元のケーブルの点と向きから、
+        /// その点が寝ている面の法線を返す（分からなければゼロ）。null か、ゼロを返した所は、床や机の上（上向き）とみなす。
+        /// 壁に沿って横に走るケーブルでも、壁に沿った向き（上下）へずらし、壁の中や宙へずらさない
+        /// </summary>
+        public static bool TryBuildPath(IList<Vector3> leader, float leaderHalfWidth, float leaderRadius, float halfWidth, float radius,
+            System.Func<Vector3, Vector3, Vector3> restNormal,
             Vector3 start, Vector3 end, out Vector3[] path, out float side, out string error)
         {
             path = null;
@@ -97,13 +125,22 @@ namespace TokageWorks
                 return false;
             }
 
-            // 横へずらす向き（水平で、ケーブルに直交）。立っている所は前後の向きを使う
+            // 横へずらす向き（寝ている面に沿い、ケーブルに直交）。床や机の上なら水平、壁なら壁に沿う。
+            // 面の法線に近い向きへ立っている所は、前後の向きを使う
             var sides = new Vector3[n];
+            var normals = new Vector3[n];
             Vector3 last = Vector3.zero;
             for (int i = 0; i < n; i++)
             {
                 Vector3 t = line[Mathf.Min(i + 1, n - 1)] - line[Mathf.Max(i - 1, 0)];
-                Vector3 h = Vector3.Cross(Vector3.up, t);
+                Vector3 normal = Vector3.up;
+                if (restNormal != null && t.sqrMagnitude > 1e-12f)
+                {
+                    Vector3 got = restNormal(line[i], t.normalized);
+                    if (got.sqrMagnitude > 1e-8f) normal = got.normalized;
+                }
+                normals[i] = normal;
+                Vector3 h = Vector3.Cross(normal, t);
                 if (t.sqrMagnitude > 1e-12f && h.magnitude > VERTICAL_LIMIT * t.magnitude) last = h.normalized;
                 sides[i] = last;
             }
@@ -116,12 +153,14 @@ namespace TokageWorks
             float toward = Vector3.Dot(start - line[iS], sides[iS]) + Vector3.Dot(end - line[iE], sides[iE]);
             float sign = toward < 0f ? -1f : 1f;
 
-            float offset = leaderHalfWidth + radius + GAP;
-            Vector3 lift = Vector3.up * (radius - leaderRadius);
+            float offset = leaderHalfWidth + halfWidth + GAP;
+            // 同じ面に寝るよう、面から離す量を太さの差だけ合わせる
+            float liftAmount = radius - leaderRadius;
             int window = Mathf.CeilToInt(4f * offset / step) + 2;
             var points = new List<Vector3>(b - a + 1);
             for (int i = a; i <= b; i++)
             {
+                Vector3 lift = normals[i] * liftAmount;
                 Vector3 p = line[i] + sides[i] * (sign * offset) + lift;
                 // 曲がりの内側では、ずらした点が元のケーブルに食い込む。その点は飛ばす
                 if (NearestNearby(line, i, window, p - lift) < offset * INNER_BEND_LIMIT) continue;
@@ -171,6 +210,51 @@ namespace TokageWorks
                 followSide = side,
             });
             return removed;
+        }
+
+        // 元のケーブルが寝ている面を探すとき、中心から撃つレイの長さ（線の半径に足す量, m）
+        private const float REST_REACH_EXTRA = 0.01f;
+
+        /// <summary>
+        /// 元のケーブルの点（point、中心線の上）が寝ている面の法線を、ケーブルに直交する 8 方向へレイを撃って調べる。
+        /// 床と壁の角のように両方に触れているときは、上向きの面（床や机）を選ぶ。何も無ければゼロ
+        /// </summary>
+        public static Vector3 FindRestNormal(Vector3 point, Vector3 tangent, float leaderRadius, int mask)
+        {
+            Vector3 a = Vector3.Cross(tangent, Vector3.up);
+            if (a.sqrMagnitude < 1e-6f) a = Vector3.Cross(tangent, Vector3.right);
+            a.Normalize();
+            Vector3 b = Vector3.Cross(tangent, a).normalized;
+            float reach = leaderRadius + REST_REACH_EXTRA;
+            Vector3 best = Vector3.zero;
+            float bestScore = float.PositiveInfinity;
+            for (int k = 0; k < 8; k++)
+            {
+                float angle = k * Mathf.PI / 4f;
+                Vector3 direction = a * Mathf.Cos(angle) + b * Mathf.Sin(angle);
+                RaycastHit hit;
+                if (!Physics.Raycast(point, direction, out hit, reach, mask, QueryTriggerInteraction.Ignore)) continue;
+                // 上向きの面は、横の面より少し遠くても選ぶ
+                float score = hit.distance - (hit.normal.y > CableControlPoint.FACING_UP_NORMAL_Y ? REST_REACH_EXTRA : 0f);
+                if (score < bestScore)
+                {
+                    bestScore = score;
+                    best = hit.normal;
+                }
+            }
+            return best;
+        }
+
+        /// <summary>
+        /// ケーブルの向きを逆にしたとき（始点と終点を入れ替えたとき）に、沿わせた経路を反対の端からたどるようにする。
+        /// 経路の向きが逆になるので、どちら側へずらしたか（followSide）も逆になる
+        /// </summary>
+        public static void Reverse(CableControlPoint cp)
+        {
+            if (!IsValid(cp)) return;
+            System.Array.Reverse(cp.followPath);
+            cp.position = cp.followPath[0];
+            cp.followSide = cp.followSide < 0f ? 1f : -1f;
         }
 
         private static float EndMargin(Vector3 endpoint, Vector3 onLeader)

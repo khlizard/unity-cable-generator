@@ -77,6 +77,24 @@ namespace TokageWorks
             controlPoints[controlPoints.Count - 1].pinned = true;
         }
 
+        /// <summary>
+        /// 始点と終点を入れ替える。経路（中間点・巻きつけ・沿わせた経路）は向きを逆にして残し、つなぐ先の記録も入れ替える。
+        /// 端子の設定は始点・終点のまま残るので、端子の付く端が反対になる。形は捨てる（端子の長さが端ごとに違うため、作り直す）
+        /// </summary>
+        public void ReverseEnds()
+        {
+            controlPoints.Reverse();
+            for (int i = 1; i < controlPoints.Count - 1; i++)
+            {
+                CableWrap.Reverse(controlPoints[i]);
+                CableFollow.Reverse(controlPoints[i]);
+            }
+            string keep = fromPath;
+            fromPath = toPath;
+            toPath = keep;
+            ClearShape();
+        }
+
         /// <summary>形状を捨てる（パラメータを変えて作り直すとき）</summary>
         public void ClearShape()
         {

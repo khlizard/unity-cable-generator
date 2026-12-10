@@ -204,10 +204,10 @@ namespace TokageWorks
                 if (!names.Contains(hit.objectName)) names.Add(hit.objectName);
             }
             string what = names.Count == 1 ? $"「{names[0]}」" : $"「{names[0]}」など";
-            string head = $"ケーブルが{what}を突き抜けています（{hits.Count} か所。Scene ビューの赤い印）。";
-            if (!settled) return head + "まず「重力でなじませる」を押してください。たいていはこれで抜けます。";
-            return head + "赤い印の近くで、突き抜けている物の上か外側をクリックして中間点を足し、その行の「固定」に印を付けてから、" +
-                   "もう一度「重力でなじませる」を押してください。";
+            string head = $"ケーブルが{what}を突き抜けています（{hits.Count} か所、Scene ビューの赤い印）。";
+            if (!settled) return head + "まず「重力でなじませる」を押してください。抜けないときは、赤い印の外側に中間点を足します。";
+            // 1 文にする。手順が長いと読まれない。固定は要らないことが多いので書かない（要るときはマニュアル）。ボタンはウィンドウが下に出す
+            return head + "赤い印の外側（机の上など）に中間点を足すと、よけて通ります。";
         }
     }
 }

@@ -38,6 +38,8 @@ namespace TokageWorks
         // （null なら出さない。端とつなぐ先がずれていて、どちらへ合わせるか決めていないあいだも null）
         public Transform startTerminal;
         public Transform endTerminal;
+        // 編集中のケーブル（保存したもの）。自分自身には沿わせられないので、沿わせる候補から外す
+        public GameObject followExclude;
 
         // 制御点が変わった（形の作り直しが必要）
         public event Action ControlPointsChanged;
@@ -74,6 +76,11 @@ namespace TokageWorks
         // マウスの下の、沿わせられるケーブル（保存したケーブル）と、その形
         private GameObject followHover;
         private Vector3[] followHoverPath;
+        // 沿わせられるケーブルの候補と、その形（沿わせるモードに入ったときに集める）
+        private readonly List<GameObject> followCandidates = new List<GameObject>();
+        private readonly List<Vector3[]> followCandidatePaths = new List<Vector3[]>();
+        // ケーブルは細く、真上を押すのは難しい。マウスからこの画素数までのケーブルを、押したものとみなす
+        private const float FOLLOW_PICK_PIXELS = 12f;
         private const double ROD_PICK_INTERVAL = 0.08;
         // 受け付けなかったクリックの理由。案内の場所に、しばらく出す
         private string notice;
@@ -123,7 +130,7 @@ namespace TokageWorks
             }
             else if (mode == Mode.PickFollow)
             {
-                HandleFollowPick(view, e);
+                HandleFollowPick(view, data, e);
             }
             else if (IsPlacing)
             {
@@ -176,6 +183,7 @@ namespace TokageWorks
             rodHover = false;
             followHover = null;
             followHoverPath = null;
+            CollectFollowCandidates();
             if (mode != Mode.Grab) grabbedParticle = -1;
             if (StateChanged != null) StateChanged();
             SceneView.RepaintAll();
@@ -467,7 +475,7 @@ namespace TokageWorks
                 case Mode.PlaceEnd: text = PlaceHint("終点", data.settings, false); break;
                 case Mode.AddPoint: text = "クリックで中間点を追加（Esc で終了）"; break;
                 case Mode.Grab: text = "点をクリックしてつまみ、矢印で動かす（Esc で終了）"; break;
-                case Mode.PickFollow: text = "沿わせるケーブル（保存したケーブル）をクリック（Esc で終了）"; break;
+                case Mode.PickFollow: text = "沿わせるケーブル（保存したケーブル）をクリック。作っている途中のケーブルは白い線で出しています（Esc で終了）"; break;
                 case Mode.PickWrap:
                     text = wrapStartPicked ? "棒の、巻く範囲のもう一方の端をクリック（巻いた所の先は棒を離れる。床へ下ろすなら根元の近くまで。Esc で終了）" : "棒の、巻く範囲の端をクリック（上下どちらからでもよい。Esc で終了）";
                     break;
@@ -749,7 +757,7 @@ namespace TokageWorks
 
         // ---------- ほかのケーブルに沿わせる ----------
 
-        private void HandleFollowPick(SceneView view, Event e)
+        private void HandleFollowPick(SceneView view, CableData data, Event e)
         {
             int id = GUIUtility.GetControlID(FocusType.Passive);
             if (e.type == EventType.Layout) HandleUtility.AddDefaultControl(id);
@@ -759,20 +767,20 @@ namespace TokageWorks
             if (click || (e.type == EventType.MouseMove && now - rodPickTime >= ROD_PICK_INTERVAL))
             {
                 rodPickTime = now;
-                GameObject picked = PickVisible(e.mousePosition);
+                int found = FindFollowCandidate(e.mousePosition);
+                GameObject picked = found >= 0 ? followCandidates[found] : null;
                 if (picked != followHover)
                 {
-                    followHover = null;
-                    followHoverPath = null;
-                    Vector3[] path;
-                    float halfWidth, radius;
-                    if (picked != null && CableFollow.TryGetCable(picked, out path, out halfWidth, out radius))
-                    {
-                        followHover = picked;
-                        followHoverPath = path;
-                    }
+                    followHover = picked;
+                    followHoverPath = found >= 0 ? followCandidatePaths[found] : null;
                     view.Repaint();
                 }
+            }
+            if (e.type == EventType.Repaint && data.HasShape)
+            {
+                // 作っている途中のケーブルは、メッシュを隠して（ウィンドウが隠す）中心線だけを薄く出す。沿わせる元のケーブルと見分けるため
+                Handles.color = new Color(1f, 1f, 1f, 0.35f);
+                Handles.DrawAAPolyLine(2f, data.positions);
             }
             if (e.type == EventType.Repaint && followHoverPath != null)
             {
@@ -783,13 +791,55 @@ namespace TokageWorks
             if (!click) return;
             if (followHover == null)
             {
-                ShowNotice("ここには保存したケーブルがありません。沿わせるケーブルの上をクリックしてください");
+                ShowNotice(followCandidates.Count == 0
+                    ? "沿わせられるケーブルがありません。先に、ほかのケーブルを保存してください"
+                    : "ここには沿わせられるケーブルがありません。ケーブルにマウスを近づけ、緑の線が出たらクリックしてください");
             }
             else if (FollowPicked != null)
             {
                 FollowPicked(followHover);
             }
             e.Use();
+        }
+
+        /// <summary>沿わせるモードのときだけ、シーンの保存したケーブル（編集中のものを除く）と、その形を集める</summary>
+        private void CollectFollowCandidates()
+        {
+            followCandidates.Clear();
+            followCandidatePaths.Clear();
+            if (mode != Mode.PickFollow) return;
+            foreach (MeshFilter filter in UnityEngine.Object.FindObjectsOfType<MeshFilter>())
+            {
+                GameObject go = filter.gameObject;
+                if (go == followExclude || (go.hideFlags & HideFlags.HideInHierarchy) != 0) continue;
+                Vector3[] path;
+                float halfWidth, radius;
+                if (!CableFollow.TryGetCable(go, out path, out halfWidth, out radius) || path.Length < 2) continue;
+                followCandidates.Add(go);
+                followCandidatePaths.Add(path);
+            }
+        }
+
+        /// <summary>
+        /// マウスの下の、沿わせられるケーブル（候補の番号、無ければ -1）。真上に見えている物を先に見て、
+        /// 外れていれば、画面の上で FOLLOW_PICK_PIXELS 以内にあるいちばん近いケーブルを返す
+        /// </summary>
+        private int FindFollowCandidate(Vector2 mousePosition)
+        {
+            int index = followCandidates.IndexOf(PickVisible(mousePosition));
+            if (index >= 0) return index;
+            float best = FOLLOW_PICK_PIXELS;
+            for (int i = 0; i < followCandidates.Count; i++)
+            {
+                if (followCandidates[i] == null) continue;
+                float d = HandleUtility.DistanceToPolyLine(followCandidatePaths[i]);
+                if (d < best)
+                {
+                    best = d;
+                    index = i;
+                }
+            }
+            return index;
         }
 
         /// <summary>マウスの下に見えている物。このツールのプレビューのような、隠しオブジェクトは飛ばす</summary>

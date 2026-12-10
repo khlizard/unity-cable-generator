@@ -628,7 +628,8 @@ namespace TokageWorks
         private static bool ConfirmByDialog(string changes)
         {
             if (Application.isBatchMode) return false;
-            bool cancel = EditorUtility.DisplayDialog("つなぐ先に合わせて作り直す",
+            // 題は、押したボタン（離れているケーブルを合わせ直す）と同じ言葉にする
+            bool cancel = EditorUtility.DisplayDialog("離れているケーブルを合わせ直す",
                 "保存済みのケーブルを、次のように上書きします。\n\n" + changes,
                 "やめる", "上書きする");
             return !cancel;

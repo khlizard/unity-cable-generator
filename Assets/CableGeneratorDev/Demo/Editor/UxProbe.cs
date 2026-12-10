@@ -754,6 +754,11 @@ namespace TokageWorks
                     // ミキサーの背面の電源の差し込み口に寄る
                     view.LookAtDirect(new Vector3(-0.26f, 0.78f, 0.13f), Quaternion.Euler(20f, 200f, 0f), 0.55f);
                     break;
+                case 10:
+                    // 電源タップからミキサーへの電源ケーブルなどがある所に、もう 1 本を沿わせる
+                    BuildCables();
+                    view.LookAtDirect(new Vector3(0.00f, 0.45f, 0.55f), Quaternion.Euler(22f, 200f, 0f), 1.30f);
+                    break;
                 case 3:
                     BuildCables();
                     GameObject mixer = GameObject.Find(DemoSceneBuilder.MIXER);
@@ -843,6 +848,7 @@ namespace TokageWorks
                     " autoLength=" + data.autoLength + " slack=" + data.lengthSlack.ToString("F2") +
                     " penetrations=" + CountPenetrations(data, m) +
                     " connectors=" + data.settings.startConnector + "/" + data.settings.endConnector +
+                    " triple=" + cs.tripleCord + " follows=" + CountFollows(data) +
                     " from=" + data.fromPath + " to=" + data.toPath);
             }
             text.AppendLine("savedCount=" + count);
@@ -865,15 +871,33 @@ namespace TokageWorks
             return text.ToString();
         }
 
-        /// <summary>保存したケーブルが Collider を突き抜けている所の数（ウィンドウの警告と同じ調べ方）。形が無ければ -1</summary>
-        private static int CountPenetrations(CableData data, Matrix4x4 m)
+        /// <summary>ほかのケーブルに沿わせた点の数と、沿わせた相手の名前</summary>
+        private static string CountFollows(CableData data)
         {
-            if (!data.HasShape) return -1;
+            int count = 0;
+            string names = "";
+            foreach (CableControlPoint cp in data.controlPoints)
+            {
+                if (!CableFollow.IsValid(cp)) continue;
+                count++;
+                names += (names.Length > 0 ? "," : "") + cp.followName;
+            }
+            return count + (count > 0 ? "(" + names + ")" : "");
+        }
+
+        /// <summary>保存したケーブルが Collider を突き抜けている所の数（ウィンドウの警告と同じ調べ方）。形が無ければ -1</summary>
+        private static string CountPenetrations(CableData data, Matrix4x4 m)
+        {
+            if (!data.HasShape) return "-1";
             var world = new Vector3[data.positions.Length];
             for (int i = 0; i < world.Length; i++) world[i] = m.MultiplyPoint3x4(data.positions[i]);
             CableSettings s = data.settings;
-            return CablePenetrationCheck.Find(world, s,
-                CableShapeInitializer.EndClearance(s, true), CableShapeInitializer.EndClearance(s, false)).Count;
+            var hits = CablePenetrationCheck.Find(world, s,
+                CableShapeInitializer.EndClearance(s, true), CableShapeInitializer.EndClearance(s, false));
+            if (hits.Count == 0) return "0";
+            var parts = new List<string>();
+            foreach (CablePenetrationCheck.Hit hit in hits) parts.Add(hit.objectName + "@" + hit.position.ToString("F3"));
+            return hits.Count + "(" + string.Join(",", parts) + ")";
         }
 
         /// <summary>端の向きと、L 字ならケーブルが出る向き（ワールド）</summary>

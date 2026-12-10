@@ -76,6 +76,31 @@ namespace TokageWorks
             homeDirty = false;
         }
 
+        /// <summary>
+        /// 保存したケーブルが机や機材を突き抜けていないかを調べ、突き抜けていれば知らせる文を返す（無ければ null）。
+        /// 合わせ直したあとに使う（作り直した形は、なじませていないので、突き抜けることがある）
+        /// </summary>
+        private static string DescribePenetrations(List<GameObject> cables)
+        {
+            var found = new List<string>();
+            foreach (GameObject cable in cables)
+            {
+                CableData asset;
+                if (cable == null || !CableAssetBaker.TryFindAsset(cable, out asset) || !asset.HasShape) continue;
+                Matrix4x4 m = cable.transform.localToWorldMatrix;
+                var world = new Vector3[asset.positions.Length];
+                for (int i = 0; i < world.Length; i++) world[i] = m.MultiplyPoint3x4(asset.positions[i]);
+                CableSettings s = asset.settings;
+                List<CablePenetrationCheck.Hit> hits = CablePenetrationCheck.Find(world, s,
+                    CableShapeInitializer.EndClearance(s, true), CableShapeInitializer.EndClearance(s, false));
+                if (hits.Count == 0) continue;
+                found.Add($"「{cable.name}」が「{hits[0].objectName}」");
+            }
+            if (found.Count == 0) return null;
+            return $"合わせ直しました。ただし、{string.Join("、", found)}を突き抜けています。" +
+                   "「編集」で開くと赤い印が出るので、その外側に中間点を足して、「重力でなじませる」を押してください。";
+        }
+
         private IEnumerable<GameObject> HomeCables()
         {
             foreach (HomeRow row in homeRows)
@@ -228,7 +253,9 @@ namespace TokageWorks
                     string log = CableAutoRouter.RegenerateAll(toAlign);
                     Debug.Log(log);
                     bool failed = log.Contains("失敗") || log.Contains("やめました");
-                    ShowMessage(failed ? log.TrimEnd() : null, MessageType.Warning);
+                    // 作り直した形が机や機材を突き抜けていても、一覧からは見えない。ここで調べて知らせる
+                    string penetration = failed ? null : DescribePenetrations(toAlign);
+                    ShowMessage(failed ? log.TrimEnd() : penetration, MessageType.Warning);
                     MarkHomeDirty();
                     GUIUtility.ExitGUI();
                 }
