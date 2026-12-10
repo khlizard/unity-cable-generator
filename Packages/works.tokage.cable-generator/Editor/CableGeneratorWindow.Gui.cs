@@ -526,7 +526,6 @@ namespace TokageWorks
 
                 // 端子
                 Field(isStart ? "settings.startConnector" : "settings.endConnector", "端子", Change.Shape);
-                DrawConnectorSuggestion(isStart, terminal);
                 // 「登録した端子」を選んだ端には、定義を入れる欄を出す
                 if ((isStart ? s.startConnector : s.endConnector) == CableConnectorType.Custom)
                 {
@@ -649,42 +648,6 @@ namespace TokageWorks
                 }
             }
             return true;
-        }
-
-        /// <summary>
-        /// つなぐ先の名前から挿さる端子が分かり、今の端子と違うときに、その端子にするボタンを出す
-        /// （つなぐ先は Transform だけの目印なので、端子の種類は名前でしか分からない）
-        /// </summary>
-        private void DrawConnectorSuggestion(bool isStart, Transform terminal)
-        {
-            if (terminal == null) return;
-            CableConnectorType guess = CableConnectorBuilder.GuessFromPortName(terminal.name);
-            if (guess == CableConnectorType.None) return;
-            CableSettings s = working.settings;
-            CableConnectorType current = isStart ? s.startConnector : s.endConnector;
-            if (CableConnectorBuilder.SameFamily(current, guess)) return;
-            string name = CableConnectorBuilder.DisplayName(guess);
-            EditorGUILayout.LabelField(" ", $"つなぐ先の名前「{terminal.name}」から、{name}が合いそうです。", EditorStyles.wordWrappedMiniLabel);
-            using (new EditorGUILayout.HorizontalScope())
-            {
-                EditorGUILayout.PrefixLabel(" ");
-                // ボタンは窓の幅に収まるよう、括弧の補足（「（機材の電源入口）」など）を落とす。補足は上の文に出ている
-                int paren = name.IndexOf('（');
-                string shortName = paren > 0 ? name.Substring(0, paren).TrimEnd() : name;
-                bool pressed = GUILayout.Button($"端子を {shortName} にする", EditorStyles.miniButton);
-                CableGuiProbe.Mark(isStart ? "suggestStart" : "suggestEnd");
-                if (pressed)
-                {
-                    Edit("Set Cable Connector", () =>
-                    {
-                        if (isStart) s.startConnector = guess;
-                        else s.endConnector = guess;
-                    });
-                    typeIndex = CablePresets.FindMatchingType(s) + 1;
-                    RefreshShape();
-                    GUIUtility.ExitGUI();
-                }
-            }
         }
 
         /// <summary>計算の端数（1e-7 など）が欄に出ないよう、表示用に丸める</summary>

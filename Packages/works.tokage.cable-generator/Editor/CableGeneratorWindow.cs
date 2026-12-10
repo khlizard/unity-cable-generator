@@ -109,6 +109,7 @@ namespace TokageWorks
             handles.ShapeEdited += OnShapeEdited;
             handles.StateChanged += Repaint;
             handles.TerminalFound += OnTerminalFound;
+            handles.TerminalMissed += OnTerminalMissed;
             handles.FollowPicked += OnFollowPicked;
             runner.Updated += OnSimulationUpdated;
             runner.Finished += OnSimulationFinished;
@@ -150,6 +151,7 @@ namespace TokageWorks
             handles.ShapeEdited -= OnShapeEdited;
             handles.StateChanged -= Repaint;
             handles.TerminalFound -= OnTerminalFound;
+            handles.TerminalMissed -= OnTerminalMissed;
             handles.FollowPicked -= OnFollowPicked;
             runner.Updated -= OnSimulationUpdated;
             runner.Finished -= OnSimulationFinished;
@@ -399,6 +401,20 @@ namespace TokageWorks
             string note = $"{(isStart ? "始点" : "終点")}を「{terminal.name}」につなぎました。機材を動かしても、最初の画面で合わせ直せます（つながないときは「外す」）。";
             bool hasMessage = !string.IsNullOrEmpty(message);
             ShowMessage(hasMessage ? note + "\n" + message : note, hasMessage && messageType == MessageType.Warning ? MessageType.Warning : MessageType.Info);
+        }
+
+        /// <summary>
+        /// 差し込み口の目印のある所に端を置いたが、目印から外れていた。つながっていないことと、つなぎ直し方を知らせる
+        /// （機材の面に置いたつもりで、機材を動かしたら端が残る、ということが起きないように）
+        /// </summary>
+        private void OnTerminalMissed(bool isStart)
+        {
+            if ((isStart ? startTerminal : endTerminal) != null) return;
+            string end = isStart ? "始点" : "終点";
+            string note = $"{end}は、差し込み口（Scene\u00A0ビューの水色の丸）から外れた所に置いたので、つないでいません。機材を動かすと、この端は離れます。" +
+                          $"つなぐときは、「{end}」の枠の「置き直す」を押して、丸の中をクリックします。";
+            bool hasMessage = !string.IsNullOrEmpty(message);
+            ShowMessage(hasMessage ? note + "\n" + message : note, MessageType.Info);
         }
 
         /// <summary>つなぐ先を指定した端に、まだ制御点がなければ作る（終点は、始点ができてから）</summary>

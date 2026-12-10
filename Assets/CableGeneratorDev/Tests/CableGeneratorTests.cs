@@ -1291,29 +1291,6 @@ namespace TokageWorks
         }
 
         [Test]
-        public void PortName_SuggestsTheConnector()
-        {
-            Assert.AreEqual(CableConnectorType.Rca, CableConnectorBuilder.GuessFromPortName("Port_RCA_L"));
-            Assert.AreEqual(CableConnectorType.Rca, CableConnectorBuilder.GuessFromPortName("PortRcaOut2"));
-            Assert.AreEqual(CableConnectorType.XlrMale, CableConnectorBuilder.GuessFromPortName("Mixer_XLR_In1"));
-            Assert.AreEqual(CableConnectorType.XlrFemale, CableConnectorBuilder.GuessFromPortName("Mixer_XLR_Out"));
-            Assert.AreEqual(CableConnectorType.Xlr5Male, CableConnectorBuilder.GuessFromPortName("Console_DMX_Out"));
-            Assert.AreEqual(CableConnectorType.UsbC, CableConnectorBuilder.GuessFromPortName("Laptop_USB-C"));
-            Assert.AreEqual(CableConnectorType.UsbB, CableConnectorBuilder.GuessFromPortName("Controller_USB_B"));
-            Assert.AreEqual(CableConnectorType.DcPlug, CableConnectorBuilder.GuessFromPortName("Port_DC_In"));
-            Assert.AreEqual(CableConnectorType.IecC13, CableConnectorBuilder.GuessFromPortName("Speaker_IEC"));
-            Assert.AreEqual(CableConnectorType.AcPlug2P, CableConnectorBuilder.GuessFromPortName("Port_Outlet3"));
-            Assert.AreEqual(CableConnectorType.Rj45, CableConnectorBuilder.GuessFromPortName("Router_LAN2"));
-            // 分からない名前、語の一部だけが合う名前は提案しない
-            Assert.AreEqual(CableConnectorType.None, CableConnectorBuilder.GuessFromPortName("Port_Mixer_In"));
-            Assert.AreEqual(CableConnectorType.None, CableConnectorBuilder.GuessFromPortName("Dock_Port"));
-            Assert.AreEqual(CableConnectorType.None, CableConnectorBuilder.GuessFromPortName("Port_Cord"));
-            // L字は同じ差し込み口に挿さる
-            Assert.IsTrue(CableConnectorBuilder.SameFamily(CableConnectorType.DcPlugL, CableConnectorType.DcPlug));
-            Assert.IsFalse(CableConnectorBuilder.SameFamily(CableConnectorType.DcPlug, CableConnectorType.MiniPhone));
-        }
-
-        [Test]
         public void Penetration_FindsACableThroughADeskTop_ButNotOneLyingOnIt()
         {
             var desk = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -2385,6 +2362,50 @@ namespace TokageWorks
                         Object.DestroyImmediate(data);
                     }
                 }
+            }
+        }
+
+        [Test]
+        public void Terminal_FindAround_ShowsThePortsOfTheDeviceUnderTheMouse()
+        {
+            var device = new GameObject("__CableTerminalAroundDevice");
+            var other = new GameObject("__CableTerminalAroundOther");
+            try
+            {
+                device.transform.position = new Vector3(90f, 300f, 90f);
+                other.transform.position = new Vector3(90f, 300f, 95f);
+                GameObject body = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                body.transform.SetParent(device.transform, false);
+                Transform a = new GameObject("Port_A").transform;
+                a.SetParent(device.transform, false);
+                a.localPosition = new Vector3(0.1f, 0f, 0.5f);
+                Transform b = new GameObject("Port_B").transform;
+                b.SetParent(device.transform, false);
+                b.localPosition = new Vector3(-0.2f, 0f, 0.5f);
+                // 部品の付いた子は目印ではない
+                var lamp = new GameObject("Lamp", typeof(Light));
+                lamp.transform.SetParent(device.transform, false);
+                lamp.transform.localPosition = new Vector3(0f, 0f, 0.5f);
+                // 別の機材の目印は、マウスの下の物の側から見つからない
+                Transform elsewhere = new GameObject("Port_Other").transform;
+                elsewhere.SetParent(other.transform, false);
+
+                var shown = new List<Transform>();
+                Vector3 onFace = device.transform.position + new Vector3(0f, 0f, 0.5f);
+                // 押す前に、機材の差し込み口をすべて見せる（つながる 3 cm より外にあっても）
+                CableSceneHandles.FindTerminalsAround(body, onFace, CableSceneHandles.TERMINAL_REVEAL_DISTANCE, shown);
+                CollectionAssert.AreEquivalent(new[] { a, b }, shown);
+                Assert.IsNull(CableSceneHandles.FindNearbyTerminal(body, onFace, CableSceneHandles.TERMINAL_SNAP_DISTANCE));
+                // 離れた所では見せない
+                CableSceneHandles.FindTerminalsAround(body, onFace + new Vector3(0f, 0f, 2f), CableSceneHandles.TERMINAL_REVEAL_DISTANCE, shown);
+                Assert.AreEqual(0, shown.Count);
+                CableSceneHandles.FindTerminalsAround(null, onFace, CableSceneHandles.TERMINAL_REVEAL_DISTANCE, shown);
+                Assert.AreEqual(0, shown.Count);
+            }
+            finally
+            {
+                Object.DestroyImmediate(device);
+                Object.DestroyImmediate(other);
             }
         }
 

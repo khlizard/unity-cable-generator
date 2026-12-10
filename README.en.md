@@ -53,7 +53,6 @@ Other buttons you will use often:
 | ケーブルの出る向き（上・下・左・右） | Which way the cable leaves an L-shaped plug (DC, 3.5 mm mini) |
 | たるみ (%) | Slack: extra length added to the path, in percent |
 | 点をつまんで直す | Grab points on the cable and drag them |
-| 端子を ○○ にする | Use the plug suggested by the port name (e.g. `Port_RCA_L` suggests RCA) |
 | 突き抜け | Red mark in the Scene view where the cable passes through a collider |
 
 Details are in the [manual](Packages/works.tokage.cable-generator/Manual/CableGenerator_Manual.md) (Japanese, with pictures).

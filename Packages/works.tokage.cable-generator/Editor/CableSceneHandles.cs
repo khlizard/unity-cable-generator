@@ -51,9 +51,16 @@ namespace TokageWorks
         public event Action<bool, Transform> TerminalFound;
         // 沿わせるケーブル（保存したケーブルのオブジェクト）をクリックした
         public event Action<GameObject> FollowPicked;
+        // 差し込み口の目印のある所に端を置いたが、どの目印からも外れていた（始点なら true）
+        public event Action<bool> TerminalMissed;
 
         // クリックした所からこの距離までにある目印を、つなぐ先にする (m)
         public const float TERMINAL_SNAP_DISTANCE = 0.03f;
+        // 端を置いているあいだ、マウスの下の物の、この距離までにある差し込み口の目印を見せる (m)
+        public const float TERMINAL_REVEAL_DISTANCE = 0.6f;
+        private static readonly Color PORT_COLOR = new Color(0.35f, 0.85f, 1f);
+        private static readonly Color PORT_SNAP_COLOR = new Color(0.3f, 1f, 0.4f);
+        private static readonly Color PORT_USED_COLOR = new Color(0.6f, 0.6f, 0.6f);
 
         private static readonly Color START_COLOR = new Color(0.3f, 0.9f, 0.4f);
         private static readonly Color END_COLOR = new Color(1f, 0.4f, 0.35f);
@@ -88,6 +95,15 @@ namespace TokageWorks
         private const double NOTICE_SECONDS = 4.0;
         // 巻き始めと巻き終わりで、棒の太さがこの倍率より違ったら、別の物をクリックしたとみなす
         private const float ROD_RADIUS_RATIO = 3f;
+        // 端を置いているあいだの、マウスの下の物と、その物から親を TERMINAL_SEARCH_PARENTS 段までたどった段ごとの目印
+        // （目印を集め直すのは、マウスの下の物が変わったときだけ）
+        private GameObject portHoverObject;
+        private readonly List<List<Transform>> portScopes = new List<List<Transform>>();
+        // 見せている目印と、いまクリックしたらつながる目印
+        private readonly List<Transform> portShown = new List<Transform>();
+        private Transform portSnap;
+        // ほかの保存したケーブルがつないでいる目印と、そのケーブルの名前（端を置くモードに入ったときに集める）
+        private readonly Dictionary<Transform, string> portUsedBy = new Dictionary<Transform, string>();
 
         // 点の名前の札。明るい床の上でも読めるよう、背景つきにする
         private static GUIStyle labelStyle;
@@ -184,6 +200,8 @@ namespace TokageWorks
             followHover = null;
             followHoverPath = null;
             CollectFollowCandidates();
+            ClearPorts();
+            CollectUsedPorts();
             if (mode != Mode.Grab) grabbedParticle = -1;
             if (StateChanged != null) StateChanged();
             SceneView.RepaintAll();
@@ -481,6 +499,10 @@ namespace TokageWorks
                     break;
             }
             if (text == null) return;
+            if ((mode == Mode.PlaceStart || mode == Mode.PlaceEnd) && portShown.Count > 0)
+            {
+                text += "　水色の丸は差し込み口。丸の中をクリックすると、つながります";
+            }
             bool warn = notice != null && EditorApplication.timeSinceStartup < noticeUntil;
             if (warn) text = "⚠ " + notice;
             else notice = null;
@@ -513,6 +535,13 @@ namespace TokageWorks
                 Handles.DrawWireDisc(point, normal, size);
                 Handles.DrawLine(point, point + normal * size);
             }
+            // 端を置くときは、マウスの下の機材にある差し込み口の目印を見せる（押す前に、どこにつながるか分かるように）
+            bool placingEnd = mode == Mode.PlaceStart || mode == Mode.PlaceEnd;
+            if (placingEnd && (e.type == EventType.MouseMove || e.type == EventType.MouseDown))
+            {
+                UpdatePorts(e.mousePosition, data.settings, picked && onCollider, point - normal * data.settings.Radius);
+            }
+            if (placingEnd && e.type == EventType.Repaint) DrawPorts();
             if (e.type == EventType.MouseMove) view.Repaint();
 
             if (picked && e.type == EventType.MouseDown && e.button == 0 && !e.alt)
@@ -520,13 +549,16 @@ namespace TokageWorks
                 Undo.RecordObject(data, "Place Cable Point");
                 var cps = data.controlPoints;
                 Vector3 surfaceNormal = onCollider ? normal : Vector3.zero;
-                // 端を置いた所のすぐ近くに目印（Transform だけの空オブジェクト）があれば、つなぐ先にする
+                // 端を置いた所のすぐ近くに目印（Transform だけの空オブジェクト）があれば、つなぐ先にする。
+                // マウスの下で緑に光らせた目印と同じもの（UpdatePorts がこのクリックの位置で探し直している）
                 Transform found = null;
                 bool foundForStart = false;
-                if (onCollider && (mode == Mode.PlaceStart || mode == Mode.PlaceEnd))
+                bool missedPort = false;
+                if (onCollider && placingEnd)
                 {
-                    found = FindNearbyTerminal(PickTarget(e.mousePosition, data.settings), point - normal * data.settings.Radius, TERMINAL_SNAP_DISTANCE);
+                    found = portSnap;
                     foundForStart = mode == Mode.PlaceStart || cps.Count == 0;
+                    missedPort = found == null && portShown.Count > 0;
                 }
                 if (mode == Mode.PlaceStart)
                 {
@@ -561,6 +593,7 @@ namespace TokageWorks
                 }
                 if (ControlPointsChanged != null) ControlPointsChanged();
                 if (found != null && TerminalFound != null) TerminalFound(foundForStart, found);
+                if (missedPort && TerminalMissed != null) TerminalMissed(foundForStart);
                 if (StateChanged != null) StateChanged();
                 e.Use();
             }
@@ -585,24 +618,198 @@ namespace TokageWorks
         /// </summary>
         public static Transform FindNearbyTerminal(GameObject picked, Vector3 point, float maxDistance)
         {
-            if (picked == null) return null;
+            var scopes = new List<List<Transform>>();
+            CollectTerminalScopes(picked, scopes);
+            return NearestTerminal(scopes, point, maxDistance);
+        }
+
+        /// <summary>
+        /// picked から親を TERMINAL_SEARCH_PARENTS 段までたどり、段ごとに、その下にある目印（Transform だけで、子も無い空オブジェクト）を集める。
+        /// 段が上がるほど範囲が広い（前の段の目印も含む）
+        /// </summary>
+        private static void CollectTerminalScopes(GameObject picked, List<List<Transform>> scopes)
+        {
+            scopes.Clear();
+            if (picked == null) return;
             Transform scope = picked.transform;
             for (int level = 0; level <= TERMINAL_SEARCH_PARENTS && scope != null; level++, scope = scope.parent)
             {
-                Transform best = null;
-                float bestDistance = maxDistance * maxDistance;
+                var markers = new List<Transform>();
                 foreach (Transform t in scope.GetComponentsInChildren<Transform>(false))
                 {
                     if (t == scope || t.childCount > 0) continue;
+                    if (t.GetComponents<Component>().Length != 1) continue;
+                    markers.Add(t);
+                }
+                scopes.Add(markers);
+            }
+        }
+
+        /// <summary>狭い段から順に見て、point から maxDistance 以内の目印がある最初の段で、いちばん近いもの</summary>
+        private static Transform NearestTerminal(List<List<Transform>> scopes, Vector3 point, float maxDistance)
+        {
+            foreach (List<Transform> markers in scopes)
+            {
+                Transform best = null;
+                float bestDistance = maxDistance * maxDistance;
+                foreach (Transform t in markers)
+                {
+                    if (t == null) continue;
                     float d = (t.position - point).sqrMagnitude;
                     if (d > bestDistance) continue;
-                    if (t.GetComponents<Component>().Length != 1) continue;
                     best = t;
                     bestDistance = d;
                 }
                 if (best != null) return best;
             }
             return null;
+        }
+
+        /// <summary>
+        /// 端を置くときに見せる目印：picked から親をたどり、point から maxDistance 以内に目印がある最初の段の、その範囲の目印をすべて into に入れる
+        /// </summary>
+        public static void FindTerminalsAround(GameObject picked, Vector3 point, float maxDistance, List<Transform> into)
+        {
+            var scopes = new List<List<Transform>>();
+            CollectTerminalScopes(picked, scopes);
+            into.Clear();
+            TerminalsAround(scopes, point, maxDistance, into);
+        }
+
+        private static void TerminalsAround(List<List<Transform>> scopes, Vector3 point, float maxDistance, List<Transform> into)
+        {
+            float limit = maxDistance * maxDistance;
+            foreach (List<Transform> markers in scopes)
+            {
+                foreach (Transform t in markers)
+                {
+                    if (t != null && (t.position - point).sqrMagnitude <= limit) into.Add(t);
+                }
+                if (into.Count > 0) return;
+            }
+        }
+
+        /// <summary>
+        /// マウスの下の差し込み口の目印を調べ直す。狭い段から順に見て、TERMINAL_REVEAL_DISTANCE 以内に目印がある最初の段の目印を見せ、
+        /// そのうち TERMINAL_SNAP_DISTANCE 以内でいちばん近いもの（クリックしたらつながるもの）を portSnap にする
+        /// </summary>
+        private void UpdatePorts(Vector2 mousePosition, CableSettings settings, bool onCollider, Vector3 surfacePoint)
+        {
+            portShown.Clear();
+            portSnap = null;
+            if (!onCollider)
+            {
+                portHoverObject = null;
+                portScopes.Clear();
+                return;
+            }
+            GameObject picked = PickTarget(mousePosition, settings);
+            if (picked != portHoverObject || portScopes.Count == 0)
+            {
+                portHoverObject = picked;
+                CollectTerminalScopes(picked, portScopes);
+            }
+            TerminalsAround(portScopes, surfacePoint, TERMINAL_REVEAL_DISTANCE, portShown);
+            portSnap = NearestTerminal(portScopes, surfacePoint, TERMINAL_SNAP_DISTANCE);
+        }
+
+        private void ClearPorts()
+        {
+            portHoverObject = null;
+            portScopes.Clear();
+            portShown.Clear();
+            portSnap = null;
+        }
+
+        /// <summary>開いているシーンの保存したケーブルが、どの目印につながっているかを集める（編集中のケーブル自身は除く）</summary>
+        private void CollectUsedPorts()
+        {
+            portUsedBy.Clear();
+            if (mode != Mode.PlaceStart && mode != Mode.PlaceEnd) return;
+            foreach (MeshFilter filter in UnityEngine.Object.FindObjectsOfType<MeshFilter>())
+            {
+                GameObject go = filter.gameObject;
+                if (go == followExclude) continue;
+                CableData asset;
+                if (!CableAssetBaker.TryFindAsset(go, out asset)) continue;
+                foreach (string path in new[] { asset.fromPath, asset.toPath })
+                {
+                    if (string.IsNullOrEmpty(path)) continue;
+                    Transform t = CableAutoRouter.FindByPath(path);
+                    if (t != null && !portUsedBy.ContainsKey(t)) portUsedBy.Add(t, go.name);
+                }
+            }
+        }
+
+        /// <summary>見せている目印に、水色の丸（クリックでつながる範囲）と名前を出す。クリックしたらつながる目印は緑、ほかのケーブルが使っている目印は灰色</summary>
+        private void DrawPorts()
+        {
+            if (portShown.Count == 0) return;
+            Camera camera = SceneView.currentDrawingSceneView != null ? SceneView.currentDrawingSceneView.camera : null;
+            Color old = Handles.color;
+            var labels = new List<KeyValuePair<Transform, Vector2>>();
+            foreach (Transform t in portShown)
+            {
+                if (t == null) continue;
+                if (camera != null && camera.WorldToViewportPoint(t.position).z <= 0f) continue;
+                bool snap = t == portSnap;
+                Color color = snap ? PORT_SNAP_COLOR : portUsedBy.ContainsKey(t) ? PORT_USED_COLOR : PORT_COLOR;
+                if (snap)
+                {
+                    Handles.color = new Color(color.r, color.g, color.b, 0.35f);
+                    Handles.DrawSolidDisc(t.position, t.forward, TERMINAL_SNAP_DISTANCE);
+                }
+                Handles.color = color;
+                Handles.DrawWireDisc(t.position, t.forward, TERMINAL_SNAP_DISTANCE, snap ? 3f : 2f);
+                labels.Add(new KeyValuePair<Transform, Vector2>(t, HandleUtility.WorldToGUIPoint(t.position)));
+            }
+
+            // 名前の札。差し込み口は近くに並ぶことが多いので、上から順に置き、前の札と重なれば下へずらして線で結ぶ
+            labels.Sort((a, b) => a.Value.y.CompareTo(b.Value.y));
+            Handles.BeginGUI();
+            var placed = new List<Rect>();
+            foreach (var label in labels)
+            {
+                Transform t = label.Key;
+                string user;
+                string text = t.name;
+                if (t == portSnap) text = "クリックでつなぐ：" + text;
+                if (portUsedBy.TryGetValue(t, out user)) text += "（「" + user + "」が使用中）";
+                var content = new GUIContent(text);
+                GUIStyle style = t == portSnap ? PortSnapStyle : LabelStyle;
+                Vector2 size = style.CalcSize(content);
+                Vector2 anchor = label.Value;
+                var rect = new Rect(anchor.x + 10f, anchor.y - size.y * 0.5f, size.x, size.y);
+                for (int i = 0; i < placed.Count; i++)
+                {
+                    if (!placed[i].Overlaps(rect)) continue;
+                    rect.y = placed[i].yMax + 1f;
+                    i = -1;
+                }
+                if (rect.y - (anchor.y - size.y * 0.5f) > 0.5f)
+                {
+                    Handles.color = new Color(1f, 1f, 1f, 0.6f);
+                    Handles.DrawLine(anchor, new Vector3(rect.x, rect.center.y));
+                }
+                GUI.Label(rect, content, style);
+                placed.Add(rect);
+            }
+            Handles.EndGUI();
+            Handles.color = old;
+        }
+
+        private static GUIStyle portSnapStyle;
+        private static GUIStyle PortSnapStyle
+        {
+            get
+            {
+                if (portSnapStyle == null || portSnapStyle.normal.background == null)
+                {
+                    portSnapStyle = new GUIStyle(LabelStyle) { fontStyle = FontStyle.Bold };
+                    portSnapStyle.normal.textColor = PORT_SNAP_COLOR;
+                }
+                return portSnapStyle;
+            }
         }
 
         /// <summary>

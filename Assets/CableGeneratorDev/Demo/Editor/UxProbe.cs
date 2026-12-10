@@ -255,6 +255,11 @@ namespace TokageWorks
                     menuClick = point;
                     return Act(() => Click(point), -1);
                 }
+                case "hover":
+                {
+                    Vector2 point = new Vector2(Number(a, 0), Number(a, 1));
+                    return Act(() => Hover(point), -1);
+                }
                 case "select":
                 {
                     if (menuClick.x < 0f) return new Result { ok = false, message = "先に、ドロップダウンを click で開いてください。" };
@@ -608,6 +613,16 @@ namespace TokageWorks
             window.SendEvent(new Event { type = EventType.MouseMove, mousePosition = local });
             window.SendEvent(new Event { type = EventType.MouseDown, mousePosition = local, button = 0, clickCount = 1 });
             window.SendEvent(new Event { type = EventType.MouseUp, mousePosition = local, button = 0, clickCount = 1 });
+            window.Repaint();
+        }
+
+        /// <summary>マウスを乗せるだけ（押さない）。乗せたときだけ出る表示を見るため</summary>
+        private static void Hover(Vector2 point)
+        {
+            Vector2 local;
+            EditorWindow window = Target(point, out local);
+            if (window == null) throw new Exception("その位置には何もありません（画像の外か、すきま）。");
+            window.SendEvent(new Event { type = EventType.MouseMove, mousePosition = local });
             window.Repaint();
         }
 
