@@ -130,6 +130,7 @@ namespace TokageWorks
                 }
                 cp.wrapEnd = m.MultiplyPoint3x4(cp.wrapEnd);
                 cp.position = m.MultiplyPoint3x4(cp.position);
+                if (cp.followPath != null) TransformArray(cp.followPath, m);
                 Vector3 d = m.MultiplyVector(cp.direction);
                 cp.direction = d.sqrMagnitude > 1e-12f ? d.normalized : Vector3.forward;
                 if (cp.HasSurfaceNormal)

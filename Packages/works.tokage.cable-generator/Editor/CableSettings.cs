@@ -122,14 +122,12 @@ namespace TokageWorks
         [HideInInspector] public bool coilNormalMap = false;
 
         // ---------- 3 本並び（既存の項目の後ろに足している。古いアセットは 1 本のまま） ----------
-        [Tooltip("3 本の線を平たく並べた形（黄・白・赤の AV ケーブル）にする。見た目だけで、シミュレーションは 1 本の「直径」で行う")]
+        [Tooltip("3 本の線を平たく並べ、両端で黄・白・赤の端子に分かれる形（AV ケーブル）にする。線はケーブルの色。見た目だけで、シミュレーションは 1 本の「直径」で行う")]
         public bool tripleCord = false;
         [Tooltip("両端から、3 本に分かれる区間の長さ (m)")]
         public float tripleSplitLength = 0.12f;
         [Tooltip("端の 3 つの端子の間隔＝差し込み口の間隔 (m)")]
         public float tripleJackPitch = 0.016f;
-        [Tooltip("線の被覆を黄・白・赤に色分けする。OFF ならケーブルの色")]
-        public bool tripleColorCords = true;
 
         /// <summary>3 本並びが効くか。カール、L字・登録した端子とは一緒に使えず、そのときは 1 本のまま</summary>
         public bool TripleCordActive
@@ -296,7 +294,6 @@ namespace TokageWorks
                 tripleCord = TripleCordActive,
                 tripleSplitLength = tripleSplitLength,
                 tripleJackPitch = tripleJackPitch,
-                tripleColorCords = tripleColorCords,
                 sampleSpacing = meshSampleSpacing,
                 simplifyTolerance = simplifyTolerance,
                 maxBendAngle = maxBendAngle,
@@ -345,6 +342,14 @@ namespace TokageWorks
         [Tooltip("巻きの間隔と、棒からの浮きのばらつき（0〜1）")]
         public float wrapJitter = 0f;
 
+        // ---- ほかのケーブルに沿わせる（中間点だけ有効。既存の項目の後ろに足している） ----
+        // 2 点以上あれば、ここからこの経路をそのままたどる（沿わせたケーブルの横に並べた線、ワールド座標）。position は経路の始め
+        public Vector3[] followPath;
+        // 沿わせたケーブルの名前（表示用。経路を作ったときの名前のまま）
+        public string followName;
+        // 沿わせたケーブルから見て、どちら側へずらしたか。+1 なら、経路の向きに対して Cross(上, 向き) の側（元のケーブルはその反対側）
+        public float followSide = 1f;
+
         // 面の法線の Y がこれより大きければ「上向きの面」（床や机の上）とみなす
         public const float FACING_UP_NORMAL_Y = 0.7f;
 
@@ -370,7 +375,9 @@ namespace TokageWorks
 
         public CableControlPoint Clone()
         {
-            return (CableControlPoint)MemberwiseClone();
+            var copy = (CableControlPoint)MemberwiseClone();
+            if (followPath != null) copy.followPath = (Vector3[])followPath.Clone();
+            return copy;
         }
     }
 }

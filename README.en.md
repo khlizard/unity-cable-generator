@@ -46,9 +46,10 @@ Other buttons you will use often:
 | 別の形にする | Try another shape |
 | 離れているケーブルを合わせ直す | Re-fit cables whose equipment has been moved |
 | 棒に巻きつける / 棒を 2 か所クリックして追加 | Wrap around a pole: click the pole twice (where the wrap starts and ends) |
+| ほかのケーブルに沿わせる / Scene でケーブルをクリック | Run alongside a saved cable (for routing several cables together): click that cable |
 | 色 | Color of the cable and plug bodies: black, white, gray, red, blue, yellow, green |
 | カール | Coiled cord, like headphone or guitar cables |
-| 3 本並び | Three cords side by side (yellow, white, red AV cable) that split into three plugs at each end |
+| 3 本並び | Three cords side by side that split into yellow, white and red plugs at each end (AV cable) |
 | ケーブルの出る向き（上・下・左・右） | Which way the cable leaves an L-shaped plug (DC, 3.5 mm mini) |
 | たるみ (%) | Slack: extra length added to the path, in percent |
 | 点をつまんで直す | Grab points on the cable and drag them |
@@ -70,8 +71,8 @@ This repository is a project that opens directly in Unity 2022.3.
 | Folder | Contents |
 |---|---|
 | `Packages/works.tokage.cable-generator` | The package that is distributed |
-| `Assets/CableGeneratorDev` | Tests, scenes for checking behavior, and the scene and direction scripts for the demo video (not included in releases) |
-| `tools` | A script that builds the `.unitypackage`, and a script that records the demo video |
+| `Assets/CableGeneratorDev` | Tests, scenes for checking behavior, and the scene and direction scripts for the demo video (not included in releases). `Tests/Fixtures` holds a scene and cables made with a released version, for compatibility checks |
+| `tools` | A script that builds the `.unitypackage`, a script that records the demo video, and a script that makes the fixtures (`tools/fixtures`) |
 
 Run the tests in the Test Runner (EditMode). From the command line:
 

@@ -266,12 +266,15 @@ namespace TokageWorks
             EditorGUILayout.LabelField(" ", "「直径」がカールの外側の太さになります。間隔を広げると、伸びたカールになります。", EditorStyles.wordWrappedMiniLabel);
         }
 
-        /// <summary>3 本並びの ON/OFF。細かい値は「5 メッシュ」に置く</summary>
+        /// <summary>
+        /// 3 本並びの ON/OFF。分かれる長さと差し込み口の間隔は「5 メッシュ」に置く
+        /// </summary>
         private void DrawTripleCord()
         {
             Field("settings.tripleCord", "3 本並び", Change.Mesh);
             CableGuiProbe.Mark("tripleCord");
-            if (working.settings.tripleCord && !working.settings.TripleCordActive)
+            if (!working.settings.tripleCord) return;
+            if (!working.settings.TripleCordActive)
             {
                 EditorGUILayout.HelpBox("3 本並びは、カールと、L字・登録した端子とは一緒に使えません", MessageType.Info);
             }
@@ -348,7 +351,9 @@ namespace TokageWorks
             CableSettings s = working.settings;
             if (CableConnectorBuilder.UsesColorRing(s.startConnector) || CableConnectorBuilder.UsesColorRing(s.endConnector))
             {
-                Field("settings.connectorColor", "左右を分ける帯の色", Change.Mesh);
+                // 3 本並びの端子は、3 本それぞれ黄・白・赤に決まっている。選べる欄を出すと、選んでも変わらない
+                if (s.TripleCordActive) EditorGUILayout.LabelField("端子の色", "黄・白・赤（3 本並び）");
+                else Field("settings.connectorColor", "左右を分ける帯の色", Change.Mesh);
             }
             if (detailed && s.HasConnector)
             {
@@ -687,6 +692,14 @@ namespace TokageWorks
                     CableSceneHandles.Mode.PickWrap, cps.Count >= 2);
                 CableGuiProbe.Mark("addwrap");
             }
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                EditorGUILayout.PrefixLabel(new GUIContent("ほかのケーブルに沿わせる", "保存したケーブルの横に並べて引く（何本かをまとめて配線するとき）。両端を置いてから使う。沿わせるのは置くときだけで、あとで元のケーブルを直しても、ついて来ない"));
+                ModeToggle(new GUIContent(handles.mode == CableSceneHandles.Mode.PickFollow ? "やめる" : "Scene でケーブルをクリック",
+                        "押してから、Scene ビューで、沿わせたい保存済みのケーブルをクリックする。両端の近くは沿わずに、それぞれの端点へ向かう"),
+                    CableSceneHandles.Mode.PickFollow, cps.Count >= 2);
+                CableGuiProbe.Mark("addfollow");
+            }
             int remove = -1;
             for (int i = 1; i < cps.Count - 1; i++)
             {
@@ -694,12 +707,19 @@ namespace TokageWorks
                 using (new EditorGUILayout.HorizontalScope())
                 {
                     bool selected = handles.selectedPoint == i;
-                    if (GUILayout.Toggle(selected, (cp.wrap ? "巻き " : "中間 ") + i, EditorStyles.miniButton, GUILayout.Width(52f)) && !selected)
+                    bool follow = CableFollow.IsValid(cp);
+                    if (GUILayout.Toggle(selected, (follow ? "沿う " : cp.wrap ? "巻き " : "中間 ") + i, EditorStyles.miniButton, GUILayout.Width(52f)) && !selected)
                     {
                         handles.selectedPoint = i;
                         SceneView.RepaintAll();
                     }
-                    if (cp.wrap && !detailed)
+                    if (follow)
+                    {
+                        // 沿わせた区間は、元のケーブルの名前と長さだけ。動かせないので、直すときは消して沿わせ直す
+                        GUILayout.Label($"「{cp.followName}」に沿う {CableMath.PolylineLength(cp.followPath, cp.followPath.Length):0.00} m", EditorStyles.miniLabel);
+                        GUILayout.FlexibleSpace();
+                    }
+                    else if (cp.wrap && !detailed)
                     {
                         // かんたんでは、巻きつけは巻き数だけ。位置は Scene ビューのハンドルで動かす
                         DrawWrapTurns(cp, i);
@@ -729,7 +749,7 @@ namespace TokageWorks
                             OnControlPointsChanged();
                         }
                     }
-                    if (GUILayout.Button(new GUIContent("×", cp.wrap ? "この巻きつけを消す" : "この中間点を消す"), GUILayout.Width(22f))) remove = i;
+                    if (GUILayout.Button(new GUIContent("×", follow ? "沿わせるのをやめる" : cp.wrap ? "この巻きつけを消す" : "この中間点を消す"), GUILayout.Width(22f))) remove = i;
                 }
                 if (cp.wrap && detailed) DrawWrap(cp, i);
             }
@@ -889,7 +909,6 @@ namespace TokageWorks
             {
                 Field("settings.tripleSplitLength", "分かれる長さ (m)", Change.Mesh);
                 Field("settings.tripleJackPitch", "差し込み口の間隔 (m)", Change.Mesh);
-                Field("settings.tripleColorCords", "線を色分けする", Change.Mesh);
             }
             // キャップは、端子のない端にだけ付く
             if (s.ResolvedConnector(true) == CableConnectorType.None || s.ResolvedConnector(false) == CableConnectorType.None)
@@ -1034,7 +1053,7 @@ namespace TokageWorks
             using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
             {
                 float actual = CableMath.PolylineLength(working.positions, working.positions.Length);
-                EditorGUILayout.LabelField($"頂点 {stats.vertexCount:N0}　三角形 {stats.triangleCount:N0}　全長 {actual:0.00} m", EditorStyles.miniLabel);
+                EditorGUILayout.LabelField($"頂点 {stats.vertexCount:N0}　ポリゴン {stats.triangleCount:N0}　全長 {actual:0.00} m", EditorStyles.miniLabel);
                 if (detailed)
                 {
                     EditorGUILayout.LabelField($"粒子 {working.positions.Length:N0}　設定の全長 {working.settings.cableLength:0.000} m　" +

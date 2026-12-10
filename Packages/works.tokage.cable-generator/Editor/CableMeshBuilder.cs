@@ -36,10 +36,9 @@ namespace TokageWorks
         public int coilRadialSegments;       // カールの線の、円周の分割数
         public bool coilNormalMap;           // 試作：らせんを形で作らず、太い管にしてノーマルマップで描く（カールの部分は最後のサブメッシュ）
         // 3 本並び。radius は 1 本の線の半径として使う。L字・登録した端子とカールでは使えない（そのときは 1 本のまま）
-        public bool tripleCord;              // true なら、中心線のまわりに 3 本の線を平たく並べて描く（黄・白・赤の順）
+        public bool tripleCord;              // true なら、中心線のまわりに 3 本の線を平たく並べて描く（端子は黄・白・赤の順）
         public float tripleSplitLength;      // 両端から、3 本に分かれる区間の長さ (m)
         public float tripleJackPitch;        // 端の 3 つの端子の間隔 (m)
-        public bool tripleColorCords;        // true なら、線を黄・白・赤のサブメッシュに分ける（false なら線は 1 つのサブメッシュ）
     }
 
     /// <summary>生成したメッシュの統計情報。</summary>
@@ -415,17 +414,17 @@ namespace TokageWorks
         private static readonly List<float> tripleSpacingBuffer = new List<float>();
         private static readonly List<Vector3> tripleTempBuffer = new List<Vector3>();
         private static readonly List<Vector3> tripleCordBuffer = new List<Vector3>();
-        private static readonly List<int>[] tripleCordTriangles = { new List<int>(), new List<int>(), new List<int>() };
+        private static readonly List<int> tripleCordTriangles = new List<int>();
         private static readonly List<int>[] tripleConnectorTriangles = { new List<int>(), new List<int>(), new List<int>() };
 
         /// <summary>
-        /// 3 本並びのサブメッシュの並び。線は、色分けするなら黄・白・赤の 3 つ、しなければ 1 つ。
+        /// 3 本並びのサブメッシュの並び。線（3 本ともケーブルの色）が 1 つ。
         /// 端子があれば、そのあとに黄・白・赤の 3 つ（両端の同じ色の端子をまとめる）。
         /// メッシュを作る側と、マテリアルを並べる側（CablePipeline.GetMaterials）の両方が、これを使って並びをそろえる。
         /// </summary>
-        public static void GetTripleLayout(bool colorCords, bool hasConnector, out int cordSubmeshes, out int connectorSubmeshes)
+        public static void GetTripleLayout(bool hasConnector, out int cordSubmeshes, out int connectorSubmeshes)
         {
-            cordSubmeshes = colorCords ? 3 : 1;
+            cordSubmeshes = 1;
             connectorSubmeshes = hasConnector ? 3 : 0;
         }
 
@@ -586,11 +585,8 @@ namespace TokageWorks
             normalBuffer.Clear();
             tangentBuffer.Clear();
             uvBuffer.Clear();
-            for (int k = 0; k < 3; k++)
-            {
-                tripleCordTriangles[k].Clear();
-                tripleConnectorTriangles[k].Clear();
-            }
+            tripleCordTriangles.Clear();
+            for (int k = 0; k < 3; k++) tripleConnectorTriangles[k].Clear();
             int ringVerts = radial + 1;
             float vScale = 1f / (2f * Mathf.PI * radius);
             int plugs = 0;
@@ -663,13 +659,13 @@ namespace TokageWorks
                         options.endConnectorRoll, tripleConnectorTriangles[k]);
                     plugs++;
                 }
-                tripleCordTriangles[options.tripleColorCords ? k : 0].AddRange(triangleBuffer);
+                tripleCordTriangles.AddRange(triangleBuffer);
             }
             triangleBuffer.Clear();
 
             // メッシュへ反映
             int cordSubmeshes, connectorSubmeshes;
-            GetTripleLayout(options.tripleColorCords, hasStart || hasEnd, out cordSubmeshes, out connectorSubmeshes);
+            GetTripleLayout(hasStart || hasEnd, out cordSubmeshes, out connectorSubmeshes);
             int vertexCount = vertexBuffer.Count;
             mesh.indexFormat = vertexCount > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16;
             mesh.SetVertices(vertexBuffer);
@@ -678,11 +674,8 @@ namespace TokageWorks
             mesh.SetUVs(0, uvBuffer);
             mesh.subMeshCount = cordSubmeshes + connectorSubmeshes;
             int triangleIndexCount = 0;
-            for (int i = 0; i < cordSubmeshes; i++)
-            {
-                mesh.SetTriangles(tripleCordTriangles[i], i);
-                triangleIndexCount += tripleCordTriangles[i].Count;
-            }
+            mesh.SetTriangles(tripleCordTriangles, 0);
+            triangleIndexCount += tripleCordTriangles.Count;
             for (int i = 0; i < connectorSubmeshes; i++)
             {
                 mesh.SetTriangles(tripleConnectorTriangles[i], cordSubmeshes + i);
@@ -706,7 +699,9 @@ namespace TokageWorks
         {
             Vector3 axis = SafeNormalize(endpoint - cut, fallbackAxis);
             Vector3 origin = endpoint - axis * CableConnectorBuilder.GetSeatLength(type, scale, radius);
-            CableConnectorBuilder.Append(type, vertexBuffer, normalBuffer, tangentBuffer, uvBuffer, triangles, origin, axis, radius, scale, roll);
+            // 3 本並びの RCA は、胴を樹脂にして胴の色（黄・白・赤）で見分けられるようにする
+            CableConnectorBuilder.Append(type, vertexBuffer, normalBuffer, tangentBuffer, uvBuffer, triangles, origin, axis, radius, scale, roll,
+                molded: true);
         }
 
         // 切る前の中心線で、弧長 s に最も近い点の番号（fromEnd が true なら、s 以下でいちばん後ろ。false なら s 以上でいちばん前）

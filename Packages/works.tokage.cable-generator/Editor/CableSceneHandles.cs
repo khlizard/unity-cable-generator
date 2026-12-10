@@ -20,6 +20,8 @@ namespace TokageWorks
             Grab,
             // 棒を 2 か所クリックして、巻きつけの中間点を足す（既存の値の後ろに足している）
             PickWrap,
+            // 保存したケーブルをクリックして、それに沿わせる
+            PickFollow,
         }
 
         public Mode mode = Mode.None;
@@ -45,6 +47,8 @@ namespace TokageWorks
         public event Action StateChanged;
         // クリックして置いた端のすぐ近くに、つなぐ先にできる目印があった（始点なら true、見つけた目印）
         public event Action<bool, Transform> TerminalFound;
+        // 沿わせるケーブル（保存したケーブルのオブジェクト）をクリックした
+        public event Action<GameObject> FollowPicked;
 
         // クリックした所からこの距離までにある目印を、つなぐ先にする (m)
         public const float TERMINAL_SNAP_DISTANCE = 0.03f;
@@ -54,6 +58,7 @@ namespace TokageWorks
         private static readonly Color PINNED_COLOR = new Color(1f, 0.85f, 0.2f);
         private static readonly Color GUIDE_COLOR = new Color(0.3f, 0.8f, 1f);
         private static readonly Color WRAP_COLOR = new Color(1f, 0.55f, 0.9f);
+        private static readonly Color FOLLOW_COLOR = new Color(0.55f, 1f, 0.75f);
 
         // 棒を選んでいる途中の状態。1 か所目（巻き始め）を置いたら wrapStartPicked が true になる
         private bool wrapStartPicked;
@@ -66,6 +71,9 @@ namespace TokageWorks
         private Vector3 rodSurfacePoint;
         // 最後にマウスの下を調べた時刻。マウスを動かしているあいだ、調べる回数を抑える
         private double rodPickTime;
+        // マウスの下の、沿わせられるケーブル（保存したケーブル）と、その形
+        private GameObject followHover;
+        private Vector3[] followHoverPath;
         private const double ROD_PICK_INTERVAL = 0.08;
         // 受け付けなかったクリックの理由。案内の場所に、しばらく出す
         private string notice;
@@ -113,6 +121,10 @@ namespace TokageWorks
             {
                 HandleWrapPick(view, data, e);
             }
+            else if (mode == Mode.PickFollow)
+            {
+                HandleFollowPick(view, e);
+            }
             else if (IsPlacing)
             {
                 HandlePlacement(view, data, e);
@@ -154,7 +166,7 @@ namespace TokageWorks
             }
         }
 
-        private bool IsPlacing => mode == Mode.PlaceStart || mode == Mode.PlaceEnd || mode == Mode.AddPoint || mode == Mode.PickWrap;
+        private bool IsPlacing => mode == Mode.PlaceStart || mode == Mode.PlaceEnd || mode == Mode.AddPoint || mode == Mode.PickWrap || mode == Mode.PickFollow;
 
         public void SetMode(Mode next)
         {
@@ -162,6 +174,8 @@ namespace TokageWorks
             notice = null;
             wrapStartPicked = false;
             rodHover = false;
+            followHover = null;
+            followHoverPath = null;
             if (mode != Mode.Grab) grabbedParticle = -1;
             if (StateChanged != null) StateChanged();
             SceneView.RepaintAll();
@@ -179,7 +193,14 @@ namespace TokageWorks
             {
                 Handles.DrawDottedLine(prev, cps[i].position, 4f);
                 prev = cps[i].position;
-                if (i < cps.Count - 1 && CableWrap.IsValid(cps[i]))
+                if (i < cps.Count - 1 && CableFollow.IsValid(cps[i]))
+                {
+                    // 沿わせた区間は、その経路をたどる
+                    Vector3[] path = cps[i].followPath;
+                    for (int k = 1; k < path.Length; k++) Handles.DrawDottedLine(path[k - 1], path[k], 4f);
+                    prev = path[path.Length - 1];
+                }
+                else if (i < cps.Count - 1 && CableWrap.IsValid(cps[i]))
                 {
                     // 巻きつけは、棒の軸に沿って巻き終わりまで進む
                     Handles.DrawDottedLine(prev, cps[i].wrapEnd, 4f);
@@ -210,8 +231,10 @@ namespace TokageWorks
                 Vector3 pos = cp.position;
                 float size = HandleUtility.GetHandleSize(pos) * 0.09f;
                 bool isWrap = !isStart && !isEnd && cp.wrap;
-                Handles.color = isStart ? START_COLOR : isEnd ? END_COLOR : isWrap ? WRAP_COLOR : cp.pinned ? PINNED_COLOR : GUIDE_COLOR;
+                bool isFollow = !isStart && !isEnd && CableFollow.IsValid(cp);
+                Handles.color = isStart ? START_COLOR : isEnd ? END_COLOR : isFollow ? FOLLOW_COLOR : isWrap ? WRAP_COLOR : cp.pinned ? PINNED_COLOR : GUIDE_COLOR;
                 if (isWrap && Event.current.type == EventType.Repaint) DrawWrapRange(cp.position, cp.wrapEnd, cp.wrapRadius);
+                if (isFollow && Event.current.type == EventType.Repaint) Handles.DrawAAPolyLine(3f, cp.followPath);
 
                 bool locked = (isStart && startLocked) || (isEnd && endLocked);
                 if (placing)
@@ -241,7 +264,8 @@ namespace TokageWorks
                             terminal.SetPositionAndRotation(p, r);
                         }
                     }
-                    if (!locked)
+                    // 沿わせた区間は動かさない（動かすと元のケーブルから離れる。沿わせ直すか、消す）
+                    if (!locked && !isFollow)
                     {
                         EditorGUI.BeginChangeCheck();
                         Vector3 moved = Handles.PositionHandle(pos, Quaternion.identity);
@@ -284,7 +308,7 @@ namespace TokageWorks
                     DrawLExitArrow(data, cp, isStart, size);
                 }
 
-                string label = isStart ? "始点" : isEnd ? "終点" : (isWrap ? "巻きつけ " : cp.pinned ? "固定 " : "中間 ") + i;
+                string label = isStart ? "始点" : isEnd ? "終点" : (isFollow ? "沿う " : isWrap ? "巻きつけ " : cp.pinned ? "固定 " : "中間 ") + i;
                 if (locked) label += "（つなぐ先）";
                 Handles.Label(pos + Vector3.up * size * 4f, label, LabelStyle);
             }
@@ -413,7 +437,8 @@ namespace TokageWorks
             Handles.color = old;
         }
 
-        private void ShowNotice(string text)
+        /// <summary>受け付けなかった理由を、案内の場所にしばらく出す</summary>
+        public void ShowNotice(string text)
         {
             notice = text;
             noticeUntil = EditorApplication.timeSinceStartup + NOTICE_SECONDS;
@@ -442,6 +467,7 @@ namespace TokageWorks
                 case Mode.PlaceEnd: text = PlaceHint("終点", data.settings, false); break;
                 case Mode.AddPoint: text = "クリックで中間点を追加（Esc で終了）"; break;
                 case Mode.Grab: text = "点をクリックしてつまみ、矢印で動かす（Esc で終了）"; break;
+                case Mode.PickFollow: text = "沿わせるケーブル（保存したケーブル）をクリック（Esc で終了）"; break;
                 case Mode.PickWrap:
                     text = wrapStartPicked ? "棒の、巻く範囲のもう一方の端をクリック（巻いた所の先は棒を離れる。床へ下ろすなら根元の近くまで。Esc で終了）" : "棒の、巻く範囲の端をクリック（上下どちらからでもよい。Esc で終了）";
                     break;
@@ -704,7 +730,8 @@ namespace TokageWorks
             var cps = data.controlPoints;
             int index = FindInsertIndex(data, (axisStart + axisEnd) * 0.5f);
             Vector3 toward = cps[index - 1].position;
-            if (index - 1 > 0 && CableWrap.IsValid(cps[index - 1])) toward = cps[index - 1].wrapEnd;
+            if (index - 1 > 0 && CableFollow.IsValid(cps[index - 1])) toward = cps[index - 1].followPath[cps[index - 1].followPath.Length - 1];
+            else if (index - 1 > 0 && CableWrap.IsValid(cps[index - 1])) toward = cps[index - 1].wrapEnd;
             // クリックの順が逆（ケーブルが来る側から遠いほうを先にクリックした）なら入れ替える。
             // そのままだと、ケーブルが棒の向こうの端まで行ってから巻きながら戻り、もう一度同じ所を通って次の点へ向かう
             Vector3 next = cps[index].position;
@@ -718,6 +745,51 @@ namespace TokageWorks
             }
             cps.Insert(index, CableWrap.Create(axisStart, axisEnd, rodRadius, toward));
             return index;
+        }
+
+        // ---------- ほかのケーブルに沿わせる ----------
+
+        private void HandleFollowPick(SceneView view, Event e)
+        {
+            int id = GUIUtility.GetControlID(FocusType.Passive);
+            if (e.type == EventType.Layout) HandleUtility.AddDefaultControl(id);
+
+            bool click = e.type == EventType.MouseDown && e.button == 0 && !e.alt;
+            double now = EditorApplication.timeSinceStartup;
+            if (click || (e.type == EventType.MouseMove && now - rodPickTime >= ROD_PICK_INTERVAL))
+            {
+                rodPickTime = now;
+                GameObject picked = PickVisible(e.mousePosition);
+                if (picked != followHover)
+                {
+                    followHover = null;
+                    followHoverPath = null;
+                    Vector3[] path;
+                    float halfWidth, radius;
+                    if (picked != null && CableFollow.TryGetCable(picked, out path, out halfWidth, out radius))
+                    {
+                        followHover = picked;
+                        followHoverPath = path;
+                    }
+                    view.Repaint();
+                }
+            }
+            if (e.type == EventType.Repaint && followHoverPath != null)
+            {
+                // 沿わせられるケーブルの上では、その形を太い線でなぞる
+                Handles.color = FOLLOW_COLOR;
+                Handles.DrawAAPolyLine(6f, followHoverPath);
+            }
+            if (!click) return;
+            if (followHover == null)
+            {
+                ShowNotice("ここには保存したケーブルがありません。沿わせるケーブルの上をクリックしてください");
+            }
+            else if (FollowPicked != null)
+            {
+                FollowPicked(followHover);
+            }
+            e.Use();
         }
 
         /// <summary>マウスの下に見えている物。このツールのプレビューのような、隠しオブジェクトは飛ばす</summary>

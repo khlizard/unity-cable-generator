@@ -109,6 +109,7 @@ namespace TokageWorks
             handles.ShapeEdited += OnShapeEdited;
             handles.StateChanged += Repaint;
             handles.TerminalFound += OnTerminalFound;
+            handles.FollowPicked += OnFollowPicked;
             runner.Updated += OnSimulationUpdated;
             runner.Finished += OnSimulationFinished;
             CableBackup.Restored += OnBackupRestored;
@@ -149,6 +150,7 @@ namespace TokageWorks
             handles.ShapeEdited -= OnShapeEdited;
             handles.StateChanged -= Repaint;
             handles.TerminalFound -= OnTerminalFound;
+            handles.FollowPicked -= OnFollowPicked;
             runner.Updated -= OnSimulationUpdated;
             runner.Finished -= OnSimulationFinished;
             CableBackup.Restored -= OnBackupRestored;
@@ -329,6 +331,43 @@ namespace TokageWorks
             // 外しただけなら、形は今のまま残す
             if (terminal != null) RefreshShape();
             else Repaint();
+        }
+
+        /// <summary>
+        /// 沿わせるケーブルをクリックした。その横に沿う経路を作り、中間点をそれ 1 つに置き換える。
+        /// 前の中間点や巻きつけがあれば、置き換えてよいか聞く
+        /// </summary>
+        private void OnFollowPicked(GameObject cable)
+        {
+            if (cable == editingObject)
+            {
+                handles.ShowNotice("編集中のケーブル自身には沿わせられません。ほかのケーブルをクリックしてください");
+                return;
+            }
+            Vector3[] leader;
+            float halfWidth, leaderRadius;
+            if (!CableFollow.TryGetCable(cable, out leader, out halfWidth, out leaderRadius)) return;
+            var cps = working.controlPoints;
+            if (cps.Count < 2) return;
+            Vector3[] path;
+            float side;
+            string error;
+            if (!CableFollow.TryBuildPath(leader, halfWidth, leaderRadius, working.settings.Radius,
+                    cps[0].position, cps[cps.Count - 1].position, out path, out side, out error))
+            {
+                handles.ShowNotice(error);
+                return;
+            }
+            int existing = cps.Count - 2;
+            if (existing > 0 && !EditorUtility.DisplayDialog("ほかのケーブルに沿わせる",
+                    $"今の中間点（巻きつけを含む）{existing} 個を消して、「{cable.name}」に沿う経路に置き換えます。", "置き換える", "やめる"))
+            {
+                return;
+            }
+            Edit("Follow Cable", () => CableFollow.Apply(working, path, side, cable.name));
+            handles.selectedPoint = -1;
+            handles.SetMode(CableSceneHandles.Mode.None);
+            OnControlPointsChanged();
         }
 
         /// <summary>クリックして置いた端のすぐ近くに目印があった。その端をつなぐ先に従わせる</summary>

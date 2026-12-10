@@ -479,39 +479,179 @@ namespace TokageWorks
             };
         }
 
+        // ---------- ほかのケーブルに沿わせる ----------
+
+        // 元のケーブル：床に寝た、x 方向にまっすぐな 1 m（半径 4 mm）
+        private const float FOLLOW_LEADER_RADIUS = 0.004f;
+        private static Vector3[] FollowLeader()
+        {
+            var line = new Vector3[11];
+            for (int i = 0; i <= 10; i++) line[i] = new Vector3(i * 0.1f, FOLLOW_LEADER_RADIUS, 0f);
+            return line;
+        }
+
+        [Test]
+        public void Follow_Path_RunsBesideLeader_OnEndpointSide_LeavingTheEnds()
+        {
+            const float r = 0.003f;
+            Vector3[] path;
+            float side;
+            string error;
+            Assert.IsTrue(CableFollow.TryBuildPath(FollowLeader(), FOLLOW_LEADER_RADIUS, FOLLOW_LEADER_RADIUS, r,
+                new Vector3(0f, r, 0.05f), new Vector3(1f, r, 0.05f), out path, out side, out error), error);
+            float offset = FOLLOW_LEADER_RADIUS + r;
+            foreach (Vector3 p in path)
+            {
+                // 端点のある側（+z）に、太さぶんずれて並び、同じ床に寝る
+                Assert.AreEqual(offset, p.z, 1e-3f);
+                Assert.AreEqual(r, p.y, 1e-4f);
+            }
+            // 両端の近くは沿わず、端点へ向かう余地を残す
+            Assert.That(path[0].x, Is.GreaterThan(0.15f));
+            Assert.That(path[path.Length - 1].x, Is.LessThan(0.85f));
+            Assert.That(path[0].x, Is.LessThan(path[path.Length - 1].x), "始点に近い側から並ぶ");
+
+            // 端点が反対側なら、反対側に並ぶ。元のケーブルの向きが逆でも、始点に近い側から並ぶ
+            Vector3[] reversed = FollowLeader();
+            System.Array.Reverse(reversed);
+            Assert.IsTrue(CableFollow.TryBuildPath(reversed, FOLLOW_LEADER_RADIUS, FOLLOW_LEADER_RADIUS, r,
+                new Vector3(0f, r, -0.05f), new Vector3(1f, r, -0.05f), out path, out side, out error), error);
+            Assert.AreEqual(-offset, path[0].z, 1e-3f);
+            Assert.That(path[0].x, Is.LessThan(path[path.Length - 1].x));
+        }
+
+        [Test]
+        public void Follow_Path_FailsWhenEndsAreAtTheSamePlace()
+        {
+            Vector3[] path;
+            float side;
+            string error;
+            Assert.IsFalse(CableFollow.TryBuildPath(FollowLeader(), FOLLOW_LEADER_RADIUS, FOLLOW_LEADER_RADIUS, 0.003f,
+                new Vector3(0.5f, 0f, 0.05f), new Vector3(0.55f, 0f, 0.05f), out path, out side, out error));
+            Assert.IsNotEmpty(error);
+        }
+
+        [Test]
+        public void Follow_Path_SkipsInnerCornerPoints()
+        {
+            // 直角に曲がる元のケーブル。内側に沿わせても、元のケーブルに食い込む点は作らない
+            var leader = new[] { new Vector3(0f, 0.004f, 0f), new Vector3(0.5f, 0.004f, 0f), new Vector3(0.5f, 0.004f, 0.5f) };
+            Vector3[] path;
+            float side;
+            string error;
+            Assert.IsTrue(CableFollow.TryBuildPath(leader, 0.004f, 0.004f, 0.004f,
+                new Vector3(0f, 0.004f, 0.05f), new Vector3(0.45f, 0.004f, 0.5f), out path, out side, out error), error);
+            var line = new System.Collections.Generic.List<Vector3>(CableMath.ResampleUniform(new System.Collections.Generic.List<Vector3>(leader), 101));
+            foreach (Vector3 p in path)
+            {
+                float nearest = float.PositiveInfinity;
+                foreach (Vector3 q in line) nearest = Mathf.Min(nearest, Vector3.Distance(p, q));
+                Assert.That(nearest, Is.GreaterThan(0.008f * 0.8f), "食い込んだ点 " + p);
+            }
+        }
+
+        [Test]
+        public void Follow_Generate_KeepsPathFixed_AndPutsSlackOnlyAtTheEnds()
+        {
+            CableData data = CreateData(new Vector3(0f, 0f, 0.05f), new Vector3(1f, 0f, 0.05f), 1.2f, 3);
+            try
+            {
+                float r = data.settings.Radius;
+                Vector3[] path;
+                float side;
+                string error;
+                Assert.IsTrue(CableFollow.TryBuildPath(FollowLeader(), FOLLOW_LEADER_RADIUS, FOLLOW_LEADER_RADIUS, r,
+                    data.controlPoints[0].position, data.controlPoints[1].position, out path, out side, out error), error);
+                // 前の中間点は置き換える
+                data.controlPoints.Insert(1, new CableControlPoint { position = new Vector3(0.5f, r, 0.3f), pinned = true });
+                Assert.AreEqual(1, CableFollow.Apply(data, path, side, "Leader"));
+                Assert.AreEqual(3, data.controlPoints.Count);
+                Assert.IsTrue(CableFollow.IsValid(data.controlPoints[1]));
+                // 沿わない区間のうねりは、元のケーブル（-z）から離れる側（+z）へ出す
+                Assert.That(CableFollow.Outward(data.controlPoints[1], true).z, Is.GreaterThan(0.9f));
+                Assert.That(CableFollow.Outward(data.controlPoints[1], false).z, Is.GreaterThan(0.9f));
+
+                // たるみは、沿わない両端の区間にだけ足す
+                float pathLength = CableMath.PolylineLength(path, path.Length);
+                float free = Vector3.Distance(data.controlPoints[0].position, path[0]) +
+                             Vector3.Distance(path[path.Length - 1], data.controlPoints[2].position);
+                Assert.AreEqual(pathLength + free * 1.2f,
+                    CableShapeInitializer.AutoLength(data.settings, data.controlPoints, 0.2f), 0.02f);
+
+                data.autoLength = true;
+                data.lengthSlack = 0.2f;
+                data.ApplyAutoLength();
+                string message;
+                Assert.IsTrue(CablePipeline.Generate(data, out message), message);
+                // 沿う区間の粒子は、経路の上にあって動かない
+                int onPath = 0;
+                for (int i = 0; i < data.positions.Length; i++)
+                {
+                    Vector3 p = data.positions[i];
+                    if (p.x < 0.3f || p.x > 0.7f) continue;
+                    Assert.AreEqual(FOLLOW_LEADER_RADIUS + r, p.z, 2e-3f, "粒子 " + i);
+                    Assert.IsTrue(data.IsPinned(i), "粒子 " + i);
+                    onPath++;
+                }
+                Assert.That(onPath, Is.GreaterThan(5));
+            }
+            finally
+            {
+                Object.DestroyImmediate(data);
+            }
+        }
+
+        [Test]
+        public void Follow_PointIsCopiedAndTransformedWithTheCable()
+        {
+            var cp = new CableControlPoint { followPath = new[] { Vector3.zero, Vector3.right }, followName = "A" };
+            CableControlPoint copy = cp.Clone();
+            copy.followPath[1] = Vector3.up;
+            Assert.AreEqual(Vector3.right, cp.followPath[1], "写しを変えても元は変わらない");
+
+            var data = ScriptableObject.CreateInstance<CableData>();
+            try
+            {
+                data.EnsureEndpoints(Vector3.zero, Vector3.right);
+                data.controlPoints.Insert(1, cp);
+                data.TransformAll(Matrix4x4.Translate(new Vector3(0f, 0f, 2f)));
+                Assert.AreEqual(new Vector3(1f, 0f, 2f), data.controlPoints[1].followPath[1]);
+            }
+            finally
+            {
+                Object.DestroyImmediate(data);
+            }
+        }
+
         // ---------- 3 本並び ----------
 
-        private static CableMeshOptions TripleOptions(bool colorCords, CableConnectorType connector)
+        private static CableMeshOptions TripleOptions(CableConnectorType connector)
         {
             CableMeshOptions options = ConnectorOptions(connector, connector);
             options.sampleSpacing = 0.01f;
             options.tripleCord = true;
             options.tripleSplitLength = 0.12f;
             options.tripleJackPitch = 0.016f;
-            options.tripleColorCords = colorCords;
             return options;
         }
 
         private static readonly Vector3[] TRIPLE_STRAIGHT = { Vector3.zero, new Vector3(0.25f, 0, 0), new Vector3(0.5f, 0, 0) };
 
         [Test]
-        public void Triple_Submeshes_FollowColorCordsSetting()
+        public void Triple_Submeshes_OneCordThenThreePlugs()
         {
             CableMeshStats stats;
-            Mesh colored = CableMeshBuilder.Build(TRIPLE_STRAIGHT, TRIPLE_STRAIGHT.Length, TripleOptions(true, CableConnectorType.Rca), null, out stats);
-            Mesh plain = CableMeshBuilder.Build(TRIPLE_STRAIGHT, TRIPLE_STRAIGHT.Length, TripleOptions(false, CableConnectorType.Rca), null, out stats);
-            Mesh bare = CableMeshBuilder.Build(TRIPLE_STRAIGHT, TRIPLE_STRAIGHT.Length, TripleOptions(true, CableConnectorType.None), null, out stats);
+            Mesh plugged = CableMeshBuilder.Build(TRIPLE_STRAIGHT, TRIPLE_STRAIGHT.Length, TripleOptions(CableConnectorType.Rca), null, out stats);
+            Mesh bare = CableMeshBuilder.Build(TRIPLE_STRAIGHT, TRIPLE_STRAIGHT.Length, TripleOptions(CableConnectorType.None), null, out stats);
             try
             {
-                Assert.AreEqual(3 + 3, colored.subMeshCount);
-                Assert.AreEqual(1 + 3, plain.subMeshCount);
-                Assert.AreEqual(3, bare.subMeshCount);
-                for (int i = 0; i < colored.subMeshCount; i++) Assert.That(colored.GetIndices(i).Length, Is.GreaterThan(0), "submesh " + i);
+                Assert.AreEqual(1 + 3, plugged.subMeshCount);
+                Assert.AreEqual(1, bare.subMeshCount);
+                for (int i = 0; i < plugged.subMeshCount; i++) Assert.That(plugged.GetIndices(i).Length, Is.GreaterThan(0), "submesh " + i);
             }
             finally
             {
-                Object.DestroyImmediate(colored);
-                Object.DestroyImmediate(plain);
+                Object.DestroyImmediate(plugged);
                 Object.DestroyImmediate(bare);
             }
         }
@@ -520,7 +660,7 @@ namespace TokageWorks
         public void Triple_StatsCountsSixPlugs()
         {
             CableMeshStats stats;
-            Mesh mesh = CableMeshBuilder.Build(TRIPLE_STRAIGHT, TRIPLE_STRAIGHT.Length, TripleOptions(true, CableConnectorType.Rca), null, out stats);
+            Mesh mesh = CableMeshBuilder.Build(TRIPLE_STRAIGHT, TRIPLE_STRAIGHT.Length, TripleOptions(CableConnectorType.Rca), null, out stats);
             try
             {
                 Assert.AreEqual(6, stats.connectorCount);
@@ -544,20 +684,23 @@ namespace TokageWorks
                 data.settings.diameter = 0.004f;
                 data.settings.tripleCord = true;
                 Assert.IsTrue(data.settings.TripleCordActive);
-                foreach (bool colorCords in new[] { true, false })
+                data.settings.color = CableColor.Black;
+                CableMeshStats stats;
+                Mesh mesh = CableMeshBuilder.Build(TRIPLE_STRAIGHT, TRIPLE_STRAIGHT.Length, data.settings.ToMeshOptions(), null, out stats);
+                try
                 {
-                    data.settings.tripleColorCords = colorCords;
-                    CableMeshStats stats;
-                    Mesh mesh = CableMeshBuilder.Build(TRIPLE_STRAIGHT, TRIPLE_STRAIGHT.Length, data.settings.ToMeshOptions(), null, out stats);
-                    try
-                    {
-                        Assert.AreEqual(colorCords ? 6 : 4, mesh.subMeshCount);
-                        Assert.AreEqual(mesh.subMeshCount, CablePipeline.GetMaterials(data, mesh).Length);
-                    }
-                    finally
-                    {
-                        Object.DestroyImmediate(mesh);
-                    }
+                    Assert.AreEqual(4, mesh.subMeshCount);
+                    Material[] materials = CablePipeline.GetMaterials(data, mesh);
+                    Assert.AreEqual(mesh.subMeshCount, materials.Length);
+                    // 線は 3 本ともケーブルの色、端子は胴も帯も黄・白・赤
+                    Assert.AreSame(CableMaterialLibrary.ResolveCable(data.material, CableColor.Black), materials[0]);
+                    Assert.AreSame(CableMaterialLibrary.ResolveConnector(data.connectorMaterial, CableConnectorColor.Yellow, CableColor.Yellow), materials[1]);
+                    Assert.AreSame(CableMaterialLibrary.ResolveConnector(data.connectorMaterial, CableConnectorColor.White, CableColor.White), materials[2]);
+                    Assert.AreSame(CableMaterialLibrary.ResolveConnector(data.connectorMaterial, CableConnectorColor.Red, CableColor.Red), materials[3]);
+                }
+                finally
+                {
+                    Object.DestroyImmediate(mesh);
                 }
                 // L字の端子とは一緒に使えない
                 data.settings.endConnector = CableConnectorType.DcPlugL;
@@ -591,19 +734,19 @@ namespace TokageWorks
         [Test]
         public void Triple_Plugs_AreSpacedByJackPitchPerpendicularToCable()
         {
-            CableMeshOptions options = TripleOptions(true, CableConnectorType.Rca);
+            CableMeshOptions options = TripleOptions(CableConnectorType.Rca);
             CableMeshStats stats;
             Mesh mesh = CableMeshBuilder.Build(TRIPLE_STRAIGHT, TRIPLE_STRAIGHT.Length, options, null, out stats);
             try
             {
-                // 端子のサブメッシュは 3〜5（黄・白・赤）。始点側は x が小さい側、終点側は大きい側
+                // 端子のサブメッシュは 1〜3（黄・白・赤）。始点側は x が小さい側、終点側は大きい側
                 for (int end = 0; end < 2; end++)
                 {
                     float xMin = end == 0 ? -0.1f : 0.35f;
                     float xMax = end == 0 ? 0.15f : 0.6f;
-                    Vector2 yellow = PlugCenterZY(mesh, 3, xMin, xMax);
-                    Vector2 white = PlugCenterZY(mesh, 4, xMin, xMax);
-                    Vector2 red = PlugCenterZY(mesh, 5, xMin, xMax);
+                    Vector2 yellow = PlugCenterZY(mesh, 1, xMin, xMax);
+                    Vector2 white = PlugCenterZY(mesh, 2, xMin, xMax);
+                    Vector2 red = PlugCenterZY(mesh, 3, xMin, xMax);
                     // 水平（y が同じ）で、ケーブルに直交する向き（z）に、間隔 pitch で並ぶ
                     Assert.AreEqual(white.y, yellow.y, 1e-3f);
                     Assert.AreEqual(white.y, red.y, 1e-3f);
@@ -628,7 +771,6 @@ namespace TokageWorks
             off.tripleCord = false;
             off.tripleSplitLength = 0.3f;
             off.tripleJackPitch = 0.05f;
-            off.tripleColorCords = false;
             CableMeshStats a, b;
             Mesh meshA = CableMeshBuilder.Build(TRIPLE_STRAIGHT, TRIPLE_STRAIGHT.Length, plain, null, out a);
             Mesh meshB = CableMeshBuilder.Build(TRIPLE_STRAIGHT, TRIPLE_STRAIGHT.Length, off, null, out b);
@@ -645,6 +787,50 @@ namespace TokageWorks
             {
                 Object.DestroyImmediate(meshA);
                 Object.DestroyImmediate(meshB);
+            }
+        }
+
+        // サブメッシュの頂点の UV の v が、範囲 [min, max] に入る数
+        private static int CountUvV(Mesh mesh, int subMesh, float min, float max)
+        {
+            var uvs = new List<Vector2>();
+            mesh.GetUVs(0, uvs);
+            var seen = new HashSet<int>(mesh.GetIndices(subMesh));
+            int count = 0;
+            foreach (int index in seen)
+            {
+                if (uvs[index].y >= min - 1e-5f && uvs[index].y <= max + 1e-5f) count++;
+            }
+            return count;
+        }
+
+        [Test]
+        public void Triple_RcaPlugs_HaveColoredPlasticBody_SingleRcaKeepsKnurl()
+        {
+            // テクスチャの帯：ローレット 0.006〜0.244、溝 0.256〜0.304、樹脂 0.492〜0.498、ゴム 0.516〜0.584
+            CableMeshStats stats;
+            Mesh triple = CableMeshBuilder.Build(TRIPLE_STRAIGHT, TRIPLE_STRAIGHT.Length, TripleOptions(CableConnectorType.Rca), null, out stats);
+            CableMeshOptions singleOptions = ConnectorOptions(CableConnectorType.Rca, CableConnectorType.Rca);
+            singleOptions.sampleSpacing = 0.01f;
+            Mesh single = CableMeshBuilder.Build(TRIPLE_STRAIGHT, TRIPLE_STRAIGHT.Length, singleOptions, null, out stats);
+            try
+            {
+                // 3 本並び：端子のサブメッシュ（1〜3）は、金属のローレットと溝を使わず、胴の色が付く樹脂とゴムを使う
+                for (int sub = 1; sub <= 3; sub++)
+                {
+                    Assert.AreEqual(0, CountUvV(triple, sub, 0.006f, 0.244f), "ローレット submesh " + sub);
+                    Assert.AreEqual(0, CountUvV(triple, sub, 0.256f, 0.304f), "溝 submesh " + sub);
+                    Assert.That(CountUvV(triple, sub, 0.492f, 0.498f), Is.GreaterThan(0), "樹脂 submesh " + sub);
+                    Assert.That(CountUvV(triple, sub, 0.516f, 0.584f), Is.GreaterThan(0), "ゴム submesh " + sub);
+                }
+                // ふつうの RCA は前のまま（保存済みのケーブルの見た目を変えない）
+                Assert.That(CountUvV(single, 1, 0.006f, 0.244f), Is.GreaterThan(0));
+                Assert.That(CountUvV(single, 1, 0.256f, 0.304f), Is.GreaterThan(0));
+            }
+            finally
+            {
+                Object.DestroyImmediate(triple);
+                Object.DestroyImmediate(single);
             }
         }
 

@@ -29,6 +29,11 @@ namespace TokageWorks
         private const float PLUG_LENGTH_DIAMETERS = 4f;
         // 向き指定を使うのに要る余長（直線部の何倍か）
         private const float DIRECTION_RESERVE_FACTOR = 4f;
+        // ほかのケーブルに沿わせたときの、向き指定に要る余長（直線部の何倍か）。
+        // 余長は沿わない両端の短い区間だけに出るので、多いと輪になる。端点から直線部の先へ回る分（2 倍）だけにする
+        private const float FOLLOW_DIRECTION_RESERVE_FACTOR = 2f;
+        // 沿わせた区間の前後で、沿う向きの延長に置くガイドの距離 (m)。束へ横から入らず、沿う向きに合流させる
+        private const float FOLLOW_MERGE_GUIDE = 0.06f;
         // 蛇行で向きが振れる最大角（ラジアン）
         private const float MEANDER_MAX_ANGLE = 2.2f;
         // 面を探すとき、今の高さからどれだけ上まで見るか
@@ -53,6 +58,8 @@ namespace TokageWorks
             public List<Vector3> basePath;
             // 棒への巻きつけの経路（rigid のときだけ）。あれば、a〜b の直線の代わりにこの経路をたどる
             public List<Vector3> fixedPath;
+            // ほかのケーブルに沿わせた区間の前後で、うねりを出す側（水平）。ゼロなら決めない
+            public Vector3 outward;
         }
 
         private class Loop
@@ -98,14 +105,31 @@ namespace TokageWorks
             return (settings != null ? settings.seed : 0) + index * 7919;
         }
 
-        private static bool IsWrap(List<CableControlPoint> cps, int index)
+        /// <summary>
+        /// 決まった経路をそのままたどる中間点（ほかのケーブルに沿わせた区間、棒に巻きつけた螺旋）なら、その経路。ほかは null。
+        /// 経路は動かない区間になり、たるみも足さない
+        /// </summary>
+        private static List<Vector3> FixedPath(List<CableControlPoint> cps, int index, CableSettings settings)
         {
-            return index > 0 && index < cps.Count - 1 && CableWrap.IsValid(cps[index]);
+            if (index <= 0 || index >= cps.Count - 1) return null;
+            CableControlPoint cp = cps[index];
+            if (CableFollow.IsValid(cp)) return new List<Vector3>(cp.followPath);
+            if (CableWrap.IsValid(cp)) return CableWrap.BuildPath(cp, settings != null ? settings.Radius : 0f, WrapSeed(settings, index));
+            return null;
+        }
+
+        /// <summary>向き指定を使うのに要る余長の倍率。ほかのケーブルに沿わせていれば小さくする</summary>
+        private static float ReserveFactor(List<CableControlPoint> cps)
+        {
+            for (int i = 1; i < cps.Count - 1; i++)
+            {
+                if (CableFollow.IsValid(cps[i])) return FOLLOW_DIRECTION_RESERVE_FACTOR;
+            }
+            return DIRECTION_RESERVE_FACTOR;
         }
 
         private static float KeyPathLength(List<CableControlPoint> cps, CableSettings settings, bool includeGuides)
         {
-            float radius = settings != null ? settings.Radius : 0f;
             float len = 0f;
             bool has = false;
             Vector3 prev = Vector3.zero;
@@ -113,9 +137,9 @@ namespace TokageWorks
             {
                 var cp = cps[i];
                 bool isEnd = i == 0 || i == cps.Count - 1;
-                if (IsWrap(cps, i))
+                List<Vector3> path = FixedPath(cps, i, settings);
+                if (path != null)
                 {
-                    List<Vector3> path = CableWrap.BuildPath(cp, radius, WrapSeed(settings, i));
                     if (has) len += Vector3.Distance(prev, path[0]);
                     len += CableMath.PolylineLength(path);
                     prev = path[path.Count - 1];
@@ -148,7 +172,7 @@ namespace TokageWorks
                 probe.cableLength = Mathf.Max(length, 0.05f);
                 float segLen = probe.EffectiveSegmentLength;
                 float reserve = Mathf.Max(PlugLength(probe, true, segLen),
-                    PlugLength(probe, false, segLen)) * DIRECTION_RESERVE_FACTOR;
+                    PlugLength(probe, false, segLen)) * ReserveFactor(controlPoints);
                 length = required + reserve + segLen * 2f + 0.02f;
             }
             return length;
@@ -179,7 +203,7 @@ namespace TokageWorks
             if (!cp.useDirection || cp.direction.sqrMagnitude <= 1e-8f) return false;
             float free = settings.cableLength - RequiredLength(cps, settings);
             float reserve = Mathf.Max(PlugLength(settings, true, segLen),
-                PlugLength(settings, false, segLen)) * DIRECTION_RESERVE_FACTOR;
+                PlugLength(settings, false, segLen)) * ReserveFactor(cps);
             return free > reserve;
         }
 
@@ -191,13 +215,13 @@ namespace TokageWorks
             if (!wanted) return 0f;
             float free = settings.cableLength - RequiredLength(cps, settings);
             float reserve = Mathf.Max(PlugLength(settings, true, segLen),
-                PlugLength(settings, false, segLen)) * DIRECTION_RESERVE_FACTOR;
+                PlugLength(settings, false, segLen)) * ReserveFactor(cps);
             return free <= reserve ? reserve - free : 0f;
         }
 
         /// <summary>
         /// 長さを自動で決めるときの全長。経路の長さにたるみ（slack、0.2 で 20 %）を足し、最低限必要な全長は下回らない。
-        /// 棒に巻きつけた螺旋は棒に沿うので、たるみは足さない（足すと、その分が床の部分に出て、たるみを 0 にしても短くならない）
+        /// 棒に巻きつけた螺旋と、ほかのケーブルに沿わせた区間は、決まった経路をたどるので、たるみは足さない（足すと、その分が床の部分に出て、たるみを 0 にしても短くならない）
         /// </summary>
         public static float AutoLength(CableSettings settings, List<CableControlPoint> controlPoints, float slack)
         {
@@ -207,15 +231,14 @@ namespace TokageWorks
             return Mathf.Max(wanted, MinimumLength(settings, controlPoints));
         }
 
-        /// <summary>棒に巻きつけた螺旋の長さの合計（KeyPathLength と同じ数え方）</summary>
+        /// <summary>決まった経路（棒に巻きつけた螺旋、ほかのケーブルに沿わせた区間）の長さの合計（KeyPathLength と同じ数え方）</summary>
         public static float WrappedLength(List<CableControlPoint> cps, CableSettings settings)
         {
-            float radius = settings != null ? settings.Radius : 0f;
             float len = 0f;
             for (int i = 0; i < cps.Count; i++)
             {
-                if (!IsWrap(cps, i)) continue;
-                len += CableMath.PolylineLength(CableWrap.BuildPath(cps[i], radius, WrapSeed(settings, i)));
+                List<Vector3> path = FixedPath(cps, i, settings);
+                if (path != null) len += CableMath.PolylineLength(path);
             }
             return len;
         }
@@ -368,14 +391,27 @@ namespace TokageWorks
                     current.b = tail;
                     spans.Add(current);
                 }
-                else if (IsWrap(cps, i))
+                else if (FixedPath(cps, i, settings) != null)
                 {
-                    // 棒に巻きつける区間。螺旋をそのまま動かない区間にして、前後の区間をその両端につなぐ
-                    List<Vector3> path = CableWrap.BuildPath(cps[i], settings.Radius, WrapSeed(settings, i));
+                    // 棒に巻きつける区間と、ほかのケーブルに沿わせた区間。経路をそのまま動かない区間にして、前後の区間をその両端につなぐ
+                    List<Vector3> path = FixedPath(cps, i, settings);
+                    bool follow = CableFollow.IsValid(cps[i]);
+                    int n = path.Count;
+                    // 沿わせた区間には、沿う向きに合流し、沿う向きのまま離れる（束を横切って入らない）
+                    if (follow)
+                    {
+                        current.guides.Add(path[0] - (path[1] - path[0]).normalized * FOLLOW_MERGE_GUIDE);
+                        current.outward = CableFollow.Outward(cps[i], true);
+                    }
                     current.b = path[0];
                     spans.Add(current);
-                    spans.Add(new Span { a = path[0], b = path[path.Count - 1], rigid = true, fixedPath = path });
-                    current = new Span { a = path[path.Count - 1] };
+                    spans.Add(new Span { a = path[0], b = path[n - 1], rigid = true, fixedPath = path });
+                    current = new Span { a = path[n - 1] };
+                    if (follow)
+                    {
+                        current.guides.Add(path[n - 1] + (path[n - 1] - path[n - 2]).normalized * FOLLOW_MERGE_GUIDE);
+                        current.outward = CableFollow.Outward(cps[i], false);
+                    }
                 }
                 else if (cps[i].pinned)
                 {
@@ -576,6 +612,14 @@ namespace TokageWorks
         {
             float error;
             Vector3[] result = GenerateSpanOnce(sp, s, seed, false, ground, radius, out error);
+            if (sp.outward != Vector3.zero)
+            {
+                // 沿わせた区間の前後：うねりが元のケーブルの側へ出ると突き抜けるので、裏返した形と比べて、外側へ出るほうを使う
+                float mirroredError;
+                Vector3[] mirrored = GenerateSpanOnce(sp, s, seed, true, ground, radius, out mirroredError);
+                if (Intrusion(mirrored, sp.a, sp.b, sp.outward) < Intrusion(result, sp.a, sp.b, sp.outward)) return mirrored;
+                return result;
+            }
             if (ground == null || error <= sp.length * RETRY_ERROR) return result;
             // 机の縁の近くでは、うねりが縁を越えると床まで落ちて長さが合わず、まっすぐな形しか残らないことがある。
             // うねりを反対側へ向けた形や、別の形をいくつか試して、長さがいちばん合うものを使う（合っているときは試さないので、今までの形は変わらない）
@@ -590,6 +634,19 @@ namespace TokageWorks
                 }
             }
             return result;
+        }
+
+        /// <summary>a〜b の線から、outward の反対側へいちばん出た量 (m)。0 なら反対側へ出ていない</summary>
+        private static float Intrusion(Vector3[] points, Vector3 a, Vector3 b, Vector3 outward)
+        {
+            float worst = 0f;
+            foreach (Vector3 p in points)
+            {
+                float t;
+                Vector3 onLine = CableMath.ClosestPointOnSegment(p, a, b, out t);
+                worst = Mathf.Max(worst, -Vector3.Dot(p - onLine, outward));
+            }
+            return worst;
         }
 
         // 長さのずれがこの割合を超えたら、別の形を試す

@@ -518,9 +518,11 @@ namespace TokageWorks
         /// roll は軸まわりの回転（度）。0 のとき、端子の上はワールドの上を向く。
         /// L字の端子だけは、origin は角（頭の軸と腕の軸が交わる点）、axis は機材へ挿す向き、
         /// ケーブルが出る向きは LExitDirection(axis, roll)。
+        /// molded は RCA だけに効く。true なら胴を樹脂で作り、胴の色が付く（3 本並びの AV ケーブル）。
         /// </summary>
         public static void Append(CableConnectorType type, List<Vector3> vertices, List<Vector3> normals, List<Vector4> tangents,
-            List<Vector2> uvs, List<int> triangles, Vector3 origin, Vector3 axis, float cableRadius, float scale, float roll = 0f)
+            List<Vector2> uvs, List<int> triangles, Vector3 origin, Vector3 axis, float cableRadius, float scale, float roll = 0f,
+            bool molded = false)
         {
             if (type == CableConnectorType.None) return;
             if (axis.sqrMagnitude < 1e-12f) return;
@@ -535,7 +537,7 @@ namespace TokageWorks
             float cable = cableRadius / loft.Scale;
             switch (type)
             {
-                case CableConnectorType.Rca: AppendRca(loft, cable); break;
+                case CableConnectorType.Rca: AppendRca(loft, cable, molded); break;
                 case CableConnectorType.UsbA: AppendUsbA(loft, cable); break;
                 case CableConnectorType.UsbB: AppendUsbB(loft, cable); break;
                 case CableConnectorType.XlrMale: AppendXlr(loft, cable, true, false); break;
@@ -636,19 +638,27 @@ namespace TokageWorks
         // ---------------------------------------------------------------
 
         /// <summary>RCA プラグ。断面を根元から先端へ一筆書きでたどる（進む向きの左側が面の表になる）。</summary>
-        private static void AppendRca(Loft loft, float cable)
+        /// <summary>
+        /// RCA。molded が false なら金属のローレットの胴（ふつうの RCA ケーブル）。
+        /// true なら胴と根元を樹脂で作り、胴の色（ケーブルの色）が付く（3 本並びの AV ケーブル。黄・白・赤の胴で見分ける）。
+        /// 寸法はどちらも同じ。
+        /// </summary>
+        private static void AppendRca(Loft loft, float cable, bool molded)
         {
             const float BUSH_END = 0.010f, BODY_END = 0.034f, RING_END = 0.036f, FLANGE_END = 0.038f;
             const float SHELL_END = 0.047f, SHELL_BOTTOM = 0.039f, PIN_END = 0.052f;
             const float BUSH_RADIUS = 0.0042f, BODY_RADIUS = 0.0055f, RING_RADIUS = 0.0052f, FLANGE_RADIUS = 0.0062f;
             const float SHELL_OUTER = 0.0045f, SHELL_INNER = 0.0040f, PIN_RADIUS = 0.0016f, c = 0.0005f;
+            Vector2 bush = molded ? BAND_RUBBER : BAND_GROOVE;
+            Vector2 bodyEdge = molded ? BAND_PLASTIC : BAND_GOLD;
+            Vector2 body = molded ? BAND_PLASTIC : BAND_KNURL;
 
-            AppendBoot(loft, cable, BUSH_END, BUSH_RADIUS, BAND_GROOVE);
-            // 胴（ローレット）。両端は面取り
-            loft.Tube(BUSH_END, BUSH_RADIUS, BUSH_END, BODY_RADIUS - c, BAND_GOLD);
-            loft.Tube(BUSH_END, BODY_RADIUS - c, BUSH_END + c, BODY_RADIUS, BAND_GOLD);
-            loft.Tube(BUSH_END + c, BODY_RADIUS, BODY_END - c, BODY_RADIUS, BAND_KNURL);
-            loft.Tube(BODY_END - c, BODY_RADIUS, BODY_END, RING_RADIUS, BAND_GOLD);
+            AppendBoot(loft, cable, BUSH_END, BUSH_RADIUS, bush);
+            // 胴（ローレットか樹脂）。両端は面取り
+            loft.Tube(BUSH_END, BUSH_RADIUS, BUSH_END, BODY_RADIUS - c, bodyEdge);
+            loft.Tube(BUSH_END, BODY_RADIUS - c, BUSH_END + c, BODY_RADIUS, bodyEdge);
+            loft.Tube(BUSH_END + c, BODY_RADIUS, BODY_END - c, BODY_RADIUS, body);
+            loft.Tube(BODY_END - c, BODY_RADIUS, BODY_END, RING_RADIUS, bodyEdge);
             // 色の輪
             loft.Tube(BODY_END, RING_RADIUS, RING_END, RING_RADIUS, BAND_RING);
             // つば

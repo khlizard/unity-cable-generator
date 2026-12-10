@@ -67,7 +67,6 @@ namespace TokageWorks
             s.tripleCord = defaults.tripleCord;
             s.tripleSplitLength = defaults.tripleSplitLength;
             s.tripleJackPitch = defaults.tripleJackPitch;
-            s.tripleColorCords = defaults.tripleColorCords;
         }
 
         public static readonly Preset[] ALL =
@@ -360,7 +359,7 @@ namespace TokageWorks
                     s.diameter = 0.004f; s.segmentLength = 0.014f; s.bendStiffness = 0.3f; s.shapeMemory = 0.55f;
                     s.meanderStrength = 0.65f; s.meanderWavelength = 0.5f; s.loopAmount = 0.35f; s.loopRadius = 0.07f; s.curlStrength = 0.35f;
                     s.startConnector = CableConnectorType.Rca; s.endConnector = CableConnectorType.Rca;
-                    s.tripleCord = true; s.tripleSplitLength = 0.12f; s.tripleJackPitch = 0.016f; s.tripleColorCords = true;
+                    s.tripleCord = true; s.tripleSplitLength = 0.12f; s.tripleJackPitch = 0.016f;
                 },
             },
             new Preset
