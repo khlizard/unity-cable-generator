@@ -48,13 +48,19 @@ namespace TokageWorks
         {
             outDir = System.Environment.GetEnvironmentVariable("PROMO_SHOT_DIR");
             if (string.IsNullOrEmpty(outDir)) { Debug.LogError("PROMO PROMO_SHOT_DIR が決まっていません"); return; }
+            // PROMO_CUTS にカットの名前（desk,wrap,fasten,stack,variety,connectors）を並べると、そのカットだけ撮り直す
+            string only = System.Environment.GetEnvironmentVariable("PROMO_CUTS");
+            var cuts = new Dictionary<string, System.Action>
+            {
+                { "desk", VideoDesk }, { "wrap", VideoWrap }, { "fasten", VideoFasten },
+                { "stack", VideoStack }, { "variety", VideoVariety }, { "connectors", VideoConnectors },
+            };
             try
             {
-                VideoDesk();
-                VideoWrap();
-                VideoFasten();
-                VideoStack();
-                VideoVariety();
+                foreach (KeyValuePair<string, System.Action> cut in cuts)
+                {
+                    if (string.IsNullOrEmpty(only) || System.Array.IndexOf(only.Split(','), cut.Key) >= 0) cut.Value();
+                }
             }
             finally
             {
@@ -223,6 +229,49 @@ namespace TokageWorks
             Hold(p0, p0, 10);
             Hold(p0, p1, 80);
             Hold(p1, p1, 14);
+        }
+
+        /// <summary>1.0.0 のあとに増えた端子 16 種類を、床にばらっと並べて、横へ流して見せる</summary>
+        private static void VideoConnectors()
+        {
+            Stage(new Color(0.20f, 0.20f, 0.21f), new Color(0.13f, 0.13f, 0.14f));
+            Light(new Vector3(-1.1f, 1.9f, 2.3f), new Vector3(0f, 0f, 1.0f), 5.2f);
+            // 端子と、太さ・硬さを借りるプリセット（手前の端だけに端子を付ける）
+            var list = new (CableConnectorType type, string preset)[]
+            {
+                (CableConnectorType.Vga, "VGA ケーブル"), (CableConnectorType.Xlr5Male, "DMX ケーブル"),
+                (CableConnectorType.Rj45, "LAN ケーブル"), (CableConnectorType.Speakon, "スピーカーケーブル"),
+                (CableConnectorType.DcPlug, "AC アダプターのコード（DC プラグ）"), (CableConnectorType.Dvi, "DVI ケーブル"),
+                (CableConnectorType.Bnc, "BNC ケーブル"), (CableConnectorType.Centronics36, "プリンターのケーブル"),
+                (CableConnectorType.Hdmi, "HDMI ケーブル"), (CableConnectorType.MiniPhoneL, "ミニプラグ ケーブル"),
+                (CableConnectorType.IecC14, "電源の延長ケーブル"), (CableConnectorType.UsbC, "USB Type-C ケーブル"),
+                (CableConnectorType.Xlr5Female, "DMX ケーブル"), (CableConnectorType.DSub25, "プリンターのケーブル"),
+                (CableConnectorType.MiniPhone, "ミニプラグ ケーブル"), (CableConnectorType.DcPlugL, "AC アダプターのコード（DC プラグ L字）"),
+            };
+            for (int i = 0; i < list.Length; i++)
+            {
+                // 奥の列を先に、手前の列をあとに置く。奥の端は 1 か所へ寄せて、束から広がる形にする
+                bool front = i >= 8;
+                int k = i % 8;
+                float x = -0.34f + k * 0.09f + (front ? 0.045f : 0f);
+                float z = (front ? 1.21f : 1.08f) + (CableNoise.Hash01(i, 5) - 0.5f) * 0.03f;
+                float yaw = (CableNoise.Hash01(i, 91) - 0.5f) * 40f;
+                Vector3 start = new Vector3(x * 0.55f + (CableNoise.Hash01(i, 17) - 0.5f) * 0.08f, 0.012f, 0.50f + (front ? 0f : 0.05f));
+                CableData c = New(list[i].preset, CableColor.Black, start, new Vector3(x, 0.014f, z), 60 + i, 0.035f);
+                c.settings.meanderStrength *= 0.35f;
+                c.settings.startConnector = CableConnectorType.None;
+                c.settings.endConnector = list[i].type;
+                // L字は、ケーブルが横へ出る向きに寝かせる（上へ出すと、ケーブルが宙に浮いて床に影だけが落ちる）
+                if (CableConnectorBuilder.IsLShaped(list[i].type)) c.settings.endConnectorRoll = 90f;
+                Direction(c, false, Quaternion.Euler(0f, yaw, 0f) * new Vector3(0f, 0f, -1f));
+                Build(c, "Connector" + i);
+            }
+            BeginFilm("connectors");
+            Pose p0 = new Pose(new Vector3(-0.17f, 0.40f, 1.44f), new Vector3(-0.15f, 0.0f, 1.13f), 34f);
+            Pose p1 = new Pose(new Vector3(0.22f, 0.40f, 1.44f), new Vector3(0.20f, 0.0f, 1.13f), 34f);
+            Hold(p0, p0, 8);
+            Hold(p0, p1, 84);
+            Hold(p1, p1, 12);
         }
 
         // ---------- 動画の部品 ----------

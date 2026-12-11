@@ -775,6 +775,125 @@ namespace TokageWorks
                 Object.DestroyImmediate(data);
             }
         }
+
+        // 1 点で直角に折った角：角を丸く回り、角の先へ行き過ぎて戻らない。前後の区間はまっすぐのまま
+        [Test]
+        public void Fasten_SinglePointCorner_RoundsTheCorner_WithoutDoublingBack()
+        {
+            CableData data = CreateData(new Vector3(-0.5f, 0f, 0f), new Vector3(1f, 0f, 1.5f), 3);
+            try
+            {
+                AddFastener(data, new Vector3(0f, 0f, 0f), Vector3.up);
+                AddFastener(data, new Vector3(0.5f, 0f, 0f), Vector3.up);
+                AddFastener(data, new Vector3(1f, 0f, 0f), Vector3.up);
+                AddFastener(data, new Vector3(1f, 0f, 0.5f), Vector3.up);
+                AddFastener(data, new Vector3(1f, 0f, 1f), Vector3.up);
+                Vector3 dirIn, dirOut;
+                float tangent;
+                Assert.IsTrue(CableFasten.SingleCorner(data.controlPoints, 3, data.settings, out dirIn, out dirOut, out tangent), "角の点");
+                Assert.IsFalse(CableFasten.SingleCorner(data.controlPoints, 2, data.settings, out dirIn, out dirOut, out tangent), "まっすぐな所の点");
+                Vector3 direction = CableFasten.Direction(data.controlPoints, 3, data.settings);
+                Assert.AreEqual(45f, Vector3.Angle(direction, Vector3.right), 0.5f, "角の留め具は、前後の向きの真ん中を向く");
+                // 留め具を置く所は、ケーブルが通る所（丸みの真ん中）
+                Vector3 hold = CableFasten.HoldPoint(data.controlPoints, 3, data.settings);
+                data.ApplyAutoLength();
+                string message;
+                Assert.IsTrue(CablePipeline.Generate(data, out message), message);
+                float r = data.settings.Radius;
+                float nearest = float.PositiveInfinity;
+                foreach (Vector3 p in data.positions)
+                {
+                    nearest = Mathf.Min(nearest, Vector3.Distance(p, hold));
+                    if (p.z < 0.9f) Assert.LessOrEqual(p.x, 1f + 0.012f, "角の先（+X）へ行き過ぎない：" + p);
+                    if (p.x > 0f && p.x < 0.9f) Assert.AreEqual(0f, p.z, 0.012f, "角の手前はまっすぐ（留めた間の余りのぶんだけ弓なりになる）：" + p);
+                    if (p.x > 0.5f && p.z > 0.1f && p.z < 1f) Assert.AreEqual(1f, p.x, 0.012f, "角の先はまっすぐ：" + p);
+                }
+                Assert.Less(nearest, data.settings.segmentLength, "留め具の所をケーブルが通る");
+            }
+            finally
+            {
+                Object.DestroyImmediate(data);
+            }
+        }
+
+        // 手前と先の 2 つに分けた角は、今までどおり、それぞれの区間の向きのまま（2 点の間で曲がる）
+        [Test]
+        public void Fasten_CornerSplitInTwo_IsNotTreatedAsSinglePointCorner()
+        {
+            CableData data = CreateData(new Vector3(-0.5f, 0f, 0f), new Vector3(1f, 0f, 1.5f), 3);
+            try
+            {
+                AddFastener(data, new Vector3(0f, 0f, 0f), Vector3.up);
+                AddFastener(data, new Vector3(0.5f, 0f, 0f), Vector3.up);
+                AddFastener(data, new Vector3(1f, 0f, 0f), Vector3.up);
+                Assert.IsTrue(CableFasten.SplitCorner(data.controlPoints, 3, new Vector3(1f, 0f, 0.8f), Vector3.up, data.settings));
+                AddFastener(data, new Vector3(1f, 0f, 0.8f), Vector3.up);
+                Vector3 dirIn, dirOut;
+                float tangent;
+                Assert.IsFalse(CableFasten.SingleCorner(data.controlPoints, 3, data.settings, out dirIn, out dirOut, out tangent), "角の手前の点");
+                Assert.IsFalse(CableFasten.SingleCorner(data.controlPoints, 4, data.settings, out dirIn, out dirOut, out tangent), "角の先の点");
+                Assert.AreEqual(0f, Vector3.Angle(CableFasten.Direction(data.controlPoints, 3, data.settings), Vector3.right), 0.5f);
+                Assert.AreEqual(0f, Vector3.Angle(CableFasten.Direction(data.controlPoints, 4, data.settings), Vector3.forward), 0.5f);
+            }
+            finally
+            {
+                Object.DestroyImmediate(data);
+            }
+        }
+
+        // 机の脚に留めてから天板の上に留める：天板は脚より外へ出ているので、2 点をそのままつなぐと天板の中を通る。縁の外を回る
+        [Test]
+        public void Fasten_FromDeskLegToDeskTop_GoesAroundTheEdge_NotThroughTheTop()
+        {
+            var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            floor.transform.position = new Vector3(0f, -0.5f, 0f);
+            floor.transform.localScale = new Vector3(8f, 1f, 6f);
+            var top = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            top.transform.position = new Vector3(0f, 0.72f, 0f);
+            top.transform.localScale = new Vector3(1.6f, 0.04f, 0.7f);
+            var leg = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            leg.transform.position = new Vector3(-0.74f, 0.35f, 0.29f);
+            leg.transform.localScale = new Vector3(0.05f, 0.70f, 0.05f);
+            try
+            {
+                Physics.SyncTransforms();
+                foreach (float topZ in new[] { 0.3365f, 0.30f, 0.22f })
+                {
+                    CableData data = CreateData(new Vector3(-1.2f, 0.004f, 0.95f), new Vector3(-0.26f, 0.74f, 0.13f), 7);
+                    try
+                    {
+                        CablePresets.Find("機材の電源ケーブル").Apply(data.settings);
+                        data.settings.environmentCollision = true;
+                        data.settings.useFloorPlane = false;
+                        foreach (float y in new[] { 0.10f, 0.35f, 0.58f }) AddFastener(data, new Vector3(-0.74f, y, 0.315f), Vector3.forward);
+                        AddFastener(data, new Vector3(-0.74f, 0.74f, topZ), Vector3.up);
+                        AddFastener(data, new Vector3(-0.74f, 0.74f, 0.10f), Vector3.up);
+                        AddFastener(data, new Vector3(-0.45f, 0.74f, 0.10f), Vector3.up);
+                        data.ApplyAutoLength();
+                        string message;
+                        Assert.IsTrue(CablePipeline.Generate(data, out message), message);
+                        CablePipeline.SimulateBlocking(data);
+                        CableSettings s = data.settings;
+                        var hits = CablePenetrationCheck.Find(data.positions, s, CableShapeInitializer.EndClearance(s, true), CableShapeInitializer.EndClearance(s, false));
+                        Assert.AreEqual(0, hits.Count, $"天板の点の Z={topZ}：物の中を通る所がある");
+                        float maxZ = float.NegativeInfinity;
+                        foreach (Vector3 p in data.positions) if (p.y > 0.66f && p.y < 0.76f && p.x < -0.6f) maxZ = Mathf.Max(maxZ, p.z);
+                        Assert.Greater(maxZ, 0.35f, $"天板の点の Z={topZ}：天板の縁（Z=0.35）の外を回る");
+                        Assert.Less(maxZ, 0.45f, $"天板の点の Z={topZ}：縁から大きくは離れない");
+                    }
+                    finally
+                    {
+                        Object.DestroyImmediate(data);
+                    }
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(floor);
+                Object.DestroyImmediate(top);
+                Object.DestroyImmediate(leg);
+            }
+        }
     }
 }
 #endif

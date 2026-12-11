@@ -307,9 +307,19 @@ namespace TokageWorks
 
         /// <summary>
         /// 留めた所でケーブルが通る向き（始点から終点へ進む向き、面に沿う）。
-        /// 指定が無ければ、隣の留める点への向きを使う。隣が両方とも留める点（または、どちらも違う）なら、遠いほうへの向き
+        /// 指定が無ければ、隣の留める点への向きを使う。隣が両方とも留める点（または、どちらも違う）なら、遠いほうへの向き。
+        /// 1 点で折れる角（SingleCorner）では、前後の向きの真ん中（角を丸く回る所の向き）
         /// </summary>
-        public static Vector3 Direction(IList<CableControlPoint> cps, int index)
+        public static Vector3 Direction(IList<CableControlPoint> cps, int index, CableSettings settings = null)
+        {
+            Vector3 dirIn, dirOut;
+            float tangent;
+            if (SingleCorner(cps, index, settings, out dirIn, out dirOut, out tangent)) return (dirIn + dirOut).normalized;
+            return RunDirection(cps, index);
+        }
+
+        /// <summary>留めた所の、まっすぐな区間の向き（1 点で折れる角かどうかは見ない）</summary>
+        private static Vector3 RunDirection(IList<CableControlPoint> cps, int index)
         {
             CableControlPoint cp = cps[index];
             Vector3 normal = Normal(cp);
@@ -358,16 +368,186 @@ namespace TokageWorks
         /// <summary>留めた所の、まっすぐで動かない経路（2 点）。position が真ん中。back・front は、前後へ延ばす長さ</summary>
         public static List<Vector3> BuildPath(IList<CableControlPoint> cps, int index, CableSettings settings, float back, float front)
         {
-            Vector3 d = Direction(cps, index);
-            float half = FixedLength(cps, index, settings) * 0.5f;
+            Vector3 dirIn, dirOut;
+            float tangent;
             Vector3 c = cps[index].position;
+            if (SingleCorner(cps, index, settings, out dirIn, out dirOut, out tangent))
+            {
+                // 角を丸く回る。前後の区間は、それぞれまっすぐのまま角へ向かう
+                var arc = new List<Vector3>();
+                if (back > 1e-6f) arc.Add(c - dirIn * (tangent + back));
+                float turn = Vector3.Angle(dirIn, dirOut) * Mathf.Deg2Rad;
+                float radius = tangent / Mathf.Tan(turn * 0.5f);
+                Vector3 start = c - dirIn * tangent;
+                Vector3 inward = (dirOut - dirIn * Vector3.Dot(dirIn, dirOut)).normalized;
+                Vector3 center = start + inward * radius;
+                int steps = Mathf.Max(4, Mathf.CeilToInt(turn * Mathf.Rad2Deg / 8f));
+                for (int i = 0; i <= steps; i++)
+                {
+                    float a = turn * i / steps;
+                    arc.Add(center - inward * (radius * Mathf.Cos(a)) + dirIn * (radius * Mathf.Sin(a)));
+                }
+                if (front > 1e-6f) arc.Add(c + dirOut * (tangent + front));
+                return arc;
+            }
+            Vector3 d = RunDirection(cps, index);
+            float half = FixedLength(cps, index, settings) * 0.5f;
             return new List<Vector3> { c - d * (half + back), c + d * (half + front) };
         }
 
-        /// <summary>a を dirA の向きに出て、b に dirB の向きで入る、なめらかな線（一直線なら直線）</summary>
-        public static List<Vector3> Curve(Vector3 a, Vector3 dirA, Vector3 b, Vector3 dirB)
+        /// <summary>留め具を置く所（ケーブルの中心）。1 点で折れる角では、丸く回る所の真ん中。ほかは留める点そのもの</summary>
+        public static Vector3 HoldPoint(IList<CableControlPoint> cps, int index, CableSettings settings)
         {
-            float handle = Vector3.Distance(a, b) / 3f;
+            Vector3 dirIn, dirOut;
+            float tangent;
+            Vector3 c = cps[index].position;
+            if (!SingleCorner(cps, index, settings, out dirIn, out dirOut, out tangent)) return c;
+            float half = Vector3.Angle(dirIn, dirOut) * 0.5f * Mathf.Deg2Rad;
+            float radius = tangent / Mathf.Tan(half);
+            return c + (dirOut - dirIn).normalized * (radius * (1f / Mathf.Cos(half) - 1f));
+        }
+
+        // 1 点で折れる角を丸く回るとき、角から丸みの始まりまでの長さは、隣の点までの距離のこの割合まで
+        private const float CORNER_TANGENT_LIMIT = 0.45f;
+        // 丸みの半径（最小の曲げ半径の何倍か）
+        private const float CORNER_RADIUS_RADII = 1.5f;
+        // 手前と先の 2 つに分けた角（SplitCorner）とみなす、2 点の間の長さの上限（分けたときの間隔の何倍か）
+        private const float SPLIT_GAP_FACTOR = 2.2f;
+
+        /// <summary>
+        /// 留める点 index が「1 点で折れる角」か。前後とも同じ面の留める点で、ここで CORNER_ANGLE より大きく折れ、向きの指定が無いとき。
+        /// 手前と先の 2 つに分けた角（隣の点も同じ向きに折れていて、間が短い）は含めない（その 2 点の間で自然に曲がる）。
+        /// dirIn・dirOut は、角へ入る向きと出る向き。tangent は、角から丸みの始まりまでの長さ
+        /// </summary>
+        public static bool SingleCorner(IList<CableControlPoint> cps, int index, CableSettings settings, out Vector3 dirIn, out Vector3 dirOut, out float tangent)
+        {
+            dirIn = dirOut = Vector3.zero;
+            tangent = 0f;
+            float turn;
+            if (!Turn(cps, index, out dirIn, out dirOut, out turn) || turn <= CORNER_ANGLE || turn > 170f) return false;
+            if (cps[index].fastenDirection.sqrMagnitude > 1e-8f) return false;
+            Vector3 normal = Normal(cps[index]);
+            float lengthIn = Vector3.ProjectOnPlane(cps[index].position - cps[index - 1].position, normal).magnitude;
+            float lengthOut = Vector3.ProjectOnPlane(cps[index + 1].position - cps[index].position, normal).magnitude;
+            // 短いほうの隣の点も、同じ向きに半分より大きく折れていて、間が短ければ、2 つに分けた角
+            int near = lengthIn <= lengthOut ? index - 1 : index + 1;
+            float minBend = settings != null ? settings.MinBendRadius : 0.03f;
+            float piece = settings != null ? Mathf.Max(settings.fastenTapeWidth, settings.diameter * MIN_LENGTH_DIAMETERS) : DEFAULT_TAPE_WIDTH;
+            float gapLimit = Mathf.Max(minBend * CORNER_OFFSET_RADII, piece) * SPLIT_GAP_FACTOR;
+            Vector3 nearIn, nearOut;
+            float nearTurn;
+            if (Mathf.Min(lengthIn, lengthOut) <= gapLimit && Turn(cps, near, out nearIn, out nearOut, out nearTurn) && nearTurn >= turn * 0.5f
+                && Vector3.Dot(Vector3.Cross(dirIn, dirOut), normal) * Vector3.Dot(Vector3.Cross(nearIn, nearOut), normal) > 0f)
+            {
+                return false;
+            }
+            float half = turn * 0.5f * Mathf.Deg2Rad;
+            tangent = Mathf.Min(minBend * CORNER_RADIUS_RADII * Mathf.Tan(half), Mathf.Min(lengthIn, lengthOut) * CORNER_TANGENT_LIMIT);
+            return tangent > 1e-4f;
+        }
+
+        /// <summary>留める点 index の前後が、どちらも同じ面の留める点なら、入る向き・出る向き（面の上）と、折れる角度（度）</summary>
+        private static bool Turn(IList<CableControlPoint> cps, int index, out Vector3 dirIn, out Vector3 dirOut, out float turn)
+        {
+            dirIn = dirOut = Vector3.zero;
+            turn = 0f;
+            if (!IsValid(cps, index) || !IsValid(cps, index - 1) || !IsValid(cps, index + 1)) return false;
+            Vector3 normal = Normal(cps[index]);
+            if (Vector3.Angle(Normal(cps[index - 1]), normal) > SAME_SURFACE_ANGLE || Vector3.Angle(Normal(cps[index + 1]), normal) > SAME_SURFACE_ANGLE) return false;
+            dirIn = Vector3.ProjectOnPlane(cps[index].position - cps[index - 1].position, normal);
+            dirOut = Vector3.ProjectOnPlane(cps[index + 1].position - cps[index].position, normal);
+            if (dirIn.sqrMagnitude < 1e-8f || dirOut.sqrMagnitude < 1e-8f) return false;
+            dirIn.Normalize();
+            dirOut.Normalize();
+            turn = Vector3.Angle(dirIn, dirOut);
+            return true;
+        }
+
+        /// <summary>動かない経路の、始まりの向きと終わりの向き</summary>
+        public static Vector3 StartDirection(List<Vector3> path) { return (path[1] - path[0]).normalized; }
+        public static Vector3 EndDirection(List<Vector3> path) { return (path[path.Count - 1] - path[path.Count - 2]).normalized; }
+
+        // 物をよけて回るとき、外へ出す量の刻みと上限 (m)
+        private const float DETOUR_STEP = 0.01f;
+        private const float DETOUR_MAX = 0.4f;
+
+        /// <summary>
+        /// 留めた 2 点の間の線。ふつうは Curve と同じ。面の違う 2 点（机の脚と天板など）で、その線が物の中を通るなら、
+        /// 2 つの面の外側へふくらませて、物の角の外を回る線にする。よけられなければ Curve のまま
+        /// </summary>
+        public static List<Vector3> Route(CableControlPoint from, CableControlPoint to, Vector3 a, Vector3 dirA, Vector3 b, Vector3 dirB, CableSettings settings)
+        {
+            bool detoured;
+            return Route(from, to, a, dirA, b, dirB, settings, out detoured);
+        }
+
+        /// <param name="detoured">物をよけて回る線にしたら true</param>
+        public static List<Vector3> Route(CableControlPoint from, CableControlPoint to, Vector3 a, Vector3 dirA, Vector3 b, Vector3 dirB, CableSettings settings, out bool detoured)
+        {
+            detoured = false;
+            List<Vector3> line = Curve(a, dirA, b, dirB);
+            if (settings == null || !settings.environmentCollision) return line;
+            Vector3 normalA = Normal(from);
+            Vector3 normalB = Normal(to);
+            if (Vector3.Angle(normalA, normalB) <= SAME_SURFACE_ANGLE) return line;
+            Vector3 outward = normalA + normalB;
+            if (outward.sqrMagnitude < 1e-6f) return line;
+            outward.Normalize();
+            int mask = settings.collisionMask;
+            if (!Blocked(line, mask)) return line;
+            // 2 つの面の外側の平面の上で、a → 通る点 → b の折れ線が物に当たらない、いちばん短い通り道を探す
+            Vector3 middle = (a + b) * 0.5f;
+            Vector3 side = Vector3.ProjectOnPlane(b - a, outward);
+            side = side.sqrMagnitude > 1e-8f ? side.normalized : Vector3.Cross(outward, normalA).normalized;
+            bool found = false;
+            Vector3 via = middle;
+            float best = float.PositiveInfinity;
+            for (float d = DETOUR_STEP; d <= DETOUR_MAX; d += DETOUR_STEP)
+            {
+                for (float w = -DETOUR_SIDE; w <= DETOUR_SIDE + 1e-4f; w += DETOUR_STEP)
+                {
+                    Vector3 p = middle + outward * d + side * w;
+                    float length = Vector3.Distance(a, p) + Vector3.Distance(p, b);
+                    if (length >= best) continue;
+                    if (Physics.Linecast(a, p, mask, QueryTriggerInteraction.Ignore) || Physics.Linecast(p, b, mask, QueryTriggerInteraction.Ignore)) continue;
+                    best = length;
+                    via = p;
+                    found = true;
+                }
+            }
+            if (!found) return line;
+            // 太さのぶん、もう少し外へ
+            via += outward * (settings.Radius + 0.003f);
+            // なめらかにつなぐ。曲げの大きさを控えめにしても物に当たるなら、いちばん控えめな形を使う（残りは、なじませるときに押し出される）
+            List<Vector3> detour = null;
+            foreach (float scale in DETOUR_HANDLES)
+            {
+                detour = Curve(a, dirA, via, side, scale);
+                List<Vector3> second = Curve(via, side, b, dirB, scale);
+                second.RemoveAt(0);
+                detour.AddRange(second);
+                if (!Blocked(detour, mask)) break;
+            }
+            detoured = true;
+            return detour;
+        }
+
+        private const float DETOUR_SIDE = 0.2f;
+        private static readonly float[] DETOUR_HANDLES = { 1f, 0.6f, 0.3f };
+
+        private static bool Blocked(List<Vector3> line, int mask)
+        {
+            for (int i = 0; i < line.Count - 1; i++)
+            {
+                if (Physics.Linecast(line[i], line[i + 1], mask, QueryTriggerInteraction.Ignore)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>a を dirA の向きに出て、b に dirB の向きで入る、なめらかな線（一直線なら直線）</summary>
+        public static List<Vector3> Curve(Vector3 a, Vector3 dirA, Vector3 b, Vector3 dirB, float handleScale = 1f)
+        {
+            float handle = Vector3.Distance(a, b) / 3f * handleScale;
             Vector3 p1 = a + dirA * handle;
             Vector3 p2 = b - dirB * handle;
             var pts = new List<Vector3>(CURVE_STEPS + 1);

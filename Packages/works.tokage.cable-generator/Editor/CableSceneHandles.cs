@@ -418,7 +418,7 @@ namespace TokageWorks
         {
             CableControlPoint cp = data.controlPoints[index];
             Vector3 normal = CableFasten.Normal(cp);
-            Vector3 direction = CableFasten.Direction(data.controlPoints, index);
+            Vector3 direction = CableFasten.Direction(data.controlPoints, index, data.settings);
             Color old = Handles.color;
             Handles.color = FASTEN_COLOR;
             if (Event.current.type == EventType.Repaint)

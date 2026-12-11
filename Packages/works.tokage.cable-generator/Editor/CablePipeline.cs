@@ -106,9 +106,9 @@ namespace TokageWorks
                 list.Add(new CableFastenerPlacement
                 {
                     type = cp.fastener,
-                    surfacePoint = cp.position - normal * radius,
+                    surfacePoint = CableFasten.HoldPoint(data.controlPoints, i, data.settings) - normal * radius,
                     normal = normal,
-                    direction = CableFasten.Direction(data.controlPoints, i),
+                    direction = CableFasten.Direction(data.controlPoints, i, data.settings),
                 });
             }
             return list.ToArray();
