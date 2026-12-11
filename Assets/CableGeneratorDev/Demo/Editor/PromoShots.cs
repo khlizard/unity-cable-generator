@@ -51,6 +51,7 @@ namespace TokageWorks
             try
             {
                 VideoDesk();
+                VideoWrap();
                 VideoFasten();
                 VideoStack();
                 VideoVariety();
@@ -144,6 +145,27 @@ namespace TokageWorks
             Object.DestroyImmediate(a);
             Object.DestroyImmediate(b);
             Hold(wideEnd, wideEnd, 16);
+        }
+
+        /// <summary>照明スタンドの灯体から、支柱に巻きつけて、床の電源タップへ</summary>
+        private static void VideoWrap()
+        {
+            EditorSceneManager.OpenScene("Assets/CableGeneratorDev/Demo/CableDemo.unity", OpenSceneMode.Single);
+            // 照明スタンドは、ふだんは隠してある
+            foreach (GameObject root in EditorSceneManager.GetActiveScene().GetRootGameObjects())
+                if (root.name == DemoSceneBuilder.STAND) root.SetActive(true);
+            Physics.SyncTransforms();
+            BeginFilm("wrap");
+            Vector3 stand = DemoSceneBuilder.STAND_POSITION;
+            Pose p0 = new Pose(new Vector3(3.3f, 1.25f, 2.7f), stand + new Vector3(-0.25f, 0.95f, 0f), 40f);
+            Pose p1 = new Pose(new Vector3(3.1f, 1.2f, 2.45f), stand + new Vector3(-0.3f, 0.9f, 0f), 40f);
+            Hold(p0, p0, 8);
+            CableData cable = New("機材の電源ケーブル", CableColor.Black, DemoSceneBuilder.STAND_INLET, new Vector3(0.48f, 0.04f, 0.95f), 4, 0.12f);
+            Direction(cable, true, Vector3.forward);
+            Direction(cable, false, Vector3.up);
+            CableSceneHandles.AddWrap(cable, stand + Vector3.up * 1.45f, stand + Vector3.up * 0.55f, 0.0175f);
+            Settle(cable, "FilmWrap", p0, p1, 14, 90, 6);
+            Hold(p1, p1, 14);
         }
 
         /// <summary>床はテープ、壁はクリップで留めたケーブルを、カメラが追う</summary>

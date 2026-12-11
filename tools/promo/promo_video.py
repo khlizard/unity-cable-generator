@@ -1,6 +1,6 @@
-# 1.1.0 の紹介動画（30 秒ほど、1920×1080、音なし）を作る。画面の録画も本物のカーソルも使わない。
+# 1.1.0 の紹介動画（33 秒ほど。前半は基本、後半は新機能、1920×1080、音なし）を作る。画面の録画も本物のカーソルも使わない。
 # 使い方: python tools/promo/promo_video.py <コマのフォルダ> <カスタマイズの画面の画像> <表紙の画像> <出力.mp4>
-#   コマのフォルダ：PromoShots.ShootVideo の出力（video/desk、fasten、stack、variety に f_00001.jpg から）
+#   コマのフォルダ：PromoShots.ShootVideo の出力（video/desk、wrap、fasten、stack、variety に f_00001.jpg から）
 #   カスタマイズの画面：UxProbe の shot で撮った、Scene ビューとカスタマイズのウィンドウが並んだ画像
 #   ffmpeg に PATH が通っていること。途中のファイルは、出力の隣の _work フォルダに作る。
 # テロップは core-message-writing スキルを読んでから書く。です・ます、読点なし、数字の前後に空白なし。
@@ -21,12 +21,15 @@ FPS = 30
 
 # (カット, 最初のコマ, 最後のコマ, 倍速, 字幕, 左上の札)
 SEGS = [
-    ("desk", 1, 150, 1.5, "クリック2回で配線できます", ""),
-    ("desk", 151, 316, 1.5, "重力で垂れて机や床に沿います", ""),
-    ("fasten", 1, 164, 1.0, "床はテープ 壁はクリップで留められます", "1.1.0の新機能"),
-    ("stack", 1, 184, 1.0, "あとから引いたケーブルは上に乗ります", "1.1.0の新機能"),
-    ("variety", 1, 104, 1.0, "色は7色 カールコードや3本並びも作れます", "1.1.0の新機能"),
-    ("ui", 1, 105, 1.0, "つなぐ先と端子を自分で足せます", "1.1.0の新機能"),
+    # 前半：このツールの基本
+    ("desk", 1, 150, 1.0, "クリック2回で配線できます", ""),
+    ("desk", 151, 316, 1.0, "重力で垂れて机や床に沿います", ""),
+    ("wrap", 1, 126, 1.0, "支柱を2か所クリックすると巻きつきます", ""),
+    # 後半：1.1.0 で増えたこと
+    ("fasten", 1, 164, 1.2, "床はテープ 壁はクリップで留められます", "1.1.0の新機能"),
+    ("stack", 1, 184, 1.3, "あとから引いたケーブルは上に乗ります", "1.1.0の新機能"),
+    ("variety", 1, 104, 1.2, "色は7色 カールコードや3本並びも作れます", "1.1.0の新機能"),
+    ("ui", 1, 90, 1.0, "つなぐ先と端子を自分で足せます", "1.1.0の新機能"),
 ]
 END_SEC = 3.2
 
@@ -65,7 +68,7 @@ def make_ui_frames():
     button = (px + (1660 - 1438) * pk, py + 172 * pk)
     speaker = (sx + 340 * k, sy + (468 - 45) * k)
     start = (px + 120, py + 560)
-    n = 105
+    n = 90
     for i in range(n):
         im = base.copy()
         d = ImageDraw.Draw(im, "RGBA")
@@ -74,12 +77,12 @@ def make_ui_frames():
             pos = (start[0] + (button[0] - start[0]) * t, start[1] + (button[1] - start[1]) * t)
         elif i < 42:
             pos = button
-        elif i < 78:
-            t = ease((i - 42) / 35)
+        elif i < 70:
+            t = ease((i - 42) / 27)
             pos = (button[0] + (speaker[0] - button[0]) * t, button[1] + (speaker[1] - button[1]) * t)
         else:
             pos = speaker
-        for at, where in ((30, button), (78, speaker)):
+        for at, where in ((30, button), (70, speaker)):
             age = i - at
             if 0 <= age < 14:
                 r = 10 + age * 3.2

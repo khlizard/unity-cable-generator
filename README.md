@@ -72,7 +72,7 @@ Unity.exe -batchmode -projectPath . -runTests -testPlatform EditMode -testResult
 
 `pwsh tools/ux-probe.ps1 shot`（ほかに `click X Y` など）は、開いている Unity の画面を画像で返し、カーソルを動かさずに操作します。使い方を知らない AI エージェントに操作させて、迷う所を調べるのに使いました。命令の一覧はスクリプトの先頭にあります。
 
-マニュアルは md を直してから、`python tools/build-manual-html.py` で HTML を作り直します。HTML だけにある図は `tools/manual/figures.html` にあり、md の `<!-- fig:名前 -->` の所に入ります。部の区切り（`<!-- part: … -->`）、折りたたみ（`<details>`）、「1.1.0 で追加」の札（見出しの末尾の `<!-- new -->`）などの書き方は、スクリプトの冒頭にあります。行き先の無いページ内リンクは、ビルドの最後に警告が出ます。 ウィンドウの写真は、UxProbe で撮った画面から `python tools/manual/shots.py <撮った画像のフォルダ>` で切り出します。
+マニュアルは md を直してから、`python tools/build-manual-html.py` で HTML を作り直します。HTML だけにある図は `tools/manual/figures.html` にあり、md の `<!-- fig:名前 -->` の所に入ります。部の区切り（`<!-- part: … -->`）、折りたたみ（`<details>`）、「1.1.0 で追加」の札（見出しの末尾の `<!-- new -->`）などの書き方は、スクリプトの冒頭にあります。行き先の無いページ内リンクは、ビルドの最後に警告が出ます。 ウィンドウの写真は、UxProbe で撮った画面から `python tools/manual/shots.py <撮った画像のフォルダ>` で切り出します。 `main` に入ったマニュアルの HTML は、`.github/workflows/pages.yml` が GitHub Pages に出します（リポジトリの Settings > Pages で、Source を「GitHub Actions」にしてあるとき）。
 
 マニュアルの「最初の画面」の写真は、`Unity.exe -projectPath . -executeMethod TokageWorks.ManualShots.Run` で撮ります（`recordings/manual-shots/win_home.png` にでき、Unity は自動で閉じます）。
 
