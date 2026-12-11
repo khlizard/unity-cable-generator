@@ -64,6 +64,42 @@ namespace TokageWorks
             }
         }
 
+        /// <summary>机の上をテープで這わせ、脚を伝って床へ下ろす（「机にきれいに這わせる」の見本）。出力は promo_desk_*.png</summary>
+        public static void ShootDesk()
+        {
+            outDir = System.Environment.GetEnvironmentVariable("PROMO_SHOT_DIR");
+            if (string.IsNullOrEmpty(outDir)) { Debug.LogError("PROMO PROMO_SHOT_DIR が決まっていません"); return; }
+            try
+            {
+                EditorSceneManager.OpenScene("Assets/CableGeneratorDev/Demo/CableDemo.unity", OpenSceneMode.Single);
+                Physics.SyncTransforms();
+                QualitySettings.shadowDistance = 12f;
+                QualitySettings.shadows = ShadowQuality.All;
+                // 机の天板は y = 0.74、右奥の脚の外側の面は x = 0.765
+                CableData cable = New("機材の電源ケーブル", CableColor.Black, new Vector3(-0.26f, 0.785f, 0.13f), new Vector3(1.05f, 0.006f, 0.6f), 3, DESK_SLACK);
+                Direction(cable, true, Vector3.forward);
+                cable.settings.fastenTapeColor = CableFastenerColor.Silver;
+                Pin(cable, new Vector3(-0.05f, 0.74f, 0.27f), Vector3.up, CableFastenerType.Tape);
+                Pin(cable, new Vector3(0.30f, 0.74f, 0.27f), Vector3.up, CableFastenerType.Tape);
+                Pin(cable, new Vector3(0.62f, 0.74f, 0.27f), Vector3.up, CableFastenerType.Tape);
+                Pin(cable, new Vector3(0.765f, 0.55f, 0.29f), Vector3.right, CableFastenerType.Clip);
+                Pin(cable, new Vector3(0.765f, 0.30f, 0.29f), Vector3.right, CableFastenerType.Clip);
+                Pin(cable, new Vector3(0.765f, 0.08f, 0.29f), Vector3.right, CableFastenerType.Clip);
+                Build(cable, "DeskFasten");
+                Debug.Log($"PROMO desk length={cable.settings.cableLength:0.00} points={cable.controlPoints.Count}");
+                Shot("promo_desk_wide.png", 1920, 1080, new Vector3(1.55f, 1.25f, 1.55f), new Vector3(0.35f, 0.55f, 0.2f), 40f);
+                Shot("promo_desk_close.png", 1920, 1080, new Vector3(0.75f, 1.15f, 1.05f), new Vector3(0.25f, 0.74f, 0.25f), 40f);
+            }
+            finally
+            {
+                foreach (Object o in temp) if (o != null) Object.DestroyImmediate(o);
+                temp.Clear();
+                AssetDatabase.DeleteAsset(TEMP_FOLDER);
+            }
+        }
+
+        private const float DESK_SLACK = 0.05f;
+
         // ---------- 動画のカット ----------
 
         /// <summary>机の上の機材を 2 か所クリックして、ケーブルが重力でなじむ。続けて、床の電源タップから机の上へ</summary>

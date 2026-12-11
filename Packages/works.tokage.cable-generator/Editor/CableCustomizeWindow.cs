@@ -368,7 +368,9 @@ namespace TokageWorks
                     }
                 }
                 EditorGUILayout.LabelField("水色の矢印が出ている側が、端子を挿す側です。Scene\u00A0ビューの黄色い輪を回すと、端子の上の向き（黄色い線）を変えられます。HDMI や USB のように、上下のある端子のときに合わせます。" +
-                    "位置は、Unity の移動ツールで動かせます。", EditorStyles.wordWrappedMiniLabel);
+                    (CableGeneratorWindow.UnityToolsHidden
+                        ? "位置は、Unity の移動ツールで動かせます（いまはケーブルの編集中なので、移動ツールは隠れています。編集を閉じると出ます）。"
+                        : "位置は、Unity の移動ツールで動かせます。"), EditorStyles.wordWrappedMiniLabel);
 
                 using (new EditorGUILayout.HorizontalScope())
                 {

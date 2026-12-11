@@ -52,6 +52,8 @@ namespace TokageWorks
 
         // 制御点が変わった（形の作り直しが必要）
         public event Action ControlPointsChanged;
+        /// <summary>つなぐ先につないだ端を、Scene ビューで動かした（true = 始点）。ウィンドウは、その端を「つなぐ先と離れている」扱いにする</summary>
+        public System.Action<bool> LockedEndMoved;
         // 形を直接動かした（メッシュの更新だけでよい）
         public event Action ShapeEdited;
         // ウィンドウ側の表示を更新してほしい
@@ -299,28 +301,17 @@ namespace TokageWorks
                     {
                         Handles.SphereHandleCap(0, pos, Quaternion.identity, size, EventType.Repaint);
                     }
-                    Transform terminal = isStart ? startTerminal : isEnd ? endTerminal : null;
-                    if (locked && terminal != null && !Selection.Contains(terminal.gameObject))
-                    {
-                        // つなぐ先を選び直さなくても、ここで動かせる（選んでいるときは Unity のハンドルが出るので、重ねない）
-                        Vector3 p = terminal.position;
-                        Quaternion r = terminal.rotation;
-                        EditorGUI.BeginChangeCheck();
-                        Handles.TransformHandle(ref p, ref r);
-                        if (EditorGUI.EndChangeCheck())
-                        {
-                            Undo.RecordObject(terminal, "Move Cable Terminal");
-                            terminal.SetPositionAndRotation(p, r);
-                        }
-                    }
+                    // つなぐ先（差し込み口）につないだ端も、動くのはケーブルの端だけ。つなぐ先は機材に付いた物なので、ここでは動かさない。
+                    // 動かした端はつなぐ先から離れ、ウィンドウに「離れています」と寄せ方のボタンが出る（LockedEndMoved）
                     // 沿わせた区間は動かさない（動かすと元のケーブルから離れる。沿わせ直すか、消す）
-                    if (!locked && !isFollow)
+                    if (!isFollow)
                     {
                         EditorGUI.BeginChangeCheck();
                         Vector3 moved = Handles.PositionHandle(pos, Quaternion.identity);
                         if (EditorGUI.EndChangeCheck())
                         {
                             Undo.RecordObject(data, "Move Cable Point");
+                            if (locked && LockedEndMoved != null) LockedEndMoved(isStart);
                             if (isFastened)
                             {
                                 // 留める点は、動かした先の面に乗せ直す（面から離さない）

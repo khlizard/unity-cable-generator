@@ -166,6 +166,7 @@ namespace TokageWorks
 
         private void OnDisable()
         {
+            HideUnityTools(false);
             if (active == this) active = null;
             runner.Stop();
             SceneView.duringSceneGui -= OnSceneGUI;
@@ -201,8 +202,26 @@ namespace TokageWorks
             }
         }
 
+        /// <summary>ケーブルを編集しているあいだ、Unity の移動・回転ツールを隠しているか</summary>
+        private bool hidTools;
+
+        /// <summary>
+        /// 編集中は、Unity の移動・回転ツールを隠す。選んであるオブジェクト（編集で開いたケーブルや、つなぐ先）の矢印が
+        /// ケーブルの端と同じ所に出て、端を動かすつもりでオブジェクトを動かしてしまうため。編集を終えたら戻す
+        /// </summary>
+        private void HideUnityTools(bool hide)
+        {
+            if (hide == hidTools) return;
+            Tools.hidden = hide;
+            hidTools = hide;
+        }
+
+        /// <summary>ケーブルを編集しているあいだ、Unity の移動ツールが隠れているか（カスタマイズのウィンドウが知らせに使う）</summary>
+        public static bool UnityToolsHidden => active != null && active.hidTools;
+
         private void OnSceneGUI(SceneView view)
         {
+            HideUnityTools(working != null && stage != Stage.Idle);
             if (working == null || stage == Stage.Idle) return;
             // カスタマイズのウィンドウで差し込み口を置いているあいだは、同じクリックで端や点を置かない
             if (CableCustomizeWindow.IsPlacing) return;
@@ -211,6 +230,12 @@ namespace TokageWorks
             handles.startTerminal = holdStart ? null : startTerminal;
             handles.endTerminal = holdEnd ? null : endTerminal;
             handles.followExclude = editingObject;
+            handles.LockedEndMoved = isStart =>
+            {
+                if (isStart) holdStart = true;
+                else holdEnd = true;
+                Repaint();
+            };
             // 沿わせるケーブルを選んでいるあいだは、作っている途中のケーブルのメッシュを隠し、中心線だけを薄く出す
             // （沿わせる元のケーブルと重なって見え、どちらを押したか分からなくなるため）
             if (previewObject != null)
@@ -489,12 +514,14 @@ namespace TokageWorks
             Undo.RecordObject(working, undoName);
             action();
             changed = true;
+            RefreshTypeIndex();
             serializedWorking.Update();
         }
 
         /// <summary>編集をやめて待機に戻る。作業中の点と形は捨てる（保存済みのケーブルは変えない）</summary>
         private void ExitToIdle()
         {
+            HideUnityTools(false);
             runner.Stop();
             HidePreview();
             if (working != null)
@@ -521,6 +548,17 @@ namespace TokageWorks
             homeDirty = true;
             if (serializedWorking != null) serializedWorking.Update();
             Repaint();
+        }
+
+        /// <summary>
+        /// プリセットの欄を、いまの値に合わせる。プリセットの値から外れたら「カスタム」にする
+        /// （保存して開き直したときの表示と同じにする。端子・カール・3 本並びを変えたときも、その場で変わる）
+        /// </summary>
+        private void RefreshTypeIndex()
+        {
+            if (working == null) return;
+            if (typeIndex > 0 && typeIndex <= CablePresets.TYPES.Length && CablePresets.Matches(working.settings, typeIndex - 1)) return;
+            typeIndex = CablePresets.FindMatchingType(working.settings) + 1;
         }
 
         /// <summary>「キャンセル」。変えたものがあれば、捨ててよいか確かめる</summary>

@@ -70,6 +70,7 @@ namespace TokageWorks
                 working.lengthSlack = Mathf.Clamp(working.lengthSlack, 0f, 5f);
                 serializedWorking.Update();
                 changed = true;
+                RefreshTypeIndex();
                 if (pending == Change.Shape) RefreshShape();
                 else if (pending == Change.Mesh) UpdatePreview();
             }
@@ -225,7 +226,9 @@ namespace TokageWorks
                     detailed = mode == 1;
                     EditorPrefs.SetBool(PREF_DETAILED, detailed);
                 }
-                if (GUILayout.Button(new GUIContent("キャンセル", "保存せずに、最初の画面へ戻る"), EditorStyles.toolbarButton, GUILayout.Width(64f)))
+                // 何も変えていないときは、捨てるものが無いので「閉じる」と出す
+                GUIContent leave = changed ? new GUIContent("キャンセル", "保存せずに、最初の画面へ戻る") : new GUIContent("閉じる", "最初の画面へ戻る（変えたものはありません）");
+                if (GUILayout.Button(leave, EditorStyles.toolbarButton, GUILayout.Width(64f)))
                 {
                     Cancel();
                     GUIUtility.ExitGUI();
@@ -508,7 +511,9 @@ namespace TokageWorks
                 else
                 {
                     Field("settings.connectorColor", "端子の帯の色", Change.Mesh);
-                    EditorGUILayout.LabelField(" ", "赤と白の 2 本は、色を変えて 1 本ずつ作ります", EditorStyles.wordWrappedMiniLabel);
+                    // 赤と白で組にするのは RCA だけ。フォーンなどには出さない
+                    if (s.startConnector == CableConnectorType.Rca || s.endConnector == CableConnectorType.Rca)
+                        EditorGUILayout.LabelField(" ", "赤と白の 2 本は、色を変えて 1 本ずつ作ります", EditorStyles.wordWrappedMiniLabel);
                 }
             }
             if (detailed && s.HasConnector)
@@ -566,9 +571,13 @@ namespace TokageWorks
                     }
                     if (folded)
                     {
-                        string summary = connector != CableConnectorType.None ? s.ConnectorDisplayName(isStart) : "端子なし";
+                        string full = connector != CableConnectorType.None ? s.ConnectorDisplayName(isStart) : "端子なし";
+                        // 1 行に収めるため、端子の名前の説明（「（機材の電源入口）」など）は外す。全部の名前はツールチップに出す
+                        int paren = full.IndexOf('（');
+                        string summary = paren > 0 ? full.Substring(0, paren) : full;
                         summary += linked ? " → " + terminal.name : "";
-                        GUILayout.Label(new GUIContent(summary, linked ? "この端の端子と、つないだ差し込み口（つなぐ先）" : "この端の端子。差し込み口（つなぐ先）には、つないでいない"), EditorStyles.miniLabel, GUILayout.MinWidth(40f));
+                        string tip = linked ? $"{full} を、差し込み口（つなぐ先）「{terminal.name}」につないでいる" : $"{full}。差し込み口（つなぐ先）には、つないでいない";
+                        GUILayout.Label(new GUIContent(summary, tip), EditorStyles.miniLabel, GUILayout.MinWidth(40f));
                     }
                     GUILayout.FlexibleSpace();
                     if (canFold)
@@ -670,7 +679,7 @@ namespace TokageWorks
                     {
                         // つなぐ先に従う端は、ここで位置を変えると、つなぐ先そのものが動く（ケーブルは付いてくる）
                         EditorGUI.BeginChangeCheck();
-                        Vector3 position = EditorGUILayout.Vector3Field(new GUIContent("位置", "つなぐ先の位置（ワールド座標）。変えると、つなぐ先が動き、ケーブルが付いてくる"), terminal.position);
+                        Vector3 position = EditorGUILayout.Vector3Field(new GUIContent("つなぐ先の位置", "つなぐ先（差し込み口）の位置（ワールド座標）。変えると、つなぐ先が動き、ケーブルが付いてくる"), terminal.position);
                         if (EditorGUI.EndChangeCheck())
                         {
                             Undo.RecordObject(terminal, "Move Cable Terminal");

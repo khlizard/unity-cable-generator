@@ -52,6 +52,16 @@ namespace TokageWorks
             return -1;
         }
 
+        /// <summary>settings が、index 番のプリセットを選んだままの値か（プリセットが決めない項目は、変えていてよい）</summary>
+        public static bool Matches(CableSettings settings, int index)
+        {
+            if (settings == null || index < 0 || index >= TYPES.Length) return false;
+            string current = UnityEngine.JsonUtility.ToJson(settings);
+            var copy = UnityEngine.JsonUtility.FromJson<CableSettings>(current);
+            TYPES[index].Apply(copy);
+            return UnityEngine.JsonUtility.ToJson(copy) == current;
+        }
+
         /// <summary>種類が決める項目のうち、書かない種類もあるもの（端子とカール）を既定に戻す</summary>
         public static void ResetTypeFields(CableSettings s)
         {
