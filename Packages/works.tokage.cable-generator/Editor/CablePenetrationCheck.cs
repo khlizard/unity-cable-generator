@@ -18,6 +18,13 @@ namespace TokageWorks
             public string objectName;  // 突き抜けている物の名前
         }
 
+        /// <summary>知らせに出す名前。機材の部品（子）なら「Mixer の Top」のように、親の名前も付ける（「Top」だけではどの機材か分からない）</summary>
+        internal static string DisplayName(Transform transform)
+        {
+            if (transform == null) return "";
+            return transform.parent != null ? transform.parent.name + " の " + transform.name : transform.name;
+        }
+
         // 調べる点の数の上限（長いケーブルでも重くならないように）
         private const int MAX_SAMPLES = 4000;
         // 中心線が、半径のこの割合より深く物の中に入っていたら突き抜けとみなす。
@@ -117,14 +124,14 @@ namespace TokageWorks
                         other, other.transform.position, other.transform.rotation, out direction, out distance) &&
                     distance - PROBE_RADIUS >= minDepth)
                 {
-                    return other.name;
+                    return DisplayName(other.transform);
                 }
             }
             // 凸でないメッシュは面の集まりで、中に入った点は上の調べ方では見つからない。光線で中か外かと深さを測る
             foreach (MeshCollider mesh in meshes)
             {
                 if (mesh == null || !mesh.bounds.Contains(point)) continue;
-                if (InsideMesh(mesh, point, minDepth)) return mesh.name;
+                if (InsideMesh(mesh, point, minDepth)) return DisplayName(mesh.transform);
             }
             return null;
         }
@@ -204,7 +211,7 @@ namespace TokageWorks
                 if (!names.Contains(hit.objectName)) names.Add(hit.objectName);
             }
             string what = names.Count == 1 ? $"「{names[0]}」" : $"「{names[0]}」など";
-            string head = $"ケーブルが{what}を突き抜けています（{hits.Count} か所、Scene ビューの赤い印）。";
+            string head = $"ケーブルが{what}を突き抜けています（{hits.Count} か所。Scene ビューの赤い印の所で、物の名前も出ています）。";
             if (!settled) return head + "まず「重力でなじませる」を押してください。抜けないときは、赤い印の外側に中間点を足します。";
             // 1 文にする。手順が長いと読まれない。固定は要らないことが多いので書かない（要るときはマニュアル）。ボタンはウィンドウが下に出す
             return head + "赤い印の外側（机の上など）に中間点を足すと、よけて通ります。";

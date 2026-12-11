@@ -691,7 +691,12 @@ namespace TokageWorks
             CableSettings s = working.settings;
             List<CablePenetrationCheck.Hit> hits = CablePenetrationCheck.Find(working.positions, s,
                 CableShapeInitializer.EndClearance(s, true), CableShapeInitializer.EndClearance(s, false));
-            foreach (CablePenetrationCheck.Hit hit in hits) handles.penetrations.Add(hit.position);
+            handles.penetrationNames.Clear();
+            foreach (CablePenetrationCheck.Hit hit in hits)
+            {
+                handles.penetrations.Add(hit.position);
+                handles.penetrationNames.Add(hit.objectName);
+            }
             string text = CablePenetrationCheck.Describe(hits, settled);
             // なじませたあとは、突き抜けが無いことも知らせる（警告が出ないだけでは、調べたのか分からない）
             if (settled && s.collisionMask != 0 && !string.IsNullOrEmpty(simulationStatus))

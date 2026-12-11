@@ -86,6 +86,84 @@ namespace TokageWorks
             return added;
         }
 
+        /// <summary>まっすぐ並んだ列とみなす、向きのずれ（度）</summary>
+        public const float STRAIGHT_RUN_ANGLE = 3f;
+        /// <summary>そろえる向き（まっすぐ・直角、壁では水平・垂直）に、この角度（度）より近ければ、押さなくてもそろえる</summary>
+        public const float SNAP_ANGLE = 6f;
+
+        /// <summary>
+        /// まっすぐ並んだ留める点の列を、間隔 interval で留め直す（列の両端と、角・面の変わり目・向きを決めた点は残す）。
+        /// interval が 0 なら、列の両端だけを残す。変えたら true
+        /// </summary>
+        public static bool Respace(List<CableControlPoint> cps, CableSettings settings, float interval, SurfaceProbe probe)
+        {
+            if (cps == null || settings == null) return false;
+            float radius = settings.Radius;
+            bool changed = false;
+            int a = 1;
+            while (a < cps.Count - 2)
+            {
+                if (!IsValid(cps[a]) || !IsValid(cps[a + 1])) { a++; continue; }
+                Vector3 start = SurfacePoint(cps[a], radius);
+                Vector3 direction = SurfacePoint(cps[a + 1], radius) - start;
+                int b = a + 1;
+                while (b + 1 < cps.Count - 1 && IsValid(cps[b + 1]) && cps[b].fastenDirection.sqrMagnitude < 1e-8f
+                       && cps[b].fastener == cps[a].fastener
+                       && Vector3.Angle(Normal(cps[b]), Normal(cps[a])) <= STRAIGHT_RUN_ANGLE * 2f
+                       && Vector3.Angle(SurfacePoint(cps[b + 1], radius) - SurfacePoint(cps[b], radius), direction) <= STRAIGHT_RUN_ANGLE)
+                {
+                    b++;
+                }
+                CableControlPoint last = cps[b];
+                List<CableControlPoint> between = AddAlong(cps[a], SurfacePoint(last, radius), Normal(last), radius, interval, cps[a].fastener, probe);
+                between.RemoveAt(between.Count - 1);
+                int old = b - a - 1;
+                if (old != between.Count)
+                {
+                    cps.RemoveRange(a + 1, old);
+                    cps.InsertRange(a + 1, between);
+                    changed = true;
+                    b = a + 1 + between.Count;
+                }
+                a = b;
+            }
+            return changed;
+        }
+
+        /// <summary>まっすぐ並んだ留める点の列（始まりと終わりの番号）。長さを見せるのに使う</summary>
+        public static List<Vector2Int> StraightRuns(IList<CableControlPoint> cps, float radius)
+        {
+            var runs = new List<Vector2Int>();
+            if (cps == null) return runs;
+            int a = 1;
+            while (a < cps.Count - 2)
+            {
+                if (!IsValid(cps[a]) || !IsValid(cps[a + 1])) { a++; continue; }
+                Vector3 direction = SurfacePoint(cps[a + 1], radius) - SurfacePoint(cps[a], radius);
+                int b = a + 1;
+                while (b + 1 < cps.Count - 1 && IsValid(cps[b + 1])
+                       && Vector3.Angle(Normal(cps[b]), Normal(cps[a])) <= STRAIGHT_RUN_ANGLE * 2f
+                       && Vector3.Angle(SurfacePoint(cps[b + 1], radius) - SurfacePoint(cps[b], radius), direction) <= STRAIGHT_RUN_ANGLE)
+                {
+                    b++;
+                }
+                runs.Add(new Vector2Int(a, b));
+                a = b;
+            }
+            return runs;
+        }
+
+        /// <summary>
+        /// from から target への向きが、そろえる向きに SNAP_ANGLE より近ければ、そろえた点を返す（そろえなければ target のまま）。
+        /// </summary>
+        public static Vector3 Snap(Vector3 from, Vector3 normal, Vector3 target, Vector3 previousLeg, out bool snapped)
+        {
+            Vector3 aligned = Align(from, normal, target, previousLeg);
+            Vector3 want = Vector3.ProjectOnPlane(target - from, normal);
+            snapped = want.sqrMagnitude > 1e-8f && (aligned - from).sqrMagnitude > 1e-8f && Vector3.Angle(aligned - from, want) <= SNAP_ANGLE;
+            return snapped ? aligned : target;
+        }
+
         /// <summary>
         /// 留める点 index が、まっすぐ留めてきた列の終わりで、次に留める所 nextSurfacePoint へ大きく折れるなら、
         /// 角の手前と先の 2 つに分ける（間は自然に曲がる）。分けたら true（index が手前、index + 1 が先になる）
@@ -95,7 +173,7 @@ namespace TokageWorks
             if (!IsValid(cps, index) || !IsValid(cps, index - 1)) return false;
             CableControlPoint cp = cps[index];
             Vector3 normal = Normal(cp);
-            if (Vector3.Angle(normal, nextNormal) > SAME_SURFACE_ANGLE) return false;
+            // 次に留める所が別の面（壁から床へ下ろすなど）でも分ける。先の点は、この面の上を、次の所へ向かう向きに置く
             float radius = settings.Radius;
             Vector3 corner = SurfacePoint(cp, radius);
             Vector3 incoming = Vector3.ProjectOnPlane(cp.position - cps[index - 1].position, normal);
@@ -104,13 +182,15 @@ namespace TokageWorks
             if (Vector3.Angle(incoming, outgoing) < CORNER_ANGLE) return false;
             float offset = Mathf.Max(settings.MinBendRadius * CORNER_OFFSET_RADII, FixedLength(cps, index, settings));
             // 前後の区間が短ければ、分けない（分けた点が前後の点を越える）
-            if (incoming.magnitude < offset * 2f || outgoing.magnitude < offset * 2f) return false;
+            // 分けた 2 点の向きは自動（長いほうの区間の向き）に任せる。向きを書き込むと、あとで点を動かしたり消したりしたときに古い向きが残る。
+            // 自動で正しい側を選べるよう、前後の区間が、分けた 2 点の間より長いときだけ分ける
+            float gap = 2f * offset * Mathf.Sin(Vector3.Angle(incoming, outgoing) * 0.5f * Mathf.Deg2Rad);
+            float needed = Mathf.Max(offset * 2f, offset + gap * 1.1f);
+            if (incoming.magnitude < needed || outgoing.magnitude < needed) return false;
             Vector3 dirIn = incoming.normalized;
             Vector3 dirOut = outgoing.normalized;
             CableControlPoint before = Create(corner - dirIn * offset, normal, radius, cp.fastener);
-            before.fastenDirection = dirIn;
             CableControlPoint after = Create(corner + dirOut * offset, normal, radius, cp.fastener);
-            after.fastenDirection = dirOut;
             cps[index] = before;
             cps.Insert(index + 1, after);
             return true;
@@ -323,6 +403,60 @@ namespace TokageWorks
             Vector3 side = Vector3.Cross(normal, chord.normalized);
             if (side.sqrMagnitude < 1e-6f) return Vector3.zero;
             return side.normalized * (sign >= 0f ? 1f : -1f);
+        }
+
+        // 留めた所からこの距離までにある、ふつうの中間点は消す（留める点が経路を決めるので、同じ所の中間点は要らない）(m)
+        public const float GUIDE_ABSORB_DISTANCE = 0.15f;
+
+        /// <summary>点を順に結んだ折れ線で、point にいちばん近い区間の、手前の点の番号（0〜Count-2）</summary>
+        public static int NearestSegment(List<CableControlPoint> cps, Vector3 point)
+        {
+            int best = 0;
+            float bestSq = float.PositiveInfinity;
+            for (int i = 0; i < cps.Count - 1; i++)
+            {
+                float sq = (point - ClosestOnSegment(cps[i].position, cps[i + 1].position, point)).sqrMagnitude;
+                if (sq >= bestSq) continue;
+                bestSq = sq;
+                best = i;
+            }
+            return best;
+        }
+
+        /// <summary>
+        /// 線分 a-b から distance までにある、ふつうの中間点（留める点・巻きつけ・沿わせた区間でないもの）を消す。
+        /// 消した点より後ろを指していた index は、そのぶん前へずらす。消した数を返す
+        /// </summary>
+        public static int RemoveGuidesNear(List<CableControlPoint> cps, Vector3 a, Vector3 b, float distance, ref int index)
+        {
+            int removed = 0;
+            for (int i = cps.Count - 2; i >= 1; i--)
+            {
+                CableControlPoint cp = cps[i];
+                if (cp.wrap || cp.fastener != CableFastenerType.None || CableFollow.IsValid(cp)) continue;
+                if ((cp.position - ClosestOnSegment(a, b, cp.position)).sqrMagnitude > distance * distance) continue;
+                cps.RemoveAt(i);
+                if (index > i) index--;
+                removed++;
+            }
+            return removed;
+        }
+
+        /// <summary>point から、番号 index の点と次の点を結ぶ線分までの距離</summary>
+        public static float SegmentDistance(List<CableControlPoint> cps, int index, Vector3 point)
+        {
+            return (point - ClosestOnSegment(cps[index].position, cps[index + 1].position, point)).magnitude;
+        }
+
+        // いまの経路からこの距離までをクリックしたら、その区間の途中に留める点を入れる (m)
+        public const float INSERT_DISTANCE = 0.25f;
+
+        private static Vector3 ClosestOnSegment(Vector3 a, Vector3 b, Vector3 point)
+        {
+            Vector3 ab = b - a;
+            float sq = ab.sqrMagnitude;
+            if (sq < 1e-10f) return a;
+            return a + ab * Mathf.Clamp01(Vector3.Dot(point - a, ab) / sq);
         }
     }
 }

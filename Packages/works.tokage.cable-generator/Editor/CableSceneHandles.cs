@@ -31,6 +31,10 @@ namespace TokageWorks
         public int grabbedParticle = -1;
         // 中心線が物を突き抜けている所（ウィンドウが調べて入れる）。赤い印を出す
         public readonly List<Vector3> penetrations = new List<Vector3>();
+        // penetrations と同じ並びの、突き抜けている物の名前（赤い印の横に出す。知らせの名前がどの物か分かるように）
+        public readonly List<string> penetrationNames = new List<string>();
+        // 点と札を出さない（保存する前に、留め具やケーブルの仕上がりだけを見る）。何かを置き始めたら戻す
+        public bool hideOverlay;
         // つまんだとき一緒に動く範囲（ケーブルに沿った長さ, m）
         public float grabRadius = 0.15f;
         // つなぐ先に従っている端。位置・向き・回転を Scene ビューから変えさせない
@@ -97,6 +101,8 @@ namespace TokageWorks
         private const double ROD_PICK_INTERVAL = 0.08;
         // 受け付けなかったクリックの理由。案内の場所に、しばらく出す
         private string notice;
+        private Vector2 pointerPosition;
+        private bool hasPointer;
         private double noticeUntil;
         private const double NOTICE_SECONDS = 4.0;
         // 巻き始めと巻き終わりで、棒の太さがこの倍率より違ったら、別の物をクリックしたとみなす
@@ -108,6 +114,8 @@ namespace TokageWorks
         // 見せている目印と、いまクリックしたらつながる目印
         private readonly List<Transform> portShown = new List<Transform>();
         private Transform portSnap;
+        // 置いている端の端子（つなぐ先に合う端子と違えば、押す前に札で知らせる）
+        private CableConnectorType portConnector;
         // ほかの保存したケーブルがつないでいる目印と、そのケーブルの名前（端を置くモードに入ったときに集める）
         private readonly Dictionary<Transform, string> portUsedBy = new Dictionary<Transform, string>();
 
@@ -141,6 +149,12 @@ namespace TokageWorks
             if (data == null) return;
             Event e = Event.current;
 
+            if (mode != Mode.None) hideOverlay = false;
+            if (hideOverlay)
+            {
+                DrawPenetrations();
+                return;
+            }
             DrawBasePath(data);
             DrawPenetrations();
             if (mode == Mode.Grab) DrawGrab(data);
@@ -172,11 +186,13 @@ namespace TokageWorks
             if (penetrations.Count == 0 || Event.current.type != EventType.Repaint) return;
             Color old = Handles.color;
             Handles.color = Color.red;
-            foreach (Vector3 p in penetrations)
+            for (int k = 0; k < penetrations.Count; k++)
             {
+                Vector3 p = penetrations[k];
                 float size = HandleUtility.GetHandleSize(p) * 0.15f;
                 Handles.DrawWireDisc(p, SceneView.currentDrawingSceneView != null ? SceneView.currentDrawingSceneView.camera.transform.forward : Vector3.up, size, 3f);
-                Handles.Label(p + Vector3.up * size * 1.4f, "突き抜け", PenetrationStyle);
+                string what = k < penetrationNames.Count && !string.IsNullOrEmpty(penetrationNames[k]) ? "「" + penetrationNames[k] + "」を突き抜け" : "突き抜け";
+                Handles.Label(p + Vector3.up * size * 1.4f, what, PenetrationStyle);
             }
             Handles.color = old;
         }
@@ -352,6 +368,8 @@ namespace TokageWorks
 
                 string label = isStart ? "始点" : isEnd ? "終点" : (isFollow ? "沿う " : isWrap ? "巻きつけ " : isFastened ? "留め " : cp.pinned ? "固定 " : "中間 ") + i;
                 if (locked) label += "（つなぐ先）";
+                // 留める点は数が多い。札は、置いているあいだと選んだ点にだけ出す（札で留め具が隠れないように）
+                if (isFastened && i != selectedPoint && mode != Mode.AddFastened) continue;
                 Handles.Label(pos + Vector3.up * size * 4f, label, LabelStyle);
             }
         }
@@ -377,7 +395,7 @@ namespace TokageWorks
         }
 
         /// <summary>面を探す（留める点を足すとき・動かすとき）。Collider に当たらなければ、仮の床</summary>
-        private static bool ProbeSurface(CableSettings settings, Vector3 from, Vector3 direction, float distance, out Vector3 point, out Vector3 normal)
+        internal static bool ProbeSurface(CableSettings settings, Vector3 from, Vector3 direction, float distance, out Vector3 point, out Vector3 normal)
         {
             RaycastHit hit;
             if (settings.environmentCollision &&
@@ -428,17 +446,26 @@ namespace TokageWorks
             Handles.color = old;
         }
 
-        /// <summary>「留める点を足す」で、次の点をつなぐ元（選んでいる点、無ければ最後の留める点、無ければ始点）</summary>
-        private int FastenAnchor(CableData data)
+        /// <summary>
+        /// 留める点を足すとき、次の点をつなぐ元。選んでいる留める点、無ければ最後の留める点。
+        /// 留める点がまだ無ければ、いまの経路でクリックした所にいちばん近い区間の手前の点
+        /// （先に置いた中間点の後ろへ入れると、ケーブルが行って戻る形になる）
+        /// </summary>
+        private int FastenAnchor(CableData data, Vector3 point)
         {
             var cps = data.controlPoints;
             int last = cps.Count - 1;
-            if (selectedPoint >= 0 && selectedPoint < last) return selectedPoint;
-            for (int i = last - 1; i >= 1; i--)
+            int near = CableFasten.NearestSegment(cps, point);
+            int anchor = -1;
+            if (selectedPoint == 0 || (selectedPoint > 0 && selectedPoint < last && CableFasten.IsValid(cps, selectedPoint))) anchor = selectedPoint;
+            for (int i = last - 1; i >= 1 && anchor < 0; i--)
             {
-                if (CableFasten.IsValid(cps, i)) return i;
+                if (CableFasten.IsValid(cps, i)) anchor = i;
             }
-            return 0;
+            if (anchor < 0) return near;
+            // いまの経路のすぐそばをクリックしたら、その区間の途中に入れる（最後の点の後ろへ入れると、ケーブルが行って戻る）
+            if (near != anchor && CableFasten.SegmentDistance(cps, near, point) < CableFasten.INSERT_DISTANCE) return near;
+            return anchor;
         }
 
         /// <summary>
@@ -449,7 +476,7 @@ namespace TokageWorks
         {
             var cps = data.controlPoints;
             CableSettings s = data.settings;
-            int anchor = FastenAnchor(data);
+            int anchor = FastenAnchor(data, surfacePoint + normal * s.Radius);
             for (int i = 1; i < cps.Count - 1; i++)
             {
                 if (!CableFasten.IsValid(cps, i)) continue;
@@ -468,6 +495,9 @@ namespace TokageWorks
                     ProbeSurface(s, from, direction, distance, out point, out hitNormal));
             cps.InsertRange(anchor + 1, added);
             selectedPoint = anchor + added.Count;
+            // 留めた所と同じ場所にある中間点（先に角へ置いたものなど）は、留める点が代わりになるので消す
+            Vector3 to = surfacePoint + normal * s.Radius;
+            CableFasten.RemoveGuidesNear(cps, previous != null ? previous.position : to, to, CableFasten.GUIDE_ABSORB_DISTANCE, ref selectedPoint);
             if (split) ShowNotice("角なので、手前と先の 2 か所で留めました（間は自然に曲がります）。");
             else if (previous != null && Vector3.Angle(CableFasten.Normal(previous), normal) > CableFasten.SAME_SURFACE_ANGLE && fastenInterval > 0f)
             {
@@ -629,9 +659,9 @@ namespace TokageWorks
                 case Mode.PlaceEnd: text = PlaceHint("終点", data.settings, false); break;
                 case Mode.AddPoint: text = "クリックで中間点を追加（Esc で終了）"; break;
                 case Mode.AddFastened:
-                    text = "クリックした所でケーブルを面に留める。始まり・角・終わりを順にクリック"
+                    text = "クリックした所を" + (fastenType == CableFastenerType.Clip ? "クリップ" : "テープ") + "で留める。始まり・角・終わりを順にクリック"
                         + (fastenInterval > 0f ? $"。間は {fastenInterval * 100f:0.#} cm ごとに自動で留める" : "")
-                        + "（Shift で前の点から縦横にそろえる。Esc で終了）";
+                        + "（まっすぐ・直角に近いとそろう。Shift でいつもそろえる。Esc で終了）";
                     break;
                 case Mode.Grab: text = "点をクリックしてつまみ、矢印で動かす（Esc で終了）"; break;
                 case Mode.PickFollow: text = "沿わせるケーブル（保存したケーブル）をクリック。作っている途中のケーブルは白い線で出しています（Esc で終了）"; break;
@@ -668,30 +698,63 @@ namespace TokageWorks
             Vector3 point;
             Vector3 normal;
             bool onCollider;
-            bool picked = TryPick(e.mousePosition, data.settings, out point, out normal, out onCollider);
+            // 描くときは、最後にマウスが動いた位置を使う（描くイベントのマウス位置は、当てにならないことがある）
+            if (e.type == EventType.MouseMove || e.type == EventType.MouseDown || e.type == EventType.MouseDrag)
+            {
+                pointerPosition = e.mousePosition;
+                hasPointer = true;
+            }
+            Vector2 mouse = e.type == EventType.Repaint && hasPointer ? pointerPosition : e.mousePosition;
+            bool picked = TryPick(mouse, data.settings, out point, out normal, out onCollider);
+            if (mode == Mode.AddFastened && e.type == EventType.Repaint)
+            {
+                // 留めたまっすぐな所ごとに、長さを出す（置いたあとで、何 m 這わせたかが分かるように）
+                foreach (Vector2Int run in CableFasten.StraightRuns(data.controlPoints, data.settings.Radius))
+                {
+                    Vector3 a = data.controlPoints[run.x].position;
+                    Vector3 b = data.controlPoints[run.y].position;
+                    float length = Vector3.Distance(a, b);
+                    if (length < 0.3f) continue;
+                    Handles.Label((a + b) * 0.5f, $"{length:0.00} m", LabelStyle);
+                }
+            }
             if (picked && mode == Mode.AddFastened && data.controlPoints.Count >= 2)
             {
                 // 前の点から線を引いて、どこまで留めるかを見せる。Shift のあいだは、前の点から縦横にそろえる
-                int anchor = FastenAnchor(data);
+                int anchor = FastenAnchor(data, point);
                 CableControlPoint from = data.controlPoints[anchor];
                 Vector3 fromSurface = from.position - normal * data.settings.Radius;
-                if (e.shift && anchor > 0)
+                bool snapped = false;
+                if (anchor > 0)
                 {
                     Vector3 leg = from.position - data.controlPoints[anchor - 1].position;
-                    Vector3 aligned = CableFasten.Align(fromSurface, normal, point - normal * data.settings.Radius, leg);
+                    Vector3 target = point - normal * data.settings.Radius;
+                    Vector3 aligned = e.shift ? CableFasten.Align(fromSurface, normal, target, leg) : CableFasten.Snap(fromSurface, normal, target, leg, out snapped);
+                    snapped |= e.shift;
                     Vector3 hit;
                     Vector3 hitNormal;
-                    if (ProbeSurface(data.settings, aligned + normal * 0.05f, -normal, 0.1f, out hit, out hitNormal))
+                    if (snapped && ProbeSurface(data.settings, aligned + normal * 0.05f, -normal, 0.1f, out hit, out hitNormal))
                     {
                         point = hit + hitNormal * data.settings.Radius;
                         normal = hitNormal;
                     }
+                    else snapped = false;
                 }
                 if (e.type == EventType.Repaint)
                 {
                     Handles.color = FASTEN_COLOR;
                     Handles.DrawDottedLine(from.position, point, 3f);
-                    Handles.Label((from.position + point) * 0.5f, $"{Vector3.Distance(from.position, point):0.00} m", LabelStyle);
+                    string label = $"{Vector3.Distance(from.position, point):0.00} m";
+                    if (snapped) label += "　そろえた";
+                    // 壁では、床（下の面）からの高さも出す
+                    Vector3 below;
+                    Vector3 belowNormal;
+                    if (Mathf.Abs(normal.y) < CableControlPoint.FACING_UP_NORMAL_Y &&
+                        ProbeSurface(data.settings, point + normal * 0.02f, Vector3.down, 5f, out below, out belowNormal))
+                    {
+                        label += $"　高さ {(point.y - below.y) * 100f:0} cm";
+                    }
+                    Handles.Label((from.position + point) * 0.5f, label, LabelStyle);
                 }
             }
             if (picked && e.type == EventType.Repaint)
@@ -700,6 +763,24 @@ namespace TokageWorks
                 float size = HandleUtility.GetHandleSize(point) * 0.12f;
                 Handles.DrawWireDisc(point, normal, size);
                 Handles.DrawLine(point, point + normal * size);
+                // 端を置くときも、押す前に長さと高さを見せる（置いてから「全長」を見て置き直さなくてよいように）
+                if (mode == Mode.PlaceStart || mode == Mode.PlaceEnd)
+                {
+                    string label = "";
+                    var points = data.controlPoints;
+                    if (mode == Mode.PlaceEnd && points.Count >= 1 && Vector3.Distance(points[0].position, point) > 0.1f) label = $"始点から {Vector3.Distance(points[0].position, point):0.00} m";
+                    else if (mode == Mode.PlaceStart && points.Count >= 2 && Vector3.Distance(points[points.Count - 1].position, point) > 0.1f) label = $"終点から {Vector3.Distance(points[points.Count - 1].position, point):0.00} m";
+                    Vector3 below;
+                    Vector3 belowNormal;
+                    if (onCollider && Mathf.Abs(normal.y) < CableControlPoint.FACING_UP_NORMAL_Y &&
+                        ProbeSurface(data.settings, point + normal * 0.02f, Vector3.down, 5f, out below, out belowNormal))
+                    {
+                        label += (label.Length > 0 ? "　" : "") + $"高さ {(point.y - below.y) * 100f:0} cm";
+                    }
+                    // 始点のすぐそばでは出さない（始点の名札に重なって読めなくなる）
+                    if (mode == Mode.PlaceEnd && points.Count >= 1 && Vector3.Distance(points[0].position, point) <= 0.1f) label = "";
+                    if (label.Length > 0) Handles.Label(point + Vector3.up * size * 2.5f, label, LabelStyle);
+                }
             }
             // 端を置くときは、マウスの下の機材にある差し込み口の目印を見せる（押す前に、どこにつながるか分かるように）
             bool placingEnd = mode == Mode.PlaceStart || mode == Mode.PlaceEnd;
@@ -921,6 +1002,7 @@ namespace TokageWorks
         {
             portShown.Clear();
             portSnap = null;
+            portConnector = mode == Mode.PlaceStart ? settings.startConnector : settings.endConnector;
             if (!onCollider)
             {
                 portHoverObject = null;
@@ -999,6 +1081,12 @@ namespace TokageWorks
                 string text = t.name;
                 if (t == portSnap) text = "クリックでつなぐ：" + text;
                 if (portUsedBy.TryGetValue(t, out user)) text += "（「" + user + "」が使用中）";
+                CableConnectorType expected;
+                string expectedLabel;
+                if (t == portSnap && portConnector != CableConnectorType.Custom && CablePort.Mismatch(t, portConnector, out expected, out expectedLabel))
+                {
+                    text += "（" + expectedLabel + " 用。いまの端子と違います）";
+                }
                 var content = new GUIContent(text);
                 GUIStyle style = t == portSnap ? PortSnapStyle : LabelStyle;
                 Vector2 size = style.CalcSize(content);

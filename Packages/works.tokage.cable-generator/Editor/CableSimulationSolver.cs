@@ -67,8 +67,10 @@ namespace TokageWorks
         /// <param name="positions">今の粒子位置（ここから解き始める）</param>
         /// <param name="pinned">固定する粒子</param>
         /// <param name="restShape">曲げの静止形状（null なら直線）</param>
-        public CableSimulationSolver(CableSettings settings, Vector3[] positions, bool[] pinned, Vector3[] restShape)
+        /// <param name="tether">固定した粒子からの道のりより遠くへ行かせない（留める点のあるケーブル。重さで伸びて、留めた間が設定より垂れるのを防ぐ）</param>
+        public CableSimulationSolver(CableSettings settings, Vector3[] positions, bool[] pinned, Vector3[] restShape, bool tether = false)
         {
+            if (tether) BuildTethers(positions.Length, pinned);
             this.settings = settings.Clone();
             Count = positions.Length;
             Pos = (Vector3[])positions.Clone();
@@ -164,6 +166,7 @@ namespace TokageWorks
 
                 SolveDistance(true);
                 SolveDistance(false);
+                SolveTethers();
                 if (self != null) self.Solve(Pos, Prev, InvMass, Count, radius, neighborSkip, settings.friction);
                 // 曲げは衝突のあとに解く。先に解くと、面に当たっている粒子だけが曲げで沈んでから押し戻されるので、
                 // 机の縁などで 1 点だけ折れる。あとに解けば形はなめらかで、面へのめり込みは目に見えない量で済む。
@@ -171,7 +174,12 @@ namespace TokageWorks
                 bool collided = environment != null &&
                     environment.Solve(Pos, Prev, InvMass, Count, radius, settings.friction, contactBuffer) > 0;
                 SolveBending();
-                if (collided) ApplyContactFriction();
+                SolveTethers();
+                if (collided)
+                {
+                    ApplyContactFriction();
+                    SolveTethers();
+                }
 
                 float invH = 1f / h;
                 for (int i = 0; i < Count; i++)
@@ -204,6 +212,61 @@ namespace TokageWorks
             bool calm = MaxSpeed < SLEEP_SPEED || (StepCount > ANNEAL_START && AverageSpeed < SLEEP_SPEED * 0.15f);
             calmSteps = calm ? calmSteps + 1 : 0;
             if (StepCount >= MIN_STEPS && calmSteps >= SLEEP_STEPS) Converged = true;
+        }
+
+        // 粒子ごとの、手前と先の、いちばん近い固定した粒子（無ければ -1）。tether のときだけ作る
+        private int[] tetherBack;
+        private int[] tetherFront;
+
+        private void BuildTethers(int count, bool[] pinned)
+        {
+            tetherBack = new int[count];
+            tetherFront = new int[count];
+            int last = -1;
+            for (int i = 0; i < count; i++)
+            {
+                if (pinned != null && i < pinned.Length && pinned[i]) last = i;
+                tetherBack[i] = last;
+            }
+            last = -1;
+            for (int i = count - 1; i >= 0; i--)
+            {
+                if (pinned != null && i < pinned.Length && pinned[i]) last = i;
+                tetherFront[i] = last;
+            }
+        }
+
+        /// <summary>
+        /// 固定した粒子から、ケーブルに沿った道のりより遠くへ行った粒子を引き戻す。
+        /// 隣どうしの間隔を戻すだけでは、吊られた区間が重さで 1〜2 % 伸びたまま落ち着く
+        /// </summary>
+        private void SolveTethers()
+        {
+            if (tetherBack == null) return;
+            for (int i = 0; i < Count; i++)
+            {
+                if (InvMass[i] <= 0f) continue;
+                // 前と後ろの両方から引くと、片方を合わせたときにもう片方から外れる。何度か繰り返して両方に収める
+                for (int it = 0; it < TETHER_ITERATIONS; it++)
+                {
+                    bool moved = PullTo(i, tetherBack[i]);
+                    moved |= PullTo(i, tetherFront[i]);
+                    if (!moved) break;
+                }
+            }
+        }
+
+        private const int TETHER_ITERATIONS = 6;
+
+        private bool PullTo(int i, int pin)
+        {
+            if (pin < 0) return false;
+            float limit = Mathf.Abs(i - pin) * restLength;
+            Vector3 d = Pos[i] - Pos[pin];
+            float sq = d.sqrMagnitude;
+            if (sq <= limit * limit) return false;
+            Pos[i] = Pos[pin] + d * (limit / Mathf.Sqrt(sq));
+            return true;
         }
 
         /// <summary>隣り合う粒子の間隔を静止長に戻す</summary>

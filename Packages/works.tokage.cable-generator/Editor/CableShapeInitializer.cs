@@ -355,8 +355,9 @@ namespace TokageWorks
                 result.warning = $"初期形状 ({actual:0.00} m) が全長 ({settings.cableLength:0.00} m) より短めです。「重力でなじませる」を押すと伸びます。" +
                                  "足りないままなら「たるみ」を減らすか、詳細の「3 置き方」で「広がる範囲」を広げてください。";
             }
-            else if (settings.cableLength < result.requiredLength * 1.02f)
+            else if (settings.cableLength < result.requiredLength * 1.02f && !CableFasten.Any(controlPoints))
             {
+                // 留める点があるケーブルは、張るのがねらいどおりなので知らせない
                 result.warning = "余長がほとんどありません。ケーブルはほぼ張った状態になります。";
             }
             else if (directionShortage > 0f)

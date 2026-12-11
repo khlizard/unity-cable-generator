@@ -45,7 +45,7 @@ Other buttons you will use often:
 | きれいめ / 無造作 / 束ねて置く | Layout style: Tidy / Casual / Bundled |
 | 別の形にする | Try another shape |
 | 離れているケーブルを合わせ直す | Re-fit cables whose equipment has been moved |
-| 床や壁に這わせる / 留める点を足す | Run straight along a floor or wall: click where the run starts, turns and ends. The cable is fastened there with tape or clips (also every 50 cm in between) and sags only slightly between them |
+| 床や壁に這わせる / テープで留める・クリップで留める | Run straight along a floor or wall: click where the run starts, turns and ends. The cable is fastened there with tape or clips (also every 50 cm in between) and sags only slightly between them |
 | 棒に巻きつける / 棒を 2 か所クリックして追加 | Wrap around a pole: click the pole twice (where the wrap starts and ends) |
 | ほかのケーブルに沿わせる / Scene でケーブルをクリック | Run alongside a saved cable (for routing several cables together): click that cable |
 | 色 | Color of the cable and plug bodies: black, white, gray, red, blue, yellow, green |
@@ -60,7 +60,7 @@ Details are in the [manual](Packages/works.tokage.cable-generator/Manual/CableGe
 
 ### Bundled props
 
-The package includes three models: a 6-outlet power strip, a black household power strip (5 outlets on top and 1 on the end), and a cable reel. Place them with "小物を置く" (Place a prop) on the first screen of the window: "電源タップ" is the power strip, "家庭用タップ" is the household power strip, and "ケーブルリール" is the cable reel. Their outlets carry markers (`Port_Outlet1` and so on) that you can set as the "つなぐ先" (Connect to) of a cable end.
+The package includes three models: a 6-outlet power strip, a black household power strip (5 outlets on top and 1 on the end), and a cable reel. Place them with "小物を置く" (Place a prop) on the first screen of the window: "電源タップ" is the power strip, "家庭用タップ" is the household power strip, and "ケーブルリール" is the cable reel. Their outlets carry markers (`Port_Outlet1` and so on) that you can set as the "つなぐ先" (Connect to) of a cable end. For your own equipment, add an empty child object where the socket is (+Z pointing out) and it works as a marker too. Put the expected connector in its name, such as `Port_In [HDMI]`, and the window warns you when a cable with a different connector is connected.
 
 ![The bundled power strip, household power strip, and cable reel](Packages/works.tokage.cable-generator/Manual/Images~/props.jpg)
 

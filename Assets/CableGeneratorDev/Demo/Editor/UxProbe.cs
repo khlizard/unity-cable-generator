@@ -730,6 +730,9 @@ namespace TokageWorks
             foreach (CableGeneratorWindow window in Resources.FindObjectsOfTypeAll<CableGeneratorWindow>()) window.Close();
             // 前の課題で「詳細」にしたままにならないよう、「かんたん」から始める
             EditorPrefs.SetBool("TokageWorks.CableGenerator.Detailed", false);
+            // 前の課題で変えた留め具と間隔も、はじめの値に戻す
+            EditorPrefs.DeleteKey("TokageWorks.CableGenerator.FastenType");
+            EditorPrefs.DeleteKey("TokageWorks.CableGenerator.FastenInterval");
             EditorSceneManager.OpenScene(DemoSceneBuilder.SCENE_PATH, OpenSceneMode.Single);
             if (AssetDatabase.IsValidFolder(CableAssetBaker.DEFAULT_FOLDER)) AssetDatabase.DeleteAsset(CableAssetBaker.DEFAULT_FOLDER);
             if (Directory.Exists(CableBackup.RootFolder)) Directory.Delete(CableBackup.RootFolder, true);
@@ -751,6 +754,21 @@ namespace TokageWorks
             foreach (GameObject root in EditorSceneManager.GetActiveScene().GetRootGameObjects())
             {
                 if (root.name == DemoSceneBuilder.STAND) root.SetActive(number == 2 || number == 9);
+            }
+            // 見本の機材のつなぐ先に、合う端子を書く（違う端子をつないだときの知らせを試す）。シーンは保存しないので、開き直すと戻る。
+            // つないだケーブルを先に作る課題（3・10）では、ケーブルが名前で覚えているので変えない
+            if (number != 3 && number != 10)
+            {
+                foreach (GameObject root in EditorSceneManager.GetActiveScene().GetRootGameObjects())
+                {
+                    foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+                    {
+                        if (!t.name.StartsWith("Port_") || t.name.Contains("[")) continue;
+                        if (t.name.Contains("RCA")) t.name += " [RCA]";
+                        else if (t.name.Contains("Power_Inlet")) t.name += " [IEC C13]";
+                        else if (t.name.Contains("Strip_Outlet")) t.name += " [電源プラグ]";
+                    }
+                }
             }
             Physics.SyncTransforms();
 
@@ -786,6 +804,10 @@ namespace TokageWorks
                     mixer.transform.position += new Vector3(-0.16f, 0f, 0f);
                     Physics.SyncTransforms();
                     view.LookAtDirect(new Vector3(-0.22f, 0.40f, 0.45f), Quaternion.Euler(27f, 200f, 0f), 0.98f);
+                    break;
+                case 12:
+                    // つなぐ先の無い機材（スピーカー）に、つなぐ先を作ってつなぐ：机の上のミキサーと、床のスピーカーが両方見える所から
+                    view.LookAtDirect(new Vector3(0.55f, 0.50f, 0.10f), Quaternion.Euler(24f, 200f, 0f), 1.55f);
                     break;
                 case 11:
                     // 壁に沿ってケーブルを這わせる：床と、奥の壁の広い所が見える所から
@@ -858,7 +880,7 @@ namespace TokageWorks
             text.AppendLine("run=" + run + " task=" + task + " steps=" + steps);
             foreach (string name in new[] { DemoSceneBuilder.PORT_PLAYER_OUT, DemoSceneBuilder.PORT_MIXER_IN, DemoSceneBuilder.PORT_MIXER_POWER, DemoSceneBuilder.PORT_STRIP })
             {
-                GameObject port = GameObject.Find(name);
+                GameObject port = GameObject.Find(name) ?? GameObject.Find(name + " [RCA]") ?? GameObject.Find(name + " [IEC C13]") ?? GameObject.Find(name + " [電源プラグ]");
                 if (port != null) text.AppendLine("port " + name + " " + port.transform.position.ToString("F3"));
             }
             text.AppendLine("inlet " + DemoSceneBuilder.STAND_INLET.ToString("F3"));
@@ -887,7 +909,7 @@ namespace TokageWorks
                     " autoLength=" + data.autoLength + " slack=" + data.lengthSlack.ToString("F2") +
                     " penetrations=" + CountPenetrations(data, m) +
                     " connectors=" + data.settings.startConnector + "/" + data.settings.endConnector +
-                    " triple=" + cs.tripleCord + " follows=" + CountFollows(data) + " fasteners=" + DescribeFasteners(data, m) +
+                    " triple=" + cs.tripleCord + " follows=" + CountFollows(data) + " fasteners=" + DescribeFasteners(data, m) + " tape=" + cs.fastenTapeColor +
                     " from=" + data.fromPath + " to=" + data.toPath);
             }
             text.AppendLine("savedCount=" + count);

@@ -260,7 +260,8 @@ namespace TokageWorks
                     Assert.Greater(p.y, r - 0.002f, "床の下へ入らない");
                     if (p.x > 0.5f && p.x < 2.5f) lowest = Mathf.Min(lowest, p.y);
                 }
-                Assert.Greater(lowest, 0.9f, "留めた間は少し垂れるだけで、床へは落ちない");
+                // 余り 0.03 %・50 cm 間隔なら、垂れは 6 mm ほど（重さで伸びて、それより大きく垂れない）
+                Assert.Greater(lowest, 1f - 0.009f, "留めた間は少し垂れるだけ（設定した余りより大きく垂れない）");
                 Assert.Less(lowest, 0.999f, "留めた間は、重さで少し垂れる");
             }
             finally
@@ -521,6 +522,154 @@ namespace TokageWorks
                 Object.DestroyImmediate(data);
                 Object.DestroyImmediate(floor);
                 Object.DestroyImmediate(wall);
+            }
+        }
+
+        [Test]
+        public void Fasten_Respace_RefillsStraightRuns_AndKeepsCorners()
+        {
+            CableData data = CreateData(new Vector3(-0.3f, 0f, 0f), new Vector3(2f, 0f, 1.3f), 1);
+            try
+            {
+                var cps = data.controlPoints;
+                // まっすぐ 2 m（50 cm ごと）→ 直角に曲がって 1 m
+                for (int i = 0; i <= 4; i++) AddFastener(data, new Vector3(i * 0.5f, 0f, 0f), Vector3.up);
+                Assert.IsTrue(CableFasten.SplitCorner(cps, cps.Count - 2, new Vector3(2f, 0f, 1f), Vector3.up, data.settings));
+                AddFastener(data, new Vector3(2f, 0f, 0.5f), Vector3.up);
+                AddFastener(data, new Vector3(2f, 0f, 1f), Vector3.up);
+                Assert.AreEqual(8, cps.Count - 2);
+                Vector3 before = cps[5].position;
+                Vector3 after = cps[6].position;
+                Assert.AreEqual(0f, cps[5].fastenDirection.magnitude, 1e-6f, "角で分けた点の向きは自動のまま");
+                Assert.Less(Vector3.Angle(CableFasten.Direction(cps, 5), Vector3.right), 1f, "角の手前は、来た向き");
+                Assert.Less(Vector3.Angle(CableFasten.Direction(cps, 6), Vector3.forward), 1f, "角の先は、行く向き");
+
+                Assert.IsTrue(CableFasten.Respace(cps, data.settings, 1f, null));
+                // 2 m の列は 0・1 m・角の手前、1 m の列は角の先・終わり
+                Assert.AreEqual(5, cps.Count - 2, "間隔を 2 倍にすると、まっすぐの所だけ減る");
+                Assert.AreEqual(1f, cps[2].surfacePoint.x, 0.06f);
+                Assert.AreEqual(before, cps[3].position);
+                Assert.AreEqual(after, cps[4].position);
+                Assert.IsFalse(CableFasten.Respace(cps, data.settings, 1f, null), "同じ間隔なら変わらない");
+
+                Assert.IsTrue(CableFasten.Respace(cps, data.settings, 0.25f, null));
+                Assert.Greater(cps.Count - 2, 10, "間隔を詰めると増える");
+                Assert.IsTrue(CableFasten.Respace(cps, data.settings, 0f, null));
+                Assert.AreEqual(4, cps.Count - 2, "0 なら、列の両端だけ");
+            }
+            finally
+            {
+                Object.DestroyImmediate(data);
+            }
+        }
+
+        [Test]
+        public void Fasten_FirstPoint_GoesBeforeGuide_AndGuideAtTheSamePlaceIsRemoved()
+        {
+            // 先に角へ中間点を置いてから、始点の側から留めていく（使いやすさテストで、ケーブルが行って戻る形になった置き方）
+            CableData data = CreateData(Vector3.zero, new Vector3(2f, 0f, 1f), 3);
+            try
+            {
+                var cps = data.controlPoints;
+                float r = data.settings.Radius;
+                cps.Insert(1, new CableControlPoint { position = new Vector3(2f, r, 0f) });
+                Assert.AreEqual(0, CableFasten.NearestSegment(cps, new Vector3(0.1f, r, 0f)), "始点の近くは、中間点の手前の区間");
+                Assert.AreEqual(1, CableFasten.NearestSegment(cps, new Vector3(2f, r, 0.8f)), "終点の近くは、中間点の先の区間");
+
+                var tape = new CableControlPoint { position = new Vector3(0.1f, r, 0f), pinned = true, fastener = CableFastenerType.Tape, surfaceNormal = Vector3.up, surfacePoint = new Vector3(0.1f, 0f, 0f) };
+                cps.Insert(1, tape);
+                var corner = new CableControlPoint { position = new Vector3(1.95f, r, 0f), pinned = true, fastener = CableFastenerType.Tape, surfaceNormal = Vector3.up, surfacePoint = new Vector3(1.95f, 0f, 0f) };
+                cps.Insert(2, corner);
+                int selected = 2;
+                Assert.AreEqual(1, CableFasten.RemoveGuidesNear(cps, tape.position, corner.position, CableFasten.GUIDE_ABSORB_DISTANCE, ref selected));
+                Assert.AreEqual(4, cps.Count, "角の中間点は、留める点が代わりになるので消える");
+                Assert.AreSame(corner, cps[selected]);
+                Assert.AreEqual(0, CableFasten.RemoveGuidesNear(cps, tape.position, corner.position, 5f, ref selected), "留める点と両端は消さない");
+
+                Assert.Less(CableFasten.SegmentDistance(cps, 1, new Vector3(1f, r, 0.1f)), CableFasten.INSERT_DISTANCE, "経路のそばは、その区間の途中に入れる");
+                Assert.Greater(CableFasten.SegmentDistance(cps, 1, new Vector3(1f, r, 0.5f)), CableFasten.INSERT_DISTANCE);
+
+                cps.Insert(3, new CableControlPoint { position = new Vector3(2f, r, 0.6f) });
+                Assert.AreEqual(0, CableFasten.RemoveGuidesNear(cps, tape.position, corner.position, CableFasten.GUIDE_ABSORB_DISTANCE, ref selected), "離れた中間点は残す");
+            }
+            finally
+            {
+                Object.DestroyImmediate(data);
+            }
+        }
+
+        [Test]
+        public void Fasten_Snap_AlignsOnlyWhenClose()
+        {
+            bool snapped;
+            // 壁：水平から 3 度なら水平にそろえ、20 度ならそのまま
+            Vector3 from = new Vector3(0f, 1f, 0f);
+            Vector3 near = from + Quaternion.AngleAxis(3f, Vector3.forward) * Vector3.right * 2f;
+            Vector3 p = CableFasten.Snap(from, Vector3.forward, near, Vector3.right, out snapped);
+            Assert.IsTrue(snapped);
+            Assert.AreEqual(1f, p.y, 1e-4f);
+            Vector3 far = from + Quaternion.AngleAxis(20f, Vector3.forward) * Vector3.right * 2f;
+            p = CableFasten.Snap(from, Vector3.forward, far, Vector3.right, out snapped);
+            Assert.IsFalse(snapped);
+            Assert.AreEqual(far, p);
+            // 床：前の区間（斜め）に対して直角に近ければ、直角にそろえる
+            Vector3 leg = new Vector3(1f, 0f, 0.3f).normalized;
+            Vector3 side = Vector3.Cross(Vector3.up, leg);
+            Vector3 target = (side * 1f + leg * 0.05f);
+            p = CableFasten.Snap(Vector3.zero, Vector3.up, target, leg, out snapped);
+            Assert.IsTrue(snapped);
+            Assert.AreEqual(0f, Vector3.Dot(p, leg), 1e-4f);
+        }
+
+        [Test]
+        public void Fasten_OnFloor_StaysNearlyStraightBetweenTapes()
+        {
+            CableData data = CreateData(new Vector3(-0.4f, 0f, 0.3f), new Vector3(4.4f, 0f, 0.3f), 9);
+            try
+            {
+                for (int i = 0; i <= 4; i++) AddFastener(data, new Vector3(i * 1f, 0f, 0f), Vector3.up);
+                data.ApplyAutoLength();
+                string message;
+                Assert.IsTrue(CablePipeline.Generate(data, out message), message);
+                Assert.IsTrue(string.IsNullOrEmpty(message) || !message.Contains("余長"), "張るのがねらいなので、余長の知らせは出さない");
+                CablePipeline.SimulateBlocking(data);
+                float worst = 0f;
+                foreach (Vector3 p in data.positions)
+                {
+                    if (p.x > 0f && p.x < 4f) worst = Mathf.Max(worst, Mathf.Abs(p.z));
+                }
+                // 余り 0.03 %・1 m 間隔なら、横へのふくらみは 1 cm ほど
+                Assert.Less(worst, 0.016f, "留めた間は、ほぼまっすぐ");
+            }
+            finally
+            {
+                Object.DestroyImmediate(data);
+            }
+        }
+
+        [Test]
+        public void Fasten_Corner_SplitsAlsoWhenNextPointIsOnAnotherSurface()
+        {
+            // 壁を水平に留めてきて、次に床をクリックして下ろす：角は壁の上で 2 か所に分かれ、先の点は下へ向く
+            CableData data = CreateData(new Vector3(0f, 0f, 0.3f), new Vector3(2.4f, 0f, 0.3f), 1);
+            try
+            {
+                var cps = data.controlPoints;
+                for (int i = 0; i <= 4; i++) AddFastener(data, new Vector3(i * 0.5f, 1f, 0f), Vector3.forward);
+                Vector3 corner = cps[5].surfacePoint;
+                Assert.IsTrue(CableFasten.SplitCorner(cps, 5, new Vector3(2f, 0f, 0.05f), Vector3.up, data.settings));
+                AddFastener(data, new Vector3(2f, 0f, 0.05f), Vector3.up);
+                Assert.AreEqual(0f, cps[5].surfacePoint.z, 1e-4f, "手前の点は壁の上");
+                Assert.AreEqual(0f, cps[6].surfacePoint.z, 1e-4f, "先の点も壁の上");
+                Assert.Less(cps[5].surfacePoint.x, corner.x - 0.01f);
+                Assert.Less(cps[6].surfacePoint.y, corner.y - 0.01f, "先の点は、角から下へ");
+                Assert.AreEqual(corner.x, cps[6].surfacePoint.x, 1e-3f);
+                List<Vector2Int> runs = CableFasten.StraightRuns(cps, data.settings.Radius);
+                Assert.AreEqual(new Vector2Int(1, 5), runs[0], "水平の列");
+            }
+            finally
+            {
+                Object.DestroyImmediate(data);
             }
         }
     }

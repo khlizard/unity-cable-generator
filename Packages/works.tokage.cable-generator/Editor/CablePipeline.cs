@@ -54,7 +54,7 @@ namespace TokageWorks
             int n = data.positions.Length;
             var pinned = new bool[n];
             for (int i = 0; i < n; i++) pinned[i] = data.IsPinned(i);
-            return new CableSimulationSolver(data.settings, data.positions, pinned, data.initialPositions);
+            return new CableSimulationSolver(data.settings, data.positions, pinned, data.initialPositions, CableFasten.Any(data.controlPoints));
         }
 
         /// <summary>止まるまで一気に解く（テストやスクリプト用）。戻り値は進めたステップ数。</summary>

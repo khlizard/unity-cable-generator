@@ -128,8 +128,8 @@ namespace TokageWorks
         public float tripleJackPitch = 0.016f;
 
         // ---------- 留める点（既存の項目の後ろに足している。留める点が無ければ何も変わらない） ----------
-        [Tooltip("留めた点と点の間の余り。0.003 で 0.3 %。「たるみ」は、留めていない所にだけ効く")]
-        public float fastenSlack = 0.003f;
+        [Tooltip("留めた点と点の間の余り。0.0003 で 0.03 %。「たるみ」は、留めていない所にだけ効く")]
+        public float fastenSlack = 0.0003f;
         [Tooltip("テープの幅 (m)。ケーブルに沿った向きの長さ")]
         public float fastenTapeWidth = 0.05f;
         [Tooltip("テープの色")]
