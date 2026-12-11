@@ -19,35 +19,37 @@ namespace TokageWorks
         {
             public string text;
             public CableConnectorType[] types;
+            // 「合う端子」のメニューでの分類（プリセットの分類と同じ言葉）
+            public string group;
         }
 
         // [ ] の中に書く名前と、それに合う端子。先頭の端子が代表（「端子を ○○ にする」で入れるもの）。
         // 平行 2P と接地 2P、まっすぐと L字は、同じ差し込み口に挿せるので 1 つにまとめる
         private static readonly Tag[] TAGS =
         {
-            new Tag { text = "RCA", types = new[] { CableConnectorType.Rca } },
-            new Tag { text = "USB-A", types = new[] { CableConnectorType.UsbA } },
-            new Tag { text = "USB-B", types = new[] { CableConnectorType.UsbB } },
-            new Tag { text = "USB-C", types = new[] { CableConnectorType.UsbC } },
-            new Tag { text = "XLR オス", types = new[] { CableConnectorType.XlrMale } },
-            new Tag { text = "XLR メス", types = new[] { CableConnectorType.XlrFemale } },
-            new Tag { text = "フォーン", types = new[] { CableConnectorType.Phone } },
-            new Tag { text = "ミニプラグ", types = new[] { CableConnectorType.MiniPhone, CableConnectorType.MiniPhoneL } },
-            new Tag { text = "電源プラグ", types = new[] { CableConnectorType.AcPlug2P, CableConnectorType.AcPlug2PE } },
-            new Tag { text = "IEC C13", types = new[] { CableConnectorType.IecC13 } },
-            new Tag { text = "IEC C14", types = new[] { CableConnectorType.IecC14 } },
-            new Tag { text = "C 型 30A", types = new[] { CableConnectorType.CType30A } },
-            new Tag { text = "DC プラグ", types = new[] { CableConnectorType.DcPlug, CableConnectorType.DcPlugL } },
-            new Tag { text = "HDMI", types = new[] { CableConnectorType.Hdmi } },
-            new Tag { text = "LAN", types = new[] { CableConnectorType.Rj45 } },
-            new Tag { text = "スピコン", types = new[] { CableConnectorType.Speakon } },
-            new Tag { text = "DMX オス", types = new[] { CableConnectorType.Xlr5Male } },
-            new Tag { text = "DMX メス", types = new[] { CableConnectorType.Xlr5Female } },
-            new Tag { text = "BNC", types = new[] { CableConnectorType.Bnc } },
-            new Tag { text = "VGA", types = new[] { CableConnectorType.Vga } },
-            new Tag { text = "DVI", types = new[] { CableConnectorType.Dvi } },
-            new Tag { text = "D-sub 25", types = new[] { CableConnectorType.DSub25 } },
-            new Tag { text = "セントロニクス", types = new[] { CableConnectorType.Centronics36 } },
+            new Tag { text = "RCA", group = "音響", types = new[] { CableConnectorType.Rca } },
+            new Tag { text = "USB-A", group = "映像・PC", types = new[] { CableConnectorType.UsbA } },
+            new Tag { text = "USB-B", group = "映像・PC", types = new[] { CableConnectorType.UsbB } },
+            new Tag { text = "USB-C", group = "映像・PC", types = new[] { CableConnectorType.UsbC } },
+            new Tag { text = "XLR オス", group = "音響", types = new[] { CableConnectorType.XlrMale } },
+            new Tag { text = "XLR メス", group = "音響", types = new[] { CableConnectorType.XlrFemale } },
+            new Tag { text = "フォーン", group = "音響", types = new[] { CableConnectorType.Phone } },
+            new Tag { text = "ミニプラグ", group = "音響", types = new[] { CableConnectorType.MiniPhone, CableConnectorType.MiniPhoneL } },
+            new Tag { text = "電源プラグ", group = "電源", types = new[] { CableConnectorType.AcPlug2P, CableConnectorType.AcPlug2PE } },
+            new Tag { text = "IEC C13", group = "電源", types = new[] { CableConnectorType.IecC13 } },
+            new Tag { text = "IEC C14", group = "電源", types = new[] { CableConnectorType.IecC14 } },
+            new Tag { text = "C 型 30A", group = "電源", types = new[] { CableConnectorType.CType30A } },
+            new Tag { text = "DC プラグ", group = "電源", types = new[] { CableConnectorType.DcPlug, CableConnectorType.DcPlugL } },
+            new Tag { text = "HDMI", group = "映像・PC", types = new[] { CableConnectorType.Hdmi } },
+            new Tag { text = "LAN", group = "映像・PC", types = new[] { CableConnectorType.Rj45 } },
+            new Tag { text = "スピコン", group = "音響", types = new[] { CableConnectorType.Speakon } },
+            new Tag { text = "DMX オス", group = "照明", types = new[] { CableConnectorType.Xlr5Male } },
+            new Tag { text = "DMX メス", group = "照明", types = new[] { CableConnectorType.Xlr5Female } },
+            new Tag { text = "BNC", group = "映像・PC", types = new[] { CableConnectorType.Bnc } },
+            new Tag { text = "VGA", group = "映像・PC", types = new[] { CableConnectorType.Vga } },
+            new Tag { text = "DVI", group = "映像・PC", types = new[] { CableConnectorType.Dvi } },
+            new Tag { text = "D-sub 25", group = "映像・PC", types = new[] { CableConnectorType.DSub25 } },
+            new Tag { text = "セントロニクス", group = "映像・PC", types = new[] { CableConnectorType.Centronics36 } },
         };
 
         /// <summary>この端子のケーブルを挿す差し込み口の、[ ] の中の名前。端子なしと登録した端子には無い（null）</summary>
@@ -154,13 +156,24 @@ namespace TokageWorks
             Quaternion rotation = Orientation(outward, upHint);
             // 名前に機材の名前を入れる（Scene ビューの札で、どの機材の差し込み口か分かるように）
             string tag = TagOf(connector);
-            string name = parent != null ? NAME + "_" + parent.name.Replace("[", "(").Replace("]", ")").Replace("/", "_") : NAME;
+            string name = parent != null ? NAME + "_" + OwnerName(parent).Replace("[", "(").Replace("]", ")").Replace("/", "_") : NAME;
             var go = new GameObject(tag != null ? name + " [" + tag + "]" : name);
             if (parent != null) go.transform.SetParent(parent, true);
             go.transform.SetPositionAndRotation(position, rotation);
             GameObjectUtility.EnsureUniqueNameForSibling(go);
             Undo.RegisterCreatedObjectUndo(go, "Create Cable Port");
             return go.transform;
+        }
+
+        /// <summary>
+        /// つなぐ先の持ち主として見せる機材の名前。クリックした物が、見えている物の部品（例：スピーカーの子の網）なら、親の名前にする。
+        /// 親に見た目が無いとき（まとめるだけのオブジェクト）は、クリックした物の名前のまま
+        /// </summary>
+        public static string OwnerName(Transform parent)
+        {
+            if (parent == null) return string.Empty;
+            Transform outer = parent.parent;
+            return outer != null && outer.GetComponent<Renderer>() != null ? outer.name : parent.name;
         }
 
         /// <summary>
@@ -187,6 +200,22 @@ namespace TokageWorks
             var names = new string[TAGS.Length];
             for (int i = 0; i < TAGS.Length; i++) names[i] = TAGS[i].text;
             return names;
+        }
+
+        /// <summary>「合う端子」のメニューの項目（「音響/RCA」のように分類を付けた名前）と、その [ ] の中の名前。分類ごとにまとめた順</summary>
+        public static void TagMenu(List<string> items, List<string> tags)
+        {
+            items.Clear();
+            tags.Clear();
+            foreach (string group in new[] { "音響", "映像・PC", "電源", "照明" })
+            {
+                foreach (Tag tag in TAGS)
+                {
+                    if (tag.group != group) continue;
+                    items.Add(group + "/" + tag.text);
+                    tags.Add(tag.text);
+                }
+            }
         }
 
         /// <summary>[ ] の中の名前から、代表の端子（作るときに渡すもの）。無ければ None</summary>
@@ -280,6 +309,13 @@ namespace TokageWorks
             return Rename(port, string.IsNullOrEmpty(tag) ? name : name + " [" + tag + "]");
         }
 
+        /// <summary>つなぐ先を消す（Undo で戻せる）。つないであるケーブルは形を保ったまま残り、つなぐ先が見つからない状態になる</summary>
+        public static void Delete(Transform port)
+        {
+            if (port == null) return;
+            Undo.DestroyObjectImmediate(port.gameObject);
+        }
+
         /// <summary>階層のパス path のつなぐ先を使っている、シーンの保存済みのケーブル</summary>
         public static List<GameObject> CablesUsing(string path)
         {
@@ -292,6 +328,35 @@ namespace TokageWorks
                 if (asset.fromPath == path || asset.toPath == path) found.Add(filter.gameObject);
             }
             return found;
+        }
+
+        /// <summary>
+        /// つなぐ先につないである保存済みのケーブルのうち、その端の端子が、つなぐ先に合う端子と違うもの。
+        /// 合う端子が決まっていなければ空。登録した端子（Custom）は調べない（ケーブル生成ウィンドウの知らせと同じ）。
+        /// </summary>
+        public static List<GameObject> MismatchedCables(Transform port)
+        {
+            var names = new List<GameObject>();
+            if (port == null) return names;
+            string path = CableAutoRouter.GetPath(port);
+            if (string.IsNullOrEmpty(path)) return names;
+            foreach (MeshFilter filter in Object.FindObjectsOfType<MeshFilter>(true))
+            {
+                CableData asset;
+                if (!CableAssetBaker.TryFindAsset(filter.gameObject, out asset) || asset.settings == null) continue;
+                bool wrong = false;
+                for (int end = 0; end < 2 && !wrong; end++)
+                {
+                    bool isStart = end == 0;
+                    if ((isStart ? asset.fromPath : asset.toPath) != path) continue;
+                    CableConnectorType connector = asset.settings.ResolvedConnector(isStart);
+                    CableConnectorType expected;
+                    string label;
+                    wrong = connector != CableConnectorType.Custom && Mismatch(port, connector, out expected, out label);
+                }
+                if (wrong) names.Add(filter.gameObject);
+            }
+            return names;
         }
 
         /// <summary>

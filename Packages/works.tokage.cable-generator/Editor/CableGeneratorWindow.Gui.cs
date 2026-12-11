@@ -47,6 +47,10 @@ namespace TokageWorks
             }
 
             DrawHeader();
+            if (CableCustomizeWindow.IsPlacing)
+            {
+                EditorGUILayout.HelpBox("「Ports and Custom Connectors」のウィンドウで、つなぐ先を作っている最中です。終えるまで、Scene ビューのクリックはつなぐ先を作ります。", MessageType.Info);
+            }
             scroll = EditorGUILayout.BeginScrollView(scroll);
             DrawType();
             DrawEnds();
@@ -276,6 +280,12 @@ namespace TokageWorks
             // 「カール」の欄も詳細だけなので、同じようにここに書く
             if (!detailed && typeSettings.coil) ends += "\nカールしたケーブル";
             EditorGUILayout.LabelField(" ", ends, EditorStyles.wordWrappedMiniLabel);
+            // 新しいケーブルは、前に使ったプリセットのまま始点のクリック待ちで始まる。違う種類を作る人が、先にここを見るように書く
+            if (handles.mode == CableSceneHandles.Mode.PlaceStart && working.controlPoints.Count == 0)
+            {
+                EditorGUILayout.LabelField(" ", "ほかの種類のケーブルを作るときは、始点を置く前に上で選びます（置いたあとでも変えられます）。",
+                    EditorStyles.wordWrappedMiniLabel);
+            }
 
             // かんたんでは長さはいつも自動。自動を切った古いケーブルを開いたときだけ、全長の欄が出る
             if (detailed) Field("autoLength", "長さを自動で決める", Change.Shape);
@@ -800,6 +810,7 @@ namespace TokageWorks
             bool swap = none && portTypes.Contains(isStart ? s.endConnector : s.startConnector);
             string text = $"このつなぐ先は {label} 用です。" + (none ? "この端には端子が付いていません。" : $"いまの端子は {CableConnectorBuilder.DisplayName(connector)} です。");
             if (swap) text += "端子の付いた端をつなぐなら、下の「始点と終点を入れ替える」を押します。";
+            else text += $"右のボタンで、この端の端子が {CableConnectorBuilder.DisplayName(expected)} になります。";
             using (new EditorGUILayout.HorizontalScope())
             {
                 EditorGUILayout.HelpBox(text, MessageType.Info);

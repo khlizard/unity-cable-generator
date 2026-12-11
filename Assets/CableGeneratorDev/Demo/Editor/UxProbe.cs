@@ -37,6 +37,20 @@ namespace TokageWorks
         private const int MAIN_WIDTH = 1440;
         private const int MAIN_HEIGHT = 960;
         private static readonly Rect TOOL_WINDOW = new Rect(1500f, 60f, 440f, 900f);
+        // カスタマイズのウィンドウを使う課題では、ツールの窓が 2 つ並ぶ。画像の幅を 2000 画素未満に保つため、本体の窓を狭くする
+        private const int MAIN_WIDTH_NARROW = 1000;
+        private const int FIRST_CUSTOMIZE_TASK = 12;
+        // 窓を出す画面の左上（画素）。2 枚目のモニターに出すときは、Unity を起動する前に環境変数 UX_ORIGIN_X・UX_ORIGIN_Y で決める
+        private static int OriginX => ReadInt("UX_ORIGIN_X");
+        private static int OriginY => ReadInt("UX_ORIGIN_Y");
+
+        private static int ReadInt(string variable)
+        {
+            int value;
+            return int.TryParse(Environment.GetEnvironmentVariable(variable), out value) ? value : 0;
+        }
+
+        private static int MainWidth => task >= FIRST_CUSTOMIZE_TASK ? MAIN_WIDTH_NARROW : MAIN_WIDTH;
 
         [Serializable]
         private class Command
@@ -91,7 +105,9 @@ namespace TokageWorks
 
         // 直前の画像の中での、Scene ビューとウィンドウの位置（画素）
         private static Rect sceneRegion;
-        private static Rect toolRegion;
+        // ツールの窓（ケーブル生成、カスタマイズ）と、画像の中でのその位置
+        private static readonly List<EditorWindow> toolWindows = new List<EditorWindow>();
+        private static readonly List<Rect> toolRegions = new List<Rect>();
         // 最後にクリックした位置（画像の座標）。次の画像に印を付ける
         private static Vector2 lastClick = new Vector2(-1f, -1f);
         // 最後にクリックした窓（文字を送る先）
@@ -225,6 +241,12 @@ namespace TokageWorks
                 return Shot(new Result { message = "課題 " + task + " の始まりの状態にしました。" });
             }
             if (cmd == "status") return new Result { message = RunMainValue(Status) };
+            // スクリプトを書き換えたあと、Unity を前面に出さずに読み直させる（Unity は、前面に来るまでファイルの変更を見ない）
+            if (cmd == "refresh")
+            {
+                RunMain(() => AssetDatabase.Refresh(), true);
+                return new Result { message = "読み直しを始めました。スクリプトが変わっていれば、コンパイルのあと受け口が入れ替わります。" };
+            }
             // マニュアル用の写真を撮るとき：直前のクリックの赤い十字を消して撮る
             if (cmd == "nomark")
             {
@@ -503,6 +525,39 @@ namespace TokageWorks
             return windows.Length > 0 ? windows[0] : null;
         }
 
+        private static CableCustomizeWindow FindCustomize()
+        {
+            CableCustomizeWindow[] windows = Resources.FindObjectsOfTypeAll<CableCustomizeWindow>();
+            return windows.Length > 0 ? windows[0] : null;
+        }
+
+        /// <summary>開いているツールの窓を、画像に並べる順に集める。カスタマイズのウィンドウは、開いた所から決まった位置へ動かす</summary>
+        private static List<EditorWindow> FindTools()
+        {
+            var found = new List<EditorWindow>();
+            CableGeneratorWindow tool = FindTool();
+            if (tool != null) found.Add(tool);
+            CableCustomizeWindow customize = FindCustomize();
+            if (customize != null)
+            {
+                Rect wanted = ToolRect(1);
+                if ((customize.position.position - wanted.position).sqrMagnitude > 1f || (customize.position.size - wanted.size).sqrMagnitude > 1f)
+                {
+                    customize.position = wanted;
+                    customize.Repaint();
+                }
+                found.Add(customize);
+            }
+            return found;
+        }
+
+        /// <summary>index 番目のツールの窓を置く位置（Unity のポイント単位）。本体の窓の右に、左から並べる</summary>
+        private static Rect ToolRect(int index)
+        {
+            float x = OriginX + MainWidth + 60f + index * (TOOL_WINDOW.width + 10f);
+            return new Rect(x / pixelsPerPoint, (OriginY + TOOL_WINDOW.y) / pixelsPerPoint, TOOL_WINDOW.width / pixelsPerPoint, TOOL_WINDOW.height / pixelsPerPoint);
+        }
+
         private static Color32[] Grab(EditorWindow window, out int width, out int height)
         {
             const BindingFlags FLAGS = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
@@ -534,21 +589,38 @@ namespace TokageWorks
         {
             pixelsPerPoint = EditorGUIUtility.pixelsPerPoint;
             SceneView scene = GetSceneView();
-            CableGeneratorWindow tool = FindTool();
-            int sw, sh, tw = 0, th = 0;
+            List<EditorWindow> tools = FindTools();
+            int sw, sh;
             Color32[] scenePixels = Grab(scene, out sw, out sh);
-            Color32[] toolPixels = tool != null ? Grab(tool, out tw, out th) : null;
-
-            int width = sw + (tool != null ? GAP + tw : 0);
-            int height = Mathf.Max(sh, th);
+            var toolPixels = new List<Color32[]>();
+            var toolSizes = new List<Vector2Int>();
+            int width = sw;
+            int height = sh;
+            foreach (EditorWindow tool in tools)
+            {
+                int tw, th;
+                toolPixels.Add(Grab(tool, out tw, out th));
+                toolSizes.Add(new Vector2Int(tw, th));
+                width += GAP + tw;
+                height = Mathf.Max(height, th);
+            }
             var canvas = new Color32[width * height];
             var background = new Color32(20, 20, 20, 255);
             for (int i = 0; i < canvas.Length; i++) canvas[i] = background;
 
             Blit(scenePixels, sw, sh, canvas, width, height, 0);
-            if (tool != null) Blit(toolPixels, tw, th, canvas, width, height, sw + GAP);
             sceneRegion = new Rect(0, 0, sw, sh);
-            toolRegion = tool != null ? new Rect(sw + GAP, 0, tw, th) : new Rect(-1, -1, 0, 0);
+            toolWindows.Clear();
+            toolRegions.Clear();
+            int offset = sw;
+            for (int i = 0; i < tools.Count; i++)
+            {
+                offset += GAP;
+                Blit(toolPixels[i], toolSizes[i].x, toolSizes[i].y, canvas, width, height, offset);
+                toolWindows.Add(tools[i]);
+                toolRegions.Add(new Rect(offset, 0, toolSizes[i].x, toolSizes[i].y));
+                offset += toolSizes[i].x;
+            }
 
             if (lastClick.x >= 0f) DrawCross(canvas, width, height, Mathf.RoundToInt(lastClick.x), Mathf.RoundToInt(lastClick.y));
 
@@ -595,10 +667,11 @@ namespace TokageWorks
         /// <summary>画像の座標から、送り先の窓と、その窓の中の位置を求める</summary>
         private static EditorWindow Target(Vector2 point, out Vector2 local)
         {
-            if (toolRegion.Contains(point))
+            for (int i = 0; i < toolRegions.Count; i++)
             {
-                local = (point - toolRegion.position) / pixelsPerPoint;
-                return FindTool();
+                if (!toolRegions[i].Contains(point) || toolWindows[i] == null) continue;
+                local = (point - toolRegions[i].position) / pixelsPerPoint;
+                return toolWindows[i];
             }
             if (sceneRegion.Contains(point))
             {
@@ -712,8 +785,7 @@ namespace TokageWorks
         private static void WaitIdle()
         {
             // 計算は EditorApplication.update で進むので、ここでは待てない。画面を撮る前に描き直すだけにする
-            CableGeneratorWindow tool = FindTool();
-            if (tool != null) tool.Repaint();
+            foreach (EditorWindow tool in FindTools()) tool.Repaint();
             GetSceneView().Repaint();
         }
 
@@ -725,9 +797,15 @@ namespace TokageWorks
             pixelsPerPoint = EditorGUIUtility.pixelsPerPoint;
             // 前面には出さない
             ShowWindow(mainWindow, SW_SHOWNOACTIVATE);
-            SetWindowPos(mainWindow, IntPtr.Zero, 0, 0, MAIN_WIDTH, MAIN_HEIGHT, SWP_NOZORDER | SWP_NOACTIVATE);
+            task = number;
+            SetWindowPos(mainWindow, IntPtr.Zero, OriginX, OriginY, MainWidth, MAIN_HEIGHT, SWP_NOZORDER | SWP_NOACTIVATE);
 
             foreach (CableGeneratorWindow window in Resources.FindObjectsOfTypeAll<CableGeneratorWindow>()) window.Close();
+            // カスタマイズのウィンドウも閉じ、覚えているタブと「合う端子」、前の課題で登録した端子を消す
+            foreach (CableCustomizeWindow window in Resources.FindObjectsOfTypeAll<CableCustomizeWindow>()) window.Close();
+            EditorPrefs.DeleteKey("TokageWorks.CableCustomize.Tab");
+            EditorPrefs.DeleteKey("TokageWorks.CableCustomize.Tag");
+            if (AssetDatabase.IsValidFolder(CablePaths.CustomConnectorFolder)) AssetDatabase.DeleteAsset(CablePaths.CustomConnectorFolder);
             // 前の課題で「詳細」にしたままにならないよう、「かんたん」から始める
             EditorPrefs.SetBool("TokageWorks.CableGenerator.Detailed", false);
             // 前の課題で変えた留め具と間隔も、はじめの値に戻す
@@ -757,7 +835,7 @@ namespace TokageWorks
             }
             // 見本の機材のつなぐ先に、合う端子を書く（違う端子をつないだときの知らせを試す）。シーンは保存しないので、開き直すと戻る。
             // つないだケーブルを先に作る課題（3・10）では、ケーブルが名前で覚えているので変えない
-            if (number != 3 && number != 10)
+            if (number != 3 && number != 10 && number != 13)
             {
                 foreach (GameObject root in EditorSceneManager.GetActiveScene().GetRootGameObjects())
                 {
@@ -809,6 +887,16 @@ namespace TokageWorks
                     // つなぐ先の無い機材（スピーカー）に、つなぐ先を作ってつなぐ：机の上のミキサーと、床のスピーカーが両方見える所から
                     view.LookAtDirect(new Vector3(0.55f, 0.50f, 0.10f), Quaternion.Euler(24f, 200f, 0f), 1.55f);
                     break;
+                case 13:
+                    // スピーカーのつなぐ先に、ケーブルをつないだあとで名前と合う端子を付ける
+                    BuildSpeakerCable();
+                    view.LookAtDirect(new Vector3(0.55f, 0.50f, 0.10f), Quaternion.Euler(24f, 200f, 0f), 1.55f);
+                    break;
+                case 14:
+                    // 登録した端子のタブを、進行役が目で確かめる（メッシュを入れた定義を用意して開く）
+                    BuildSampleConnector();
+                    view.LookAtDirect(new Vector3(0.55f, 0.50f, 0.10f), Quaternion.Euler(24f, 200f, 0f), 1.55f);
+                    break;
                 case 11:
                     // 壁に沿ってケーブルを這わせる：床と、奥の壁の広い所が見える所から
                     view.LookAtDirect(new Vector3(2.40f, 0.75f, -1.10f), Quaternion.Euler(18f, 190f, 0f), 1.90f);
@@ -823,11 +911,52 @@ namespace TokageWorks
             CableGeneratorWindow tool = FindTool();
             if (tool != null)
             {
-                tool.position = new Rect(TOOL_WINDOW.x / pixelsPerPoint, TOOL_WINDOW.y / pixelsPerPoint,
-                    TOOL_WINDOW.width / pixelsPerPoint, TOOL_WINDOW.height / pixelsPerPoint);
+                tool.position = ToolRect(0);
                 tool.Repaint();
             }
+            if (number == 14) CableCustomizeWindow.OpenConnectors(CableCustomizeWindow.FindDefinitions().Count > 0 ? CableCustomizeWindow.FindDefinitions()[0] : null);
             view.Repaint();
+        }
+
+        /// <summary>スピーカーの背面につなぐ先を作り、ミキサーからフォーンのケーブルをつないでおく（課題 13）</summary>
+        private static void BuildSpeakerCable()
+        {
+            GameObject speaker = GameObject.Find("Speaker");
+            if (speaker == null) throw new Exception("スピーカーがありません。");
+            Bounds bounds = speaker.GetComponent<Renderer>().bounds;
+            // カメラのある側（+Z）の面の、上のほう
+            Vector3 point = new Vector3(bounds.center.x, bounds.center.y + bounds.extents.y * 0.4f, bounds.max.z);
+            Transform port = CablePort.Create(speaker.transform, point, Vector3.forward, CableConnectorType.None);
+            var list = new[]
+            {
+                new CableConnection
+                {
+                    name = "Cable_Speaker",
+                    fromPath = DemoSceneBuilder.MIXER + "/" + DemoSceneBuilder.PORT_MIXER_IN,
+                    toPath = CableAutoRouter.GetPath(port),
+                    preset = "フォーンケーブル",
+                    slack = 0.25f,
+                    seed = 5,
+                },
+            };
+            string log = CableAutoRouter.ConnectAll(list, CableAssetBaker.DEFAULT_FOLDER, null, true);
+            if (log.Contains("失敗")) throw new Exception("ケーブルを用意できません: " + log);
+            Selection.activeObject = null;
+        }
+
+        /// <summary>メッシュを入れた端子の定義を 1 つ作っておく（課題 14）</summary>
+        private static void BuildSampleConnector()
+        {
+            CableConnectorDefinition definition = CableCustomizeWindow.CreateDefinition();
+            definition.displayName = "見本の端子";
+            definition.mesh = Resources.GetBuiltinResource<Mesh>("Cylinder.fbx");
+            definition.meshScale = 0.02f;
+            definition.forwardAxis = CableConnectorAxis.PlusY;
+            definition.upAxis = CableConnectorAxis.PlusZ;
+            definition.cableEntry = new Vector3(0f, -1f, 0f);
+            definition.seatLength = 30f;
+            EditorUtility.SetDirty(definition);
+            AssetDatabase.SaveAssets();
         }
 
         /// <summary>つなぐ先を指定した RCA ケーブルと電源ケーブルを作っておく（課題 3）</summary>
@@ -913,6 +1042,34 @@ namespace TokageWorks
                     " from=" + data.fromPath + " to=" + data.toPath);
             }
             text.AppendLine("savedCount=" + count);
+
+            // つなぐ先（名前が Port で始まる空のオブジェクト）。作った場所と向き、名前、つないであるケーブルの数
+            List<Transform> ports = CablePort.FindInScene();
+            foreach (Transform port in ports)
+            {
+                string portPath = CableAutoRouter.GetPath(port);
+                text.AppendLine("customPort " + portPath + " parent=" + (port.parent != null ? port.parent.name : "(none)") +
+                    " tag=[" + CablePort.TagText(port.name) + "] pos=" + port.position.ToString("F3") +
+                    " forward=" + port.forward.ToString("F2") + " up=" + port.up.ToString("F2") +
+                    " cables=" + CablePort.CablesUsing(portPath).Count);
+            }
+            text.AppendLine("portCount=" + ports.Count);
+            foreach (CableConnectorDefinition definition in CableCustomizeWindow.FindDefinitions())
+            {
+                text.AppendLine("definition " + AssetDatabase.GetAssetPath(definition) + " label=" + definition.Label + " usable=" + definition.IsUsable +
+                    " mesh=" + (definition.mesh != null ? definition.mesh.name : "(none)") + " scale=" + definition.meshScale.ToString("F3") +
+                    " forward=" + definition.forwardAxis + " up=" + definition.upAxis + " seat=" + definition.seatLength.ToString("F1"));
+            }
+            CableCustomizeWindow customize = FindCustomize();
+            if (customize != null)
+            {
+                const BindingFlags CUSTOMIZE_FLAGS = BindingFlags.Instance | BindingFlags.NonPublic;
+                Type type = typeof(CableCustomizeWindow);
+                var selectedPort = type.GetField("selectedPort", CUSTOMIZE_FLAGS).GetValue(customize) as Transform;
+                text.AppendLine("customize tab=" + type.GetField("tab", CUSTOMIZE_FLAGS).GetValue(customize) +
+                    " placing=" + CableCustomizeWindow.IsPlacing + " newTag=[" + type.GetField("newTag", CUSTOMIZE_FLAGS).GetValue(customize) + "]" +
+                    " selectedPort=" + (selectedPort != null ? selectedPort.name : "(none)"));
+            }
 
             CableGeneratorWindow tool = FindTool();
             if (tool != null)

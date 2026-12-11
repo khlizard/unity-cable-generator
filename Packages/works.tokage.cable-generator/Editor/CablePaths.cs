@@ -52,6 +52,8 @@ namespace TokageWorks
         public static string GeneratedCableMaterialPath(CableColor color) => WritableRoot + "/Materials/" + CableMaterialName(color) + ".mat";
         public static string ConnectorFolder => Root + "/Connectors";
         public static string GeneratedConnectorFolder => WritableRoot + "/Connectors";
+        // 自分で登録した端子の定義（CableConnectorDefinition）を作る、はじめの場所。ツールのフォルダの外に置く（更新で消えないように）
+        public static string CustomConnectorFolder => FALLBACK_WRITABLE_ROOT + "/CustomConnectors";
 
         // 同梱の小物（電源タップ、ケーブルリール）。プレハブと Standard のマテリアルはツールのフォルダの中、
         // ほかの種類のマテリアルはケーブルと同じく外に作る

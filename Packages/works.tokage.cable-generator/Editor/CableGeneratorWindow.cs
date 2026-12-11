@@ -84,6 +84,17 @@ namespace TokageWorks
             window.Show();
         }
 
+        /// <summary>保存したケーブルを、一覧の「編集」と同じに開く（カスタマイズのウィンドウの「編集する」から呼ぶ）</summary>
+        public static void OpenAndEdit(GameObject cable)
+        {
+            if (cable == null) return;
+            Open();
+            var window = GetWindow<CableGeneratorWindow>();
+            Selection.activeGameObject = cable;
+            window.LoadSelected(cable);
+            window.Repaint();
+        }
+
         // ---------- ライフサイクル ----------
 
         // 開いているウィンドウ（Scene ビューの表示が、編集中のケーブルの今の形を知るため）

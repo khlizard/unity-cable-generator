@@ -202,8 +202,8 @@ namespace TokageWorks
         {
             using (new EditorGUILayout.HorizontalScope())
             {
-                EditorGUILayout.PrefixLabel(new GUIContent("カスタマイズ", "自分の機材に差し込み口（つなぐ先）を作る、自分のメッシュを端子として登録する。別のウィンドウで行う"));
-                if (GUILayout.Button(new GUIContent("差し込み口・登録した端子を作る", "カスタマイズのウィンドウを開く（Tools > TokageWorks > Ports and Custom Connectors）"), EditorStyles.miniButton))
+                EditorGUILayout.PrefixLabel(new GUIContent("カスタマイズ", "自分の機材につなぐ先（差し込み口）を作る、自分のメッシュを端子として登録する。別のウィンドウで行う"));
+                if (GUILayout.Button(new GUIContent("つなぐ先・登録した端子を作る", "カスタマイズのウィンドウを開く（Tools > TokageWorks > Ports and Custom Connectors）"), EditorStyles.miniButton))
                 {
                     CableCustomizeWindow.Open();
                     GUIUtility.ExitGUI();

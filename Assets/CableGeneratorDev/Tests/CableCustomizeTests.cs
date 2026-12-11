@@ -131,9 +131,27 @@ namespace TokageWorks.Tests
                 string label;
                 Assert.IsTrue(CablePort.Mismatch(portA, CableConnectorType.Rca, out expected, out label));
 
+                // つないであるケーブルの端子が合う端子と違えば、名前で知らせる（端子の形は変えない）
+                List<GameObject> wrong = CablePort.MismatchedCables(portA);
+                Assert.AreEqual(1, wrong.Count, "HDMI のつなぐ先に、端子の違うケーブルがつないであるのに知らせない");
+                Assert.AreEqual(cableA, wrong[0]);
+                Assert.AreEqual(0, CablePort.MismatchedCables(portB).Count, "合う端子を決めていないつなぐ先で知らせた");
+                StringAssert.Contains("合う端子を「HDMI」にしました", CableCustomizeWindow.TagChangedText("HDMI", 1, 1));
+                StringAssert.Contains("端子の違うケーブルが 1 本あります", CableCustomizeWindow.TagChangedText("HDMI", 1, 1));
+                StringAssert.Contains("どのケーブルの端子も合っています", CableCustomizeWindow.TagChangedText("HDMI", 1, 0));
+                StringAssert.DoesNotContain("名前を", CableCustomizeWindow.TagChangedText(null, 1, 0));
+
+                // メニューの項目は、書ける名前を 1 つも落とさず、分類を付けて出す
+                var items = new List<string>();
+                var tags = new List<string>();
+                CablePort.TagMenu(items, tags);
+                CollectionAssert.AreEquivalent(CablePort.TagNames(), tags);
+                Assert.AreEqual("音響/RCA", items[tags.IndexOf("RCA")]);
+
                 // 合う端子を外す
                 Assert.AreEqual(1, CablePort.SetExpected(portA, null));
                 Assert.AreEqual("Port_Power", portA.name);
+                Assert.AreEqual(0, CablePort.MismatchedCables(portA).Count);
                 Assert.AreEqual(portA, CableAutoRouter.FindByPath(assetA.fromPath));
 
                 // 同じ親の下で、名前が重ならない
@@ -208,6 +226,93 @@ namespace TokageWorks.Tests
                 EditorPrefs.SetInt("TokageWorks.CableCustomize.Tab", keepTab);
                 if (window != null) Object.DestroyImmediate(window);
                 Object.DestroyImmediate(device);
+            }
+        }
+
+        [Test]
+        public void Port_Name_UsesTheEquipment_WhenAPartIsClicked()
+        {
+            var speaker = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var grille = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var group = new GameObject("Booth");
+            var mixer = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            try
+            {
+                speaker.name = "NameSpeaker";
+                grille.name = "Grille";
+                grille.transform.SetParent(speaker.transform, false);
+                mixer.name = "NameMixer";
+                mixer.transform.SetParent(group.transform, false);
+                Transform onPart = CablePort.Create(grille.transform, Vector3.zero, Vector3.forward, CableConnectorType.None);
+                Assert.AreEqual("Port_NameSpeaker", onPart.name, "部品をクリックしても、名前は機材の名前にする");
+                Assert.AreEqual(grille.transform, onPart.parent, "親は、クリックした物のまま（ケーブル生成ウィンドウが見つけられる所）");
+                Transform inGroup = CablePort.Create(mixer.transform, Vector3.zero, Vector3.forward, CableConnectorType.None);
+                Assert.AreEqual("Port_NameMixer", inGroup.name, "まとめるだけの親の名前は使わない");
+            }
+            finally
+            {
+                Object.DestroyImmediate(speaker);
+                Object.DestroyImmediate(group);
+            }
+        }
+
+        [Test]
+        public void Port_Delete_LeavesTheCable_AndIsListedNoMore()
+        {
+            var device = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            try
+            {
+                device.name = "DeleteMixer";
+                device.transform.position = new Vector3(110f, 1f, 110f);
+                Transform port = CablePort.Create(device.transform, new Vector3(110f, 1f, 110.5f), Vector3.forward, CableConnectorType.None);
+                Transform keep = CablePort.Create(device.transform, new Vector3(110.2f, 1f, 110.5f), Vector3.forward, CableConnectorType.None);
+                CablePort.Delete(port);
+                Assert.IsTrue(port == null, "消したつなぐ先が残っている");
+                List<Transform> found = CablePort.FindInScene();
+                Assert.Contains(keep, found);
+                Assert.AreEqual(1, device.transform.childCount);
+                CablePort.Delete(null);
+            }
+            finally
+            {
+                Object.DestroyImmediate(device);
+            }
+        }
+
+        [Test]
+        public void Window_DescribeUsers_NamesUpToThree()
+        {
+            var made = new List<GameObject>();
+            try
+            {
+                Assert.AreEqual("なし", CableCustomizeWindow.DescribeUsers(made));
+                Assert.AreEqual("なし", CableCustomizeWindow.DescribeUsers(null));
+                for (int i = 1; i <= 5; i++) made.Add(new GameObject("Cable" + i));
+                Assert.AreEqual("Cable1、Cable2", CableCustomizeWindow.DescribeUsers(made.GetRange(0, 2)));
+                Assert.AreEqual("Cable1、Cable2、Cable3、ほか 2 本", CableCustomizeWindow.DescribeUsers(made));
+            }
+            finally
+            {
+                foreach (GameObject go in made) Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void Window_Definition_DefaultPlace_IsOutsideThePackage()
+        {
+            Assert.IsTrue(CablePaths.CustomConnectorFolder.StartsWith("Assets/"), "更新で消えないよう、パッケージの外に作る");
+            Assert.AreNotEqual(CablePaths.GeneratedConnectorFolder, CablePaths.CustomConnectorFolder, "ツールが作るテクスチャの場所と分ける");
+            // フォルダが無くても作れる
+            string folder = TEMP_FOLDER + "/Deep/Folder";
+            try
+            {
+                CableConnectorDefinition made = CableCustomizeWindow.CreateDefinition(folder + "/Plug.asset");
+                Assert.IsNotNull(made);
+                Assert.AreEqual(folder + "/Plug.asset", AssetDatabase.GetAssetPath(made));
+            }
+            finally
+            {
+                AssetDatabase.DeleteAsset(TEMP_FOLDER);
             }
         }
 
