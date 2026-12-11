@@ -607,8 +607,29 @@ namespace TokageWorks
             Handles.DrawLine(hoverPoint, hoverPoint + hoverNormal * r * 2f, 2f);
             Handles.color = UP_COLOR;
             Handles.DrawLine(hoverPoint, hoverPoint + rotation * Vector3.up * r * 1.6f, 3f);
-            Handles.Label(hoverPoint + hoverNormal * r * 2.2f, hoverOwner != null ? $"{CablePort.OwnerName(hoverOwner)} に作る" : string.Empty);
+            if (hoverOwner == null) return;
+            // 札は、丸に重ならないよう右上へずらし、暗い機材の上でも読めるよう地を付ける（GUILayout は使わない）
+            string owner = CablePort.OwnerName(hoverOwner);
+            var content = new GUIContent(owner + " に作る");
+            Vector2 at = HandleUtility.WorldToGUIPoint(hoverPoint);
+            if (hoverLabelStyle == null)
+                hoverLabelStyle = new GUIStyle(EditorStyles.helpBox) { wordWrap = false, fontSize = 12, clipping = TextClipping.Overflow, padding = new RectOffset(7, 7, 4, 4) };
+            // CalcSize は日本語の字の幅を数えないことがある（Scene ビューで地が短くなった）。全角の字は字の大きさで数える
+            int wide = 0;
+            var narrow = new System.Text.StringBuilder();
+            foreach (char c in content.text)
+            {
+                if (c > 0x7f) wide++;
+                else narrow.Append(c);
+            }
+            Vector2 size = hoverLabelStyle.CalcSize(new GUIContent(narrow.ToString()));
+            size.x += wide * hoverLabelStyle.fontSize;
+            Handles.BeginGUI();
+            GUI.Label(new Rect(at.x + 16f, at.y - size.y - 18f, size.x + 4f, size.y), content, hoverLabelStyle);
+            Handles.EndGUI();
         }
+
+        private static GUIStyle hoverLabelStyle;
 
         /// <summary>
         /// owner（クリックした Collider の持ち主）の子に、差し込み口を作って選ぶ。viewForward は Scene ビューのカメラの向き
