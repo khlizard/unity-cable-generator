@@ -1374,10 +1374,11 @@ nav.toc ol.subs a.active { color: var(--fg); font-weight: 700; }
 <section id="custom" class="chapter">
 <header class="ch-head"><span class="ch-num" aria-hidden="true">8</span><div><h2><span class="vh">8. </span>自分で用意する<small>ユーザーカスタマイズ</small></h2><p class="ch-lead">自分の機材に差し込み口を作る、マテリアルを替える。</p></div></header>
 <p>同梱のもののほかに、自分の機材に差し込み口（つなぐ先）を作ったり、マテリアルを替えたりできます。</p>
+<p>差し込み口は、ケーブル生成とは別の<b>差し込み口ウィンドウ</b>（<code>Tools &gt; TokageWorks &gt; Cable Ports</code>）で作ります。ケーブル生成ウィンドウの最初の画面からも開けます。</p>
 <div class="table-wrap"><table>
   <thead><tr><th>したいこと</th><th>方法</th><th>説明</th></tr></thead>
   <tbody>
-    <tr><td>自分の機材に差し込み口を作る</td><td>機材の子に、空の GameObject を置く</td><td class="r"><a href="#custom-port">下</a></td></tr>
+    <tr><td>自分の機材に差し込み口を作る</td><td>差し込み口ウィンドウで、機材の面をクリックする</td><td class="r"><a href="#custom-port">下</a></td></tr>
     <tr><td>差し込み口の付いた小物を、何度も置けるようにする</td><td>差し込み口ごとプレハブにする</td><td class="r"><a href="#custom-prefab">下</a></td></tr>
     <tr><td>ケーブルや端子の色・質感を変える</td><td>自分のマテリアルを入れる</td><td class="r"><a href="#custom-material">下</a></td></tr>
     <tr><td>たくさんの配線をまとめて作る</td><td>スクリプトから作る</td><td class="r"><a href="#script">9 章</a></td></tr>
@@ -1386,21 +1387,26 @@ nav.toc ol.subs a.active { color: var(--fg); font-weight: 700; }
 </table></div>
 
 <h3 id="custom-port">自分の機材に差し込み口（つなぐ先）を作る</h3>
-<p>ミキサーやスピーカーなど自分の機材にも、同梱の電源タップと同じ「つなぐ先」を付けられます。つなぐ先は、<b>機材の子に置いた空の GameObject</b> です。特別なコンポーネントは要りません。</p>
-<pre class="tree" aria-label="つなぐ先を付けた機材のヒエラルキー">Mixer              <span class="c">← 機材（親）</span>
-  Body             <span class="c">← 見た目のメッシュと Collider</span>
-  Port_Power       <span class="c">← つなぐ先：空の GameObject（Transform だけ、子なし）</span>
-  Port_MasterL
-  Port_MasterR</pre>
+<!-- 案 A（差し込み口ウィンドウ）の仕様に合わせて、実装より先に書いた。ウィンドウとボタンの名前が決まったら合わせる -->
+<p>ミキサーやスピーカーなど自分の機材にも、同梱の電源タップと同じ「つなぐ先」を付けられます。差し込み口は、ケーブル生成とは別の<b>差し込み口ウィンドウ</b>で、機材の面をクリックして作ります。</p>
 <ol class="steps">
-  <li><b>空の GameObject を作る</b>：Hierarchy で機材を右クリックし、<code>Create Empty</code> を選ぶ。機材の子にできる。名前は <code>Port_Power</code> のように、何の口かわかる名前にする（<code>Port_</code> で始めるのは決まりではなく、見分けやすくするため）。</li>
-  <li><b>位置を合わせる</b>：差し込み口の穴の入口の中心、つまり<b>端子が機材の面に当たる点</b>に置く。</li>
-  <li><b>向きを合わせる</b>：Scene ビューのツールハンドルを <code>Local</code> にして回し、<b>青い矢印（+Z）を機材の外へ</b>（ケーブルが出ていく向き）、<b>緑の矢印（+Y）を端子の上</b>へ向ける。</li>
-  <li><b>確かめる</b>：ケーブルを作り、その差し込み口の近くをクリックして端を置く。ウィンドウの下に「始点を「Port_Power」につなぎました。」と出れば、つながっている。</li>
+  <li><b>ウィンドウを開く</b>：Unity のメニューから <code>Tools &gt; TokageWorks &gt; Cable Ports</code> を選ぶ。</li>
+  <li><b>作る</b>：「Scene でクリックして作る」を押し、Scene ビューで機材の差し込み口の所をクリックする。クリックした物の子に <code>Port_1</code> ができる。続けてクリックすると <code>Port_2</code>、<code>Port_3</code>…と増える（<kbd>Esc</kbd> でやめる）。</li>
+  <li><b>名前を付ける</b>：ウィンドウの一覧で、<code>Port_Power</code> のように何の口かわかる名前に変える（任意）。</li>
+  <li><b>端子の上を合わせる</b>（四角い端子のときだけ）：一覧で選ぶと Scene ビューに黄色い回転の輪が出る。回して、端子の上（+Y）を差し込み口の上に合わせる。</li>
+  <li><b>確かめる</b>：ケーブル生成ウィンドウでケーブルを作り、その差し込み口の近くをクリックして端を置く。ウィンドウの下に「始点を「Port_Power」につなぎました。」と出れば、つながっている。</li>
 </ol>
+<p>作られる差し込み口の向きは、クリックした面で決まります。</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>クリックした面</th><th>+Z（ケーブルが出ていく向き）</th><th>+Y（端子の上）</th></tr></thead>
+  <tbody>
+    <tr><td>側面・前面（壁のような面）</td><td>面から外へ、まっすぐ</td><td>上（ワールドの上に近い向き）</td></tr>
+    <tr><td>上面（水平から 45 度くらいまで。電源タップなど）</td><td>真上</td><td>Scene ビューで見て奥の向き（水平）</td></tr>
+  </tbody>
+</table></div>
 <figure>
   <svg viewBox="0 0 640 230" role="img" aria-labelledby="fig-port-t">
-    <title id="fig-port-t">つなぐ先の向きの合わせ方。左：機材の側面の差し込み口では、+Z を面の外へ水平に、+Y を上へ。右：上面の差し込み口では、+Z を真上へ、+Y を機材の奥へ</title>
+    <title id="fig-port-t">つなぐ先の向き。左：機材の側面の差し込み口では、+Z を面の外へ水平に、+Y を上へ。右：上面の差し込み口では、+Z を真上へ、+Y を機材の奥へ</title>
     <rect class="device" x="30" y="50" width="150" height="120" rx="3"/>
     <text x="105" y="115" text-anchor="middle" font-size="14">機材</text>
     <line x1="180" y1="110" x2="250" y2="110" stroke="#3f7fff" stroke-width="3"/>
@@ -1423,15 +1429,21 @@ nav.toc ol.subs a.active { color: var(--fg); font-weight: 700; }
     <text x="404" y="108" font-size="13">+Y（奥へ）</text>
     <circle class="pt start" cx="470" cy="120" r="7"/>
     <text x="490" y="205" text-anchor="middle" font-size="14" font-weight="700">上面の口</text>
-    <text x="490" y="224" text-anchor="middle" font-size="12" class="muted">+Z は真上、+Y は端子の上にしたい向き（水平）</text>
+    <text x="490" y="224" text-anchor="middle" font-size="12" class="muted">+Z は真上、+Y は水平</text>
   </svg>
-  <figcaption>横から見た図。青が +Z（ケーブルが出ていく向き）、緑が +Y（端子の上）。緑の点が、つなぐ先の位置。</figcaption>
+  <figcaption>横から見た図。青が +Z（ケーブルが出ていく向き）、緑が +Y（端子の上）。緑の点が、差し込み口の位置（端子が機材の面に当たる点）。</figcaption>
 </figure>
-<p>クリックで自動につながるのは、次の条件をすべて満たす目印です。満たさないときも、ヒエラルキーから始点・終点の枠の「つなぐ先」へドラッグすれば使えます。</p>
+<p>できる差し込み口は、<b>Transform だけの空の GameObject</b> です。ツール専用のコンポーネントは付きません。そのため、ツールを入れていないプロジェクトへ機材を持っていっても、何も残らず、エラーも出ません。</p>
+<pre class="tree" aria-label="差し込み口を作った機材のヒエラルキー">Mixer              <span class="c">← 機材（親）</span>
+  Body             <span class="c">← 見た目のメッシュと Collider（ここをクリックした）</span>
+    Port_Power     <span class="c">← 差し込み口：空の GameObject（Transform だけ、子なし）</span>
+    Port_MasterL
+    Port_MasterR</pre>
+<p>ケーブル生成ウィンドウでクリックしたときに自動でつながるのは、次の条件をすべて満たす目印です。差し込み口ウィンドウで作ったものは、はじめから満たしています。満たさないときも、ヒエラルキーから始点・終点の枠の「つなぐ先」へドラッグすれば使えます。</p>
 <div class="table-wrap"><table>
   <thead><tr><th>条件</th><th>理由・注意</th></tr></thead>
   <tbody>
-    <tr><td>コンポーネントは Transform だけ</td><td>MeshRenderer や Collider が付いた物は、目印とみなさない</td></tr>
+    <tr><td>コンポーネントは Transform だけ</td><td>MeshRenderer や Collider が付いた物（見えない Cube など）は、目印とみなさない</td></tr>
     <tr><td>子が無い</td><td>見た目のメッシュは、目印の兄弟に置く</td></tr>
     <tr><td>クリックした物の子孫（親を 3 段までさかのぼる）</td><td>機材の Collider から遠い階層に置くと見つからない</td></tr>
     <tr><td>クリックした点から 3 cm 以内</td><td>いちばん近いものが選ばれる。口が密集しているときは、狙う口をよく寄ってクリックする</td></tr>
@@ -1439,14 +1451,24 @@ nav.toc ol.subs a.active { color: var(--fg); font-weight: 700; }
   </tbody>
 </table></div>
 <details class="more">
+<summary>くわしく：手で作る方法</summary>
+<div class="more-body">
+<p>差し込み口ウィンドウを使わずに、Unity の操作だけでも作れます。結果は同じです。</p>
+<ol class="steps">
+  <li>Hierarchy で機材を右クリックし、<code>Create Empty</code> を選ぶ。機材の子に空の GameObject ができる。</li>
+  <li>差し込み口の穴の入口の中心（端子が機材の面に当たる点）に置く。</li>
+  <li>Scene ビューのツールハンドルを <code>Local</code> にして回し、青い矢印（+Z）を機材の外へ、緑の矢印（+Y）を端子の上へ向ける。</li>
+</ol>
+</div>
+</details>
+<details class="more">
 <summary>くわしく：作るときの注意</summary>
 <div class="more-body">
 <ul>
-  <li>機材に Collider が無いと、クリックした点が機材の面に乗らないので、自動ではつながりません。Collider を付けるか、ヒエラルキーから入れます。</li>
-  <li>ケーブルは、つなぐ先をシーンの中の階層パス（例：<code>Booth/Mixer/Port_Power</code>）で覚えます。同じ親の下に同じ名前の目印を並べないでください。</li>
+  <li>機材に Collider が無いと、クリックした点が機材の面に乗らないので、ケーブル生成ウィンドウのクリックでは自動でつながりません。Collider を付けるか、ヒエラルキーから入れます。</li>
+  <li>ケーブルは、つなぐ先をシーンの中の階層パス（例：<code>Booth/Mixer/Body/Port_Power</code>）で覚えます。同じ親の下に同じ名前の目印を並べないでください。</li>
   <li>保存したあとで目印の名前や親を変えると、そのケーブルからは見つからなくなります（「つなぐ先が見つかりません」と出る）。「編集」で入れ直すか、スクリプトの <code>RewritePaths</code>（<a href="#script">9 章</a>）で書き換えます。</li>
   <li>目印は空の GameObject なので、ワールドに残しても見た目と描画の負荷は増えません。</li>
-  <li>上面の口では、+Y の向きが端子の上になります。四角い端子（電源プラグなど）の刃の向きは、目印を +Z のまわりに回して合わせます。</li>
 </ul>
 </div>
 </details>
