@@ -25,6 +25,12 @@ namespace TokageWorks
             Edit,
         }
         private const string PREF_DETAILED = "TokageWorks.CableGenerator.Detailed";
+        // 「留める点を足す」で使う、留め具の種類と、自動で留める間隔（置くときだけ使うので、ケーブルには保存しない）
+        private const string PREF_FASTEN_TYPE = "TokageWorks.CableGenerator.FastenType";
+        private const string PREF_FASTEN_INTERVAL = "TokageWorks.CableGenerator.FastenInterval";
+        private const float DEFAULT_FASTEN_INTERVAL = 0.5f;
+        private CableFastenerType fastenType = CableFastenerType.Tape;
+        private float fastenInterval = DEFAULT_FASTEN_INTERVAL;
 
         // 作業中のケーブル（シーンにもアセットにも保存しない。Undo とドメインリロードには耐える）
         [SerializeField] private CableData working;
@@ -102,6 +108,11 @@ namespace TokageWorks
         {
             active = this;
             detailed = EditorPrefs.GetBool(PREF_DETAILED, false);
+            fastenType = EditorPrefs.GetInt(PREF_FASTEN_TYPE, (int)CableFastenerType.Tape) == (int)CableFastenerType.Clip
+                ? CableFastenerType.Clip : CableFastenerType.Tape;
+            fastenInterval = Mathf.Clamp(EditorPrefs.GetFloat(PREF_FASTEN_INTERVAL, DEFAULT_FASTEN_INTERVAL), 0f, 5f);
+            handles.fastenType = fastenType;
+            handles.fastenInterval = fastenInterval;
             EnsureWorking();
             SceneView.duringSceneGui += OnSceneGUI;
             Undo.undoRedoPerformed += OnUndoRedo;
@@ -375,7 +386,7 @@ namespace TokageWorks
             }
             int existing = cps.Count - 2;
             if (existing > 0 && !EditorUtility.DisplayDialog("ほかのケーブルに沿わせる",
-                    $"今ある中間点・巻きつけ・沿わせた経路（あわせて {existing} 個）を消して、「{cable.name}」に沿う経路に置き換えます。", "置き換える", "やめる"))
+                    $"今ある中間点・留める点・巻きつけ・沿わせた経路（あわせて {existing} 個）を消して、「{cable.name}」に沿う経路に置き換えます。", "置き換える", "やめる"))
             {
                 return;
             }

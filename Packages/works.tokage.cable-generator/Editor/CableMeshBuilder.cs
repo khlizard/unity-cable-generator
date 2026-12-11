@@ -38,6 +38,12 @@ namespace TokageWorks
         public bool tripleCord;              // true なら、中心線のまわりに 3 本の線を平たく並べて描く（端子は黄・白・赤の順）
         public float tripleSplitLength;      // 両端から、3 本に分かれる区間の長さ (m)
         public float tripleJackPitch;        // 端の 3 つの端子の間隔 (m)
+        // 留め具（テープ、クリップ）。無ければ null。端子と同じサブメッシュに入れる
+        public CableFastenerPlacement[] fasteners;
+        public float fastenTapeWidth;        // テープの幅 (m)
+        public CableFastenerColor fastenTapeColor;
+
+        public bool HasFastener => fasteners != null && fasteners.Length > 0;
     }
 
     /// <summary>生成したメッシュの統計情報。</summary>
@@ -244,6 +250,8 @@ namespace TokageWorks
             bool hasBuiltin;
             GetConnectorLayout(startConnector, options.startCustomConnector, endConnector, options.endCustomConnector,
                 out hasBuiltin, customMaterialBuffer);
+            // 留め具は、同梱の端子と同じサブメッシュに入れる
+            if (options.HasFastener) hasBuiltin = true;
             while (customTriangleBuffers.Count < customMaterialBuffer.Count) customTriangleBuffers.Add(new List<int>());
             for (int i = 0; i < customTriangleBuffers.Count; i++) customTriangleBuffers[i].Clear();
 
@@ -332,6 +340,14 @@ namespace TokageWorks
                 stats.connectorCount++;
             }
 
+            if (options.HasFastener)
+            {
+                // カールは、らせんの外側までをケーブルの太さとして覆う
+                float outer = coil ? options.coilRadius + radius : radius;
+                CableFastenerBuilder.Append(options.fasteners, outer, outer * 2f, options.fastenTapeWidth, options.fastenTapeColor,
+                    vertexBuffer, normalBuffer, tangentBuffer, uvBuffer, connectorTriangleBuffer);
+            }
+
             // メッシュへ反映
             int vertexCount = vertexBuffer.Count;
             mesh.indexFormat = vertexCount > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16;
@@ -380,7 +396,7 @@ namespace TokageWorks
 
         /// <summary>
         /// 3 本並びのサブメッシュの並び。線（3 本ともケーブルの色）が 1 つ。
-        /// 端子があれば、そのあとに黄・白・赤の 3 つ（両端の同じ色の端子をまとめる）。
+        /// 端子か留め具があれば、そのあとに黄・白・赤の 3 つ（両端の同じ色の端子をまとめる。留め具は白の枠）。
         /// メッシュを作る側と、マテリアルを並べる側（CablePipeline.GetMaterials）の両方が、これを使って並びをそろえる。
         /// </summary>
         public static void GetTripleLayout(bool hasConnector, out int cordSubmeshes, out int connectorSubmeshes)
@@ -626,7 +642,13 @@ namespace TokageWorks
 
             // メッシュへ反映
             int cordSubmeshes, connectorSubmeshes;
-            GetTripleLayout(hasStart || hasEnd, out cordSubmeshes, out connectorSubmeshes);
+            GetTripleLayout(hasStart || hasEnd || options.HasFastener, out cordSubmeshes, out connectorSubmeshes);
+            if (options.HasFastener)
+            {
+                // 留め具は 3 本をまとめてまたぐ。白の端子の枠に入れる（単色の帯は、枠の色で変わらない）
+                CableFastenerBuilder.Append(options.fasteners, radius * 3f, radius * 2f, options.fastenTapeWidth, options.fastenTapeColor,
+                    vertexBuffer, normalBuffer, tangentBuffer, uvBuffer, tripleConnectorTriangles[1]);
+            }
             int vertexCount = vertexBuffer.Count;
             mesh.indexFormat = vertexCount > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16;
             mesh.SetVertices(vertexBuffer);

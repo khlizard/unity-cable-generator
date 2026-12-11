@@ -29,7 +29,7 @@ VRChat ワールド向けに、床や机に沿ったケーブルのメッシュ�
 - テストを `Assets/CableGeneratorDev/Tests` に足し、EditMode をバッチモードで回す。テストが 0 件のときや回せなかったときは、成功と扱わない。
   - `"C:/Program Files/Unity/Hub/Editor/2022.3.22f1/Editor/Unity.exe" -batchmode -projectPath <このフォルダ> -runTests -testPlatform EditMode -testResults <xml> -logFile <log>`
   - このプロジェクトを Unity で開いていると回せない。ほかのプロジェクトの Unity は開いていてよい。
-- マニュアルは `Manual/CableGenerator_Manual.md` と `.html` の両方を直す。画像は `Manual/Images~`。
+- マニュアルは `Manual/CableGenerator_Manual.md` を直し、`python tools/build-manual-html.py` で `.html` を作り直す（HTML は手で直さない）。画像は `Manual/Images~`、HTML だけの図は `tools/manual/figures.html`。
 - `CHANGELOG.md` の開発中の節に書く。種類・端子・ボタンの一覧が変わったら、リポジトリ直下の `README.md`・`README.en.md` も直す。
 - パッケージに足したファイルとフォルダには `.meta` を付ける（`bash tools/check-meta.sh Packages/works.tokage.cable-generator`）。
 

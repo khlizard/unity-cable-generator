@@ -22,6 +22,8 @@ namespace TokageWorks
             PickWrap,
             // 保存したケーブルをクリックして、それに沿わせる
             PickFollow,
+            // クリックした所でケーブルを面に留める（留める点を足す）
+            AddFastened,
         }
 
         public Mode mode = Mode.None;
@@ -40,6 +42,9 @@ namespace TokageWorks
         public Transform endTerminal;
         // 編集中のケーブル（保存したもの）。自分自身には沿わせられないので、沿わせる候補から外す
         public GameObject followExclude;
+        // 「留める点を足す」で足す留め具の種類と、自動で留める間隔 (m。0 なら、クリックした所だけ)。ウィンドウが入れる
+        public CableFastenerType fastenType = CableFastenerType.Tape;
+        public float fastenInterval = 0.5f;
 
         // 制御点が変わった（形の作り直しが必要）
         public event Action ControlPointsChanged;
@@ -68,6 +73,7 @@ namespace TokageWorks
         private static readonly Color GUIDE_COLOR = new Color(0.3f, 0.8f, 1f);
         private static readonly Color WRAP_COLOR = new Color(1f, 0.55f, 0.9f);
         private static readonly Color FOLLOW_COLOR = new Color(0.55f, 1f, 0.75f);
+        private static readonly Color FASTEN_COLOR = new Color(1f, 0.6f, 0.25f);
 
         // 棒を選んでいる途中の状態。1 か所目（巻き始め）を置いたら wrapStartPicked が true になる
         private bool wrapStartPicked;
@@ -189,7 +195,7 @@ namespace TokageWorks
             }
         }
 
-        private bool IsPlacing => mode == Mode.PlaceStart || mode == Mode.PlaceEnd || mode == Mode.AddPoint || mode == Mode.PickWrap || mode == Mode.PickFollow;
+        private bool IsPlacing => mode == Mode.PlaceStart || mode == Mode.PlaceEnd || mode == Mode.AddPoint || mode == Mode.PickWrap || mode == Mode.PickFollow || mode == Mode.AddFastened;
 
         public void SetMode(Mode next)
         {
@@ -258,7 +264,8 @@ namespace TokageWorks
                 float size = HandleUtility.GetHandleSize(pos) * 0.09f;
                 bool isWrap = !isStart && !isEnd && cp.wrap;
                 bool isFollow = !isStart && !isEnd && CableFollow.IsValid(cp);
-                Handles.color = isStart ? START_COLOR : isEnd ? END_COLOR : isFollow ? FOLLOW_COLOR : isWrap ? WRAP_COLOR : cp.pinned ? PINNED_COLOR : GUIDE_COLOR;
+                bool isFastened = CableFasten.IsValid(cps, i);
+                Handles.color = isStart ? START_COLOR : isEnd ? END_COLOR : isFollow ? FOLLOW_COLOR : isWrap ? WRAP_COLOR : isFastened ? FASTEN_COLOR : cp.pinned ? PINNED_COLOR : GUIDE_COLOR;
                 if (isWrap && Event.current.type == EventType.Repaint) DrawWrapRange(cp.position, cp.wrapEnd, cp.wrapRadius);
                 if (isFollow && Event.current.type == EventType.Repaint) Handles.DrawAAPolyLine(3f, cp.followPath);
 
@@ -298,12 +305,21 @@ namespace TokageWorks
                         if (EditorGUI.EndChangeCheck())
                         {
                             Undo.RecordObject(data, "Move Cable Point");
-                            cp.position = moved;
-                            // 動かしたら、置いたときの面の法線はもう当てにならない
-                            cp.surfaceNormal = Vector3.zero;
+                            if (isFastened)
+                            {
+                                // 留める点は、動かした先の面に乗せ直す（面から離さない）
+                                Reseat(cp, moved, data.settings);
+                            }
+                            else
+                            {
+                                cp.position = moved;
+                                // 動かしたら、置いたときの面の法線はもう当てにならない
+                                cp.surfaceNormal = Vector3.zero;
+                            }
                             if (ControlPointsChanged != null) ControlPointsChanged();
                         }
                     }
+                    if (isFastened) DrawFastenDirectionHandle(data, i, size);
                     if ((isStart || isEnd) && cp.useDirection)
                     {
                         DrawDirectionHandle(data, cp, size, locked);
@@ -334,10 +350,130 @@ namespace TokageWorks
                     DrawLExitArrow(data, cp, isStart, size);
                 }
 
-                string label = isStart ? "始点" : isEnd ? "終点" : (isFollow ? "沿う " : isWrap ? "巻きつけ " : cp.pinned ? "固定 " : "中間 ") + i;
+                string label = isStart ? "始点" : isEnd ? "終点" : (isFollow ? "沿う " : isWrap ? "巻きつけ " : isFastened ? "留め " : cp.pinned ? "固定 " : "中間 ") + i;
                 if (locked) label += "（つなぐ先）";
                 Handles.Label(pos + Vector3.up * size * 4f, label, LabelStyle);
             }
+        }
+
+        /// <summary>留める点を、動かした先の面に乗せ直す。近くに面が無ければ、位置だけ動かす</summary>
+        private static void Reseat(CableControlPoint cp, Vector3 moved, CableSettings settings)
+        {
+            Vector3 normal = CableFasten.Normal(cp);
+            Vector3 hit;
+            Vector3 hitNormal;
+            if (ProbeSurface(settings, moved + normal * 0.1f, -normal, 0.3f, out hit, out hitNormal))
+            {
+                cp.surfaceNormal = hitNormal;
+                cp.surfacePoint = hit;
+                cp.position = hit + hitNormal * settings.Radius;
+            }
+            else
+            {
+                cp.position = moved;
+                cp.surfaceNormal = normal;
+                cp.surfacePoint = moved - normal * settings.Radius;
+            }
+        }
+
+        /// <summary>面を探す（留める点を足すとき・動かすとき）。Collider に当たらなければ、仮の床</summary>
+        private static bool ProbeSurface(CableSettings settings, Vector3 from, Vector3 direction, float distance, out Vector3 point, out Vector3 normal)
+        {
+            RaycastHit hit;
+            if (settings.environmentCollision &&
+                Physics.Raycast(from, direction, out hit, distance, settings.collisionMask, QueryTriggerInteraction.Ignore))
+            {
+                point = hit.point;
+                normal = hit.normal;
+                return true;
+            }
+            if (settings.useFloorPlane || !settings.environmentCollision)
+            {
+                float height = settings.useFloorPlane ? settings.floorHeight : 0f;
+                var plane = new Plane(Vector3.up, new Vector3(0f, height, 0f));
+                float enter;
+                if (plane.Raycast(new Ray(from, direction), out enter) && enter <= distance)
+                {
+                    point = from + direction * enter;
+                    normal = Vector3.up;
+                    return true;
+                }
+            }
+            point = Vector3.zero;
+            normal = Vector3.up;
+            return false;
+        }
+
+        /// <summary>選んだ留める点の、ケーブルが通る向きを回す輪</summary>
+        private void DrawFastenDirectionHandle(CableData data, int index, float size)
+        {
+            CableControlPoint cp = data.controlPoints[index];
+            Vector3 normal = CableFasten.Normal(cp);
+            Vector3 direction = CableFasten.Direction(data.controlPoints, index);
+            Color old = Handles.color;
+            Handles.color = FASTEN_COLOR;
+            if (Event.current.type == EventType.Repaint)
+            {
+                Handles.DrawLine(cp.position - direction * size * 5f, cp.position + direction * size * 5f);
+            }
+            Quaternion rotation = Quaternion.LookRotation(direction, normal);
+            EditorGUI.BeginChangeCheck();
+            Quaternion turned = Handles.Disc(rotation, cp.position, normal, size * 7f, false, 0f);
+            if (EditorGUI.EndChangeCheck())
+            {
+                Undo.RecordObject(data, "Turn Cable Fastener");
+                cp.fastenDirection = Vector3.ProjectOnPlane(turned * Vector3.forward, normal).normalized;
+                if (ControlPointsChanged != null) ControlPointsChanged();
+            }
+            Handles.color = old;
+        }
+
+        /// <summary>「留める点を足す」で、次の点をつなぐ元（選んでいる点、無ければ最後の留める点、無ければ始点）</summary>
+        private int FastenAnchor(CableData data)
+        {
+            var cps = data.controlPoints;
+            int last = cps.Count - 1;
+            if (selectedPoint >= 0 && selectedPoint < last) return selectedPoint;
+            for (int i = last - 1; i >= 1; i--)
+            {
+                if (CableFasten.IsValid(cps, i)) return i;
+            }
+            return 0;
+        }
+
+        /// <summary>
+        /// クリックした所に留める点を足す。前の留める点から離れていれば、その間も等間隔で留める。
+        /// 前の点で大きく折れるなら、前の点を角の手前と先の 2 つに分ける。受け付けなければ、理由を案内に出す
+        /// </summary>
+        private bool AddFastened(CableData data, Vector3 surfacePoint, Vector3 normal)
+        {
+            var cps = data.controlPoints;
+            CableSettings s = data.settings;
+            int anchor = FastenAnchor(data);
+            for (int i = 1; i < cps.Count - 1; i++)
+            {
+                if (!CableFasten.IsValid(cps, i)) continue;
+                float near = CableFasten.FixedLength(cps, i, s) * 1.5f;
+                if (Vector3.Distance(CableFasten.SurfacePoint(cps[i], s.Radius), surfacePoint) < near)
+                {
+                    ShowNotice("ほかの留める点に近すぎます。少し離してクリックしてください。");
+                    return false;
+                }
+            }
+            bool split = CableFasten.SplitCorner(cps, anchor, surfacePoint, normal, s);
+            if (split) anchor++;
+            CableControlPoint previous = CableFasten.IsValid(cps, anchor) ? cps[anchor] : null;
+            List<CableControlPoint> added = CableFasten.AddAlong(previous, surfacePoint, normal, s.Radius, fastenInterval, fastenType,
+                (Vector3 from, Vector3 direction, float distance, out Vector3 point, out Vector3 hitNormal) =>
+                    ProbeSurface(s, from, direction, distance, out point, out hitNormal));
+            cps.InsertRange(anchor + 1, added);
+            selectedPoint = anchor + added.Count;
+            if (split) ShowNotice("角なので、手前と先の 2 か所で留めました（間は自然に曲がります）。");
+            else if (previous != null && Vector3.Angle(CableFasten.Normal(previous), normal) > CableFasten.SAME_SURFACE_ANGLE && fastenInterval > 0f)
+            {
+                ShowNotice("面が変わる所は、間を自動では留めません。手前と先を、それぞれクリックしてください。");
+            }
+            return true;
         }
 
         /// <summary>L字のプラグで、向きを指定した端なら、ケーブルの出る向きを黄色い矢印で描く（表示だけ）。描いたら true</summary>
@@ -492,6 +628,11 @@ namespace TokageWorks
                 case Mode.PlaceStart: text = PlaceHint("始点", data.settings, true); break;
                 case Mode.PlaceEnd: text = PlaceHint("終点", data.settings, false); break;
                 case Mode.AddPoint: text = "クリックで中間点を追加（Esc で終了）"; break;
+                case Mode.AddFastened:
+                    text = "クリックした所でケーブルを面に留める。始まり・角・終わりを順にクリック"
+                        + (fastenInterval > 0f ? $"。間は {fastenInterval * 100f:0.#} cm ごとに自動で留める" : "")
+                        + "（Shift で前の点から縦横にそろえる。Esc で終了）";
+                    break;
                 case Mode.Grab: text = "点をクリックしてつまみ、矢印で動かす（Esc で終了）"; break;
                 case Mode.PickFollow: text = "沿わせるケーブル（保存したケーブル）をクリック。作っている途中のケーブルは白い線で出しています（Esc で終了）"; break;
                 case Mode.PickWrap:
@@ -528,6 +669,31 @@ namespace TokageWorks
             Vector3 normal;
             bool onCollider;
             bool picked = TryPick(e.mousePosition, data.settings, out point, out normal, out onCollider);
+            if (picked && mode == Mode.AddFastened && data.controlPoints.Count >= 2)
+            {
+                // 前の点から線を引いて、どこまで留めるかを見せる。Shift のあいだは、前の点から縦横にそろえる
+                int anchor = FastenAnchor(data);
+                CableControlPoint from = data.controlPoints[anchor];
+                Vector3 fromSurface = from.position - normal * data.settings.Radius;
+                if (e.shift && anchor > 0)
+                {
+                    Vector3 leg = from.position - data.controlPoints[anchor - 1].position;
+                    Vector3 aligned = CableFasten.Align(fromSurface, normal, point - normal * data.settings.Radius, leg);
+                    Vector3 hit;
+                    Vector3 hitNormal;
+                    if (ProbeSurface(data.settings, aligned + normal * 0.05f, -normal, 0.1f, out hit, out hitNormal))
+                    {
+                        point = hit + hitNormal * data.settings.Radius;
+                        normal = hitNormal;
+                    }
+                }
+                if (e.type == EventType.Repaint)
+                {
+                    Handles.color = FASTEN_COLOR;
+                    Handles.DrawDottedLine(from.position, point, 3f);
+                    Handles.Label((from.position + point) * 0.5f, $"{Vector3.Distance(from.position, point):0.00} m", LabelStyle);
+                }
+            }
             if (picked && e.type == EventType.Repaint)
             {
                 Handles.color = Color.white;
@@ -544,6 +710,26 @@ namespace TokageWorks
             if (placingEnd && e.type == EventType.Repaint) DrawPorts();
             if (e.type == EventType.MouseMove) view.Repaint();
 
+            if (picked && mode == Mode.AddFastened && e.type == EventType.MouseDown && e.button == 0 && !e.alt)
+            {
+                // 留める点は面の上にだけ置ける（Collider の無い所では、遠くの高さ 0 の平面に置かれてしまう）
+                bool onSurface = onCollider || data.settings.useFloorPlane || !data.settings.environmentCollision;
+                if (!onSurface)
+                {
+                    ShowNotice("ここには Collider がありません。留める点は、Collider のある面（床・壁・机など）の上に置きます。");
+                }
+                else if (data.controlPoints.Count >= 2)
+                {
+                    Undo.RecordObject(data, "Fasten Cable");
+                    if (AddFastened(data, point - normal * data.settings.Radius, normal))
+                    {
+                        if (ControlPointsChanged != null) ControlPointsChanged();
+                    }
+                    if (StateChanged != null) StateChanged();
+                }
+                e.Use();
+                return;
+            }
             if (picked && e.type == EventType.MouseDown && e.button == 0 && !e.alt)
             {
                 Undo.RecordObject(data, "Place Cable Point");

@@ -3775,6 +3775,62 @@ namespace TokageWorks
                 Object.DestroyImmediate(rod);
             }
         }
+        [Test]
+        public void Router_WaypointFastener_IsKeptOnRegenerate_AndOldRouteHasNone()
+        {
+            GameObject root = null, go = null;
+            try
+            {
+                CableBackup.RootFolder = BACKUP_FOLDER;
+                root = new GameObject("__CableFastenRouteTestRoot");
+                Transform from = new GameObject("PortA").transform;
+                Transform to = new GameObject("PortB").transform;
+                from.SetParent(root.transform);
+                to.SetParent(root.transform);
+                from.position = new Vector3(60f, 0.02f, 60f);
+                from.rotation = Quaternion.LookRotation(Vector3.right, Vector3.up);
+                to.position = new Vector3(63f, 0.02f, 60.3f);
+                to.rotation = Quaternion.LookRotation(Vector3.left, Vector3.up);
+                var c = new CableConnection
+                {
+                    name = "TestScriptFasten",
+                    fromPath = CableAutoRouter.GetPath(from),
+                    toPath = CableAutoRouter.GetPath(to),
+                    waypoints = new[] { new Vector3(60.5f, 0f, 60f), new Vector3(61f, 0f, 60f), new Vector3(61.5f, 0f, 60f), new Vector3(62f, 0f, 60.2f) },
+                    waypointFastener = new[] { "Tape", "Clip", "tape" },
+                    waypointNormal = new[] { Vector3.up, Vector3.up },
+                };
+                // 項目を足す前に書いた接続指定（JSON）は、留める点なしとして読める
+                var old = JsonUtility.FromJson<CableConnection>("{\"name\":\"Old\",\"waypoints\":[{\"x\":1,\"y\":0,\"z\":0}]}");
+                Assert.IsTrue(old.waypointFastener == null || old.waypointFastener.Length == 0);
+
+                string message;
+                go = CableAutoRouter.Connect(c, TEMP_FOLDER, null, out message);
+                Assert.IsNotNull(go, message);
+                CableData asset;
+                Assert.IsTrue(CableAssetBaker.TryFindAsset(go, out asset));
+                Assert.AreEqual(6, asset.controlPoints.Count);
+                Assert.AreEqual(CableFastenerType.Tape, asset.controlPoints[1].fastener);
+                Assert.AreEqual(CableFastenerType.Clip, asset.controlPoints[2].fastener);
+                Assert.AreEqual(CableFastenerType.Tape, asset.controlPoints[3].fastener, "大文字・小文字は区別しない");
+                Assert.AreEqual(CableFastenerType.None, asset.controlPoints[4].fastener, "指定の無い中間点は、今までどおり");
+                Assert.AreEqual(2, asset.bakedMesh.subMeshCount, "留め具のサブメッシュ");
+
+                to.position += new Vector3(0f, 0f, 0.6f);
+                string line = CableAutoRouter.Regenerate(go, out message, true);
+                Assert.That(line, Does.Contain("作り直した"), line);
+                Assert.IsTrue(CableAssetBaker.TryFindAsset(go, out asset));
+                Assert.AreEqual(6, asset.controlPoints.Count);
+                Assert.AreEqual(CableFastenerType.Clip, asset.controlPoints[2].fastener, "作り直しても留める点は残る");
+            }
+            finally
+            {
+                if (go != null) Object.DestroyImmediate(go);
+                AssetDatabase.DeleteAsset(TEMP_FOLDER);
+                if (root != null) Object.DestroyImmediate(root);
+                CleanBackup();
+            }
+        }
     }
 }
 #endif

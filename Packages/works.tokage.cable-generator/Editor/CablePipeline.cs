@@ -85,7 +85,30 @@ namespace TokageWorks
             // L字の端子は、向き指定を使っている端だけ、機材へ挿す向き（向きの逆）を渡す
             options.startInsertAxis = InsertAxisFor(data, true);
             options.endInsertAxis = InsertAxisFor(data, false);
+            options.fasteners = FastenerPlacements(data);
             return CableMeshBuilder.Build(data.positions, data.positions.Length, options, reuse, out stats);
+        }
+
+        /// <summary>留める点から、留め具を置く場所を作る（形と同じ座標系）。留める点が無ければ null</summary>
+        private static CableFastenerPlacement[] FastenerPlacements(CableData data)
+        {
+            if (!CableFasten.Any(data.controlPoints)) return null;
+            var list = new System.Collections.Generic.List<CableFastenerPlacement>();
+            float radius = data.settings.Radius;
+            for (int i = 1; i < data.controlPoints.Count - 1; i++)
+            {
+                CableControlPoint cp = data.controlPoints[i];
+                if (!CableFasten.IsValid(cp)) continue;
+                Vector3 normal = CableFasten.Normal(cp);
+                list.Add(new CableFastenerPlacement
+                {
+                    type = cp.fastener,
+                    surfacePoint = cp.position - normal * radius,
+                    normal = normal,
+                    direction = CableFasten.Direction(data.controlPoints, i),
+                });
+            }
+            return list.ToArray();
         }
 
         /// <summary>L字の端子で、向き指定を使っている端の、機材へ挿す向き。それ以外はゼロ</summary>
@@ -110,15 +133,18 @@ namespace TokageWorks
             // ツールのマテリアルは設定の色のものに取り替える（独自のマテリアルはそのまま）
             Material cable = CableMaterialLibrary.ResolveCable(data.material, s.color);
             if (mesh == null || mesh.subMeshCount < 2) return new[] { cable };
+            // 留め具は、同梱の端子と同じ枠に入る
+            bool hasFastener = CableFasten.Any(data.controlPoints);
             if (s.TripleCordActive)
             {
                 int cordSubmeshes, connectorSubmeshes;
-                CableMeshBuilder.GetTripleLayout(s.HasConnector, out cordSubmeshes, out connectorSubmeshes);
+                CableMeshBuilder.GetTripleLayout(s.HasConnector || hasFastener, out cordSubmeshes, out connectorSubmeshes);
                 if (mesh.subMeshCount == cordSubmeshes + connectorSubmeshes) return GetTripleMaterials(data, cable, cordSubmeshes, connectorSubmeshes);
             }
             bool hasBuiltin;
             CableMeshBuilder.GetConnectorLayout(s.startConnector, s.startCustomConnector, s.endConnector, s.endCustomConnector,
                 out hasBuiltin, customMaterials);
+            if (hasFastener) hasBuiltin = true;
             // 並びがメッシュと合わないとき（登録した端子の定義を消した、古いメッシュ、など）は、前と同じ [ケーブル, 端子] から始める
             if (1 + (hasBuiltin ? 1 : 0) + customMaterials.Count != mesh.subMeshCount)
             {

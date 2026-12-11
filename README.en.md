@@ -45,6 +45,7 @@ Other buttons you will use often:
 | きれいめ / 無造作 / 束ねて置く | Layout style: Tidy / Casual / Bundled |
 | 別の形にする | Try another shape |
 | 離れているケーブルを合わせ直す | Re-fit cables whose equipment has been moved |
+| 床や壁に這わせる / 留める点を足す | Run straight along a floor or wall: click where the run starts, turns and ends. The cable is fastened there with tape or clips (also every 50 cm in between) and sags only slightly between them |
 | 棒に巻きつける / 棒を 2 か所クリックして追加 | Wrap around a pole: click the pole twice (where the wrap starts and ends) |
 | ほかのケーブルに沿わせる / Scene でケーブルをクリック | Run alongside a saved cable (for routing several cables together): click that cable |
 | 色 | Color of the cable and plug bodies: black, white, gray, red, blue, yellow, green |
@@ -71,7 +72,7 @@ This repository is a project that opens directly in Unity 2022.3.
 |---|---|
 | `Packages/works.tokage.cable-generator` | The package that is distributed |
 | `Assets/CableGeneratorDev` | Tests, scenes for checking behavior, and the scene and direction scripts for the demo video (not included in releases). `Tests/Fixtures` holds a scene and cables made with a released version, for compatibility checks |
-| `tools` | A script that builds the `.unitypackage`, a script that records the demo video, and a script that makes the fixtures (`tools/fixtures`) |
+| `tools` | A script that builds the `.unitypackage`, a script that builds the HTML manual (figures and page skeleton in `tools/manual`), a script that records the demo video, and a script that makes the fixtures (`tools/fixtures`) |
 
 Run the tests in the Test Runner (EditMode). From the command line:
 
@@ -80,6 +81,8 @@ Unity.exe -batchmode -projectPath . -runTests -testPlatform EditMode -testResult
 ```
 
 The demo video is recorded with `pwsh tools/record-demo.ps1 -Cut 4` (`-All` for every cut), which operates Unity automatically while recording. It needs Windows and ffmpeg. The cuts are described in the [storyboard](docs/video/storyboard.md) (Japanese).
+
+Edit the manual in Markdown, then rebuild the HTML with `python tools/build-manual-html.py`. Figures that only the HTML has live in `tools/manual/figures.html` and go where the Markdown has `<!-- fig:name -->`.
 
 The "first screen" picture in the manual is taken with `Unity.exe -projectPath . -executeMethod TokageWorks.ManualShots.Run` (it writes `recordings/manual-shots/win_home.png` and closes Unity by itself).
 

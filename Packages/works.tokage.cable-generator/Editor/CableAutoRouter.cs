@@ -49,6 +49,11 @@ namespace TokageWorks
         public bool tripleCord;
         // 3 本並びの、端の端子の間隔 (m)。0 ならプリセットのまま
         public float tripleJackPitch;
+        // 省略可。"Tape" か "Clip" を入れた中間点は、留める点にする（そこでケーブルを面に留める。留めた所は動かず、留めた間はほぼ張る）。
+        // 留める点の waypoints には、面の上の点を入れる（ケーブルは、そこから半径ぶん浮く）
+        public string[] waypointFastener;
+        // 省略可。留める点の、留めた面の法線。無ければ（ゼロなら）上向きの面
+        public Vector3[] waypointNormal;
     }
 
     /// <summary>
@@ -921,6 +926,18 @@ namespace TokageWorks
                     for (int i = 0; i < c.waypoints.Length; i++)
                     {
                         bool pinned = c.waypointPinned != null && i < c.waypointPinned.Length && c.waypointPinned[i];
+                        CableFastenerType fastener = CableFastenerType.None;
+                        if (c.waypointFastener != null && i < c.waypointFastener.Length && !string.IsNullOrEmpty(c.waypointFastener[i])
+                            && !Enum.TryParse(c.waypointFastener[i], true, out fastener))
+                        {
+                            warnings.Add($"waypointFastener[{i}] の「{c.waypointFastener[i]}」は使えません（Tape か Clip）。留めない中間点にしました。");
+                        }
+                        if (fastener != CableFastenerType.None)
+                        {
+                            Vector3 normal = c.waypointNormal != null && i < c.waypointNormal.Length ? c.waypointNormal[i] : Vector3.zero;
+                            data.controlPoints.Add(CableFasten.Create(c.waypoints[i], normal, s.Radius, fastener));
+                            continue;
+                        }
                         data.controlPoints.Add(new CableControlPoint { position = c.waypoints[i], pinned = pinned });
                     }
                 }
@@ -936,6 +953,8 @@ namespace TokageWorks
                 // ---- 全長 ----
                 float route = CableShapeInitializer.RouteLength(data.controlPoints, s);
                 float wanted = route * (1f + Mathf.Max(0f, c.slack));
+                // 留める点があれば、たるみは留めていない所にだけ足す（ウィンドウの「長さを自動で決める」と同じ決め方）
+                if (CableFasten.Any(data.controlPoints)) wanted = CableShapeInitializer.AutoLength(s, data.controlPoints, c.slack);
                 float minimum = CableShapeInitializer.MinimumLength(s, data.controlPoints);
                 float lengthValue = wanted;
                 if (c.length > 0f)

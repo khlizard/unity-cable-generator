@@ -36,6 +36,8 @@ VRC Light Volumes や Mochie のシェーダーが入っていれば、それら
 
 メッシュは `Assets/CableGenerator/Cables` に保存されます。保存したケーブルは、ウィンドウの一覧の「編集」で直せます。
 
+床や壁に沿ってまっすぐ通すときは、「留める点を足す」で、テープやクリップで留める所をクリックしていきます。留めた所は動かず、留めた間は重さで少しだけ緩みます。
+
 照明スタンドの支柱のような棒には、「棒に巻きつける」でケーブルを巻きつけられます。何本かを同じ道筋でまとめて引くときは、「ほかのケーブルに沿わせる」で、保存したケーブルの横に並べられます。
 
 ケーブルと端子の色（黒・白・グレー・赤・青・黄・緑）、ヘッドホンのようならせん状のカール、3 本を平たく並べて両端で黄・白・赤の端子に分けた AV ケーブル、根元で曲がった L 字のプラグ（DC・ミニプラグ）も選べます。ケーブルが机や機材を突き抜けていると、ウィンドウと Scene ビューに印が出ます。
@@ -56,7 +58,7 @@ VRC Light Volumes や Mochie のシェーダーが入っていれば、それら
 |---|---|
 | `Packages/works.tokage.cable-generator` | 配布するパッケージ |
 | `Assets/CableGeneratorDev` | テスト、動作確認用のシーン、紹介動画の撮影用のシーンと演出（配布物には入らない）。`Tests/Fixtures` には、公開した版で作ったシーンとケーブルを、互換の確認用に置いている |
-| `tools` | `.unitypackage` を作るスクリプト、紹介動画を録画するスクリプト、fixture を作るスクリプト（`tools/fixtures`） |
+| `tools` | `.unitypackage` を作るスクリプト、マニュアルの HTML を作るスクリプト（`tools/manual` に図と骨組み）、紹介動画を録画するスクリプト、fixture を作るスクリプト（`tools/fixtures`） |
 
 テストは、Test Runner の EditMode で実行します。コマンドで実行するときは次のとおりです。
 
@@ -67,6 +69,8 @@ Unity.exe -batchmode -projectPath . -runTests -testPlatform EditMode -testResult
 紹介動画は、`pwsh tools/record-demo.ps1 -Cut 4`（全カットは `-All`）で、Unity を自動で操作しながら録画します。Windows と ffmpeg が要ります。カットの内容は [コンテ](docs/video/storyboard.md) にあります。
 
 `pwsh tools/ux-probe.ps1 shot`（ほかに `click X Y` など）は、開いている Unity の画面を画像で返し、カーソルを動かさずに操作します。使い方を知らない AI エージェントに操作させて、迷う所を調べるのに使いました。命令の一覧はスクリプトの先頭にあります。
+
+マニュアルは md を直してから、`python tools/build-manual-html.py` で HTML を作り直します。HTML だけにある図は `tools/manual/figures.html` にあり、md の `<!-- fig:名前 -->` の所に入ります。
 
 マニュアルの「最初の画面」の写真は、`Unity.exe -projectPath . -executeMethod TokageWorks.ManualShots.Run` で撮ります（`recordings/manual-shots/win_home.png` にでき、Unity は自動で閉じます）。
 

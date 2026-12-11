@@ -182,7 +182,7 @@ namespace TokageWorks
             {
                 SerializedProperty slack = serializedWorking.FindProperty("lengthSlack");
                 EditorGUI.BeginChangeCheck();
-                float percent = EditorGUILayout.Slider(new GUIContent("たるみ (%)", "点を順に結んだ長さに、この割合の長さを足して全長にする（たるませる長さ）。大きいほど、うねりやループが増える。棒に巻きつけた所には足さない"),
+                float percent = EditorGUILayout.Slider(new GUIContent("たるみ (%)", "点を順に結んだ長さに、この割合の長さを足して全長にする（たるませる長さ）。大きいほど、うねりやループが増える。棒に巻きつけた所と、留めた点と点の間には足さない"),
                     slack.floatValue * 100f, 0f, 200f);
                 CableGuiProbe.Mark("slack");
                 if (EditorGUI.EndChangeCheck())
@@ -656,9 +656,116 @@ namespace TokageWorks
             return new Vector3(Mathf.Round(v.x * 10000f) / 10000f, Mathf.Round(v.y * 10000f) / 10000f, Mathf.Round(v.z * 10000f) / 10000f);
         }
 
+        /// <summary>床や壁に這わせる：ボタンと、留め具・間隔（置いているあいだと、留める点があるときだけ出す）</summary>
+        private void DrawFastenTools()
+        {
+            var cps = working.controlPoints;
+            bool placing = handles.mode == CableSceneHandles.Mode.AddFastened;
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                EditorGUILayout.PrefixLabel(new GUIContent("床や壁に這わせる", "床や壁に、テープやクリップでケーブルを留めていく。留めた所は動かず、留めた間はほぼ張る。留めていない所は、たるみのぶんだけ緩む"));
+                ModeToggle(new GUIContent(placing ? "追加を終える" : "留める点を足す",
+                        "押してから、Scene ビューで、這わせる所の始まり・角・終わりを順にクリックする。離れた 2 点の間は、「留める間隔」ごとに自動で留める"),
+                    CableSceneHandles.Mode.AddFastened, cps.Count >= 2);
+                CableGuiProbe.Mark("addfasten");
+            }
+            if (!placing && !CableFasten.Any(cps)) return;
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                EditorGUILayout.PrefixLabel(new GUIContent("留め具", "これから足す留める点の留め具。置いたあとは、行の「留め具」で変える"));
+                EditorGUI.BeginChangeCheck();
+                int type = EditorGUILayout.Popup(fastenType == CableFastenerType.Clip ? 1 : 0, FASTEN_PLACE_LABELS, GUILayout.Width(80f));
+                float oldLabel = EditorGUIUtility.labelWidth;
+                EditorGUIUtility.labelWidth = 62f;
+                float cm = EditorGUILayout.DelayedFloatField(new GUIContent("間隔 (cm)", "離れた 2 点をクリックしたとき、間をこの間隔で自動的に留める。0 にすると、クリックした所だけを留める"),
+                    fastenInterval * 100f);
+                EditorGUIUtility.labelWidth = oldLabel;
+                CableGuiProbe.Mark("fasteninterval");
+                if (EditorGUI.EndChangeCheck())
+                {
+                    fastenType = type == 1 ? CableFastenerType.Clip : CableFastenerType.Tape;
+                    fastenInterval = Mathf.Clamp(cm / 100f, 0f, 5f);
+                    if (fastenInterval < 0.05f) fastenInterval = 0f;
+                    EditorPrefs.SetInt(PREF_FASTEN_TYPE, (int)fastenType);
+                    EditorPrefs.SetFloat(PREF_FASTEN_INTERVAL, fastenInterval);
+                    handles.fastenType = fastenType;
+                    handles.fastenInterval = fastenInterval;
+                }
+            }
+            if (!CableFasten.Any(cps)) return;
+            bool tape = false;
+            foreach (CableControlPoint cp in cps) tape |= CableFasten.IsValid(cp) && cp.fastener == CableFastenerType.Tape;
+            if (tape) Field("settings.fastenTapeColor", "テープの色", Change.Mesh);
+            if (detailed)
+            {
+                if (tape)
+                {
+                    SerializedProperty width = serializedWorking.FindProperty("settings.fastenTapeWidth");
+                    EditorGUI.BeginChangeCheck();
+                    float widthCm = EditorGUILayout.DelayedFloatField(new GUIContent("テープの幅 (cm)", width.tooltip), width.floatValue * 100f);
+                    if (EditorGUI.EndChangeCheck())
+                    {
+                        width.floatValue = Mathf.Clamp(widthCm / 100f, 0.01f, 0.3f);
+                        Mark(Change.Shape);
+                    }
+                }
+                SerializedProperty slack = serializedWorking.FindProperty("settings.fastenSlack");
+                EditorGUI.BeginChangeCheck();
+                float percent = EditorGUILayout.Slider(new GUIContent("留めた間の余り (%)", "留めた点と点の間の長さに、この割合の長さを足す。0 でぴんと張り、大きいほど留めた間が緩む（壁では垂れる）"),
+                    slack.floatValue * 100f, 0f, 5f);
+                if (EditorGUI.EndChangeCheck())
+                {
+                    slack.floatValue = percent / 100f;
+                    Mark(Change.Shape);
+                }
+            }
+        }
+
+        private static readonly string[] FASTEN_PLACE_LABELS = { "テープ", "クリップ" };
+        private static readonly string[] FASTEN_ROW_LABELS = { "なし", "テープ", "クリップ" };
+
+        /// <summary>中間点の行の「留め具」。なし以外にすると、近くの面を探して留める点にする</summary>
+        private void DrawFastenerPopup(CableControlPoint cp, int index)
+        {
+            EditorGUI.BeginChangeCheck();
+            int next = EditorGUILayout.Popup((int)cp.fastener, FASTEN_ROW_LABELS, GUILayout.Width(64f));
+            CableGuiProbe.Mark("fastener:" + index);
+            if (!EditorGUI.EndChangeCheck()) return;
+            Edit("Edit Cable Fastener", () => SetFastener(cp, index, (CableFastenerType)next));
+            OnControlPointsChanged();
+        }
+
+        private void SetFastener(CableControlPoint cp, int index, CableFastenerType type)
+        {
+            bool was = cp.fastener != CableFastenerType.None;
+            cp.fastener = type;
+            if (type == CableFastenerType.None || was) return;
+            // 留める点にする：近くの面を探して、その面に留める。見つからなければ、上向きの面とみなす
+            cp.pinned = true;
+            var cps = working.controlPoints;
+            Vector3 tangent = cps[index + 1].position - cps[index - 1].position;
+            Vector3 normal = Vector3.zero;
+            if (working.settings.environmentCollision && tangent.sqrMagnitude > 1e-8f)
+            {
+                normal = CableFollow.FindRestNormal(cp.position, tangent.normalized, working.settings.Radius, working.settings.collisionMask);
+            }
+            if (normal.sqrMagnitude < 1e-8f)
+            {
+                normal = Vector3.up;
+                if (working.settings.environmentCollision && !working.settings.useFloorPlane)
+                {
+                    ShowMessage("近くに面が見つからなかったので、上向きの面に留めたものとして扱います。壁に留めるなら、点を消して「留める点を足す」で置き直してください。", MessageType.Info);
+                }
+            }
+            cp.surfaceNormal = normal;
+            cp.surfacePoint = cp.position - normal * working.settings.Radius;
+            cp.fastenDirection = Vector3.zero;
+        }
+
         private void DrawWaypoints()
         {
             var cps = working.controlPoints;
+            DrawFastenTools();
             using (new EditorGUILayout.HorizontalScope())
             {
                 EditorGUILayout.PrefixLabel(new GUIContent("中間点", "経路を寄せたい所に置く。「固定」を ON にすると、ケーブルが必ずそこを通る"));
@@ -683,14 +790,57 @@ namespace TokageWorks
                 CableGuiProbe.Mark("addfollow");
             }
             int remove = -1;
+            int removeCount = 1;
             for (int i = 1; i < cps.Count - 1; i++)
             {
                 CableControlPoint cp = cps[i];
+                bool fastened = CableFasten.IsValid(cp);
+                if (fastened && !detailed)
+                {
+                    // かんたんでは、続けて留めた点を 1 行にまとめる（自動で留めると数が多い）。1 つずつ直すのは、Scene ビューか詳細で
+                    int end = i;
+                    while (end + 1 < cps.Count - 1 && CableFasten.IsValid(cps[end + 1])) end++;
+                    int count = end - i + 1;
+                    using (new EditorGUILayout.HorizontalScope())
+                    {
+                        bool inRun = handles.selectedPoint >= i && handles.selectedPoint <= end;
+                        if (GUILayout.Toggle(inRun, count > 1 ? $"留め {i}〜{end}" : "留め " + i, EditorStyles.miniButton, GUILayout.Width(count > 1 ? 86f : 52f)) && !inRun)
+                        {
+                            handles.selectedPoint = end;
+                            SceneView.RepaintAll();
+                        }
+                        GUILayout.Label($"{count} か所", EditorStyles.miniLabel);
+                        GUILayout.FlexibleSpace();
+                        bool same = true;
+                        for (int k = i; k <= end; k++) same &= cps[k].fastener == cp.fastener;
+                        EditorGUI.BeginChangeCheck();
+                        EditorGUI.showMixedValue = !same;
+                        int type = EditorGUILayout.Popup(cp.fastener == CableFastenerType.Clip ? 1 : 0, FASTEN_PLACE_LABELS, GUILayout.Width(64f));
+                        EditorGUI.showMixedValue = false;
+                        CableGuiProbe.Mark("fastenrun:" + i);
+                        if (EditorGUI.EndChangeCheck())
+                        {
+                            int from = i;
+                            Edit("Edit Cable Fastener", () =>
+                            {
+                                for (int k = from; k <= end; k++) cps[k].fastener = type == 1 ? CableFastenerType.Clip : CableFastenerType.Tape;
+                            });
+                            OnControlPointsChanged();
+                        }
+                        if (GUILayout.Button(new GUIContent("×", count > 1 ? $"この {count} か所の留める点を消す" : "この留める点を消す"), GUILayout.Width(22f)))
+                        {
+                            remove = i;
+                            removeCount = count;
+                        }
+                    }
+                    i = end;
+                    continue;
+                }
                 using (new EditorGUILayout.HorizontalScope())
                 {
                     bool selected = handles.selectedPoint == i;
                     bool follow = CableFollow.IsValid(cp);
-                    if (GUILayout.Toggle(selected, (follow ? "沿う " : cp.wrap ? "巻き " : "中間 ") + i, EditorStyles.miniButton, GUILayout.Width(52f)) && !selected)
+                    if (GUILayout.Toggle(selected, (follow ? "沿う " : cp.wrap ? "巻き " : fastened ? "留め " : "中間 ") + i, EditorStyles.miniButton, GUILayout.Width(52f)) && !selected)
                     {
                         handles.selectedPoint = i;
                         SceneView.RepaintAll();
@@ -718,8 +868,8 @@ namespace TokageWorks
                         }
                         else GUILayout.FlexibleSpace();
                         bool pinned = cp.pinned;
-                        // 巻きつけは必ず通るので、固定の切り替えは出さない
-                        if (!cp.wrap) pinned = GUILayout.Toggle(cp.pinned, new GUIContent("固定", "ON: 必ずここを通る / OFF: 経路を寄せるだけ"), GUILayout.Width(44f));
+                        // 巻きつけと留める点は必ず通るので、固定の切り替えは出さない
+                        if (!cp.wrap && !fastened) pinned = GUILayout.Toggle(cp.pinned, new GUIContent("固定", "ON: 必ずここを通る / OFF: 経路を寄せるだけ"), GUILayout.Width(44f));
                         CableGuiProbe.Mark("pin:" + i);
                         if (EditorGUI.EndChangeCheck())
                         {
@@ -727,7 +877,17 @@ namespace TokageWorks
                             {
                                 cp.position = position;
                                 cp.pinned = pinned;
+                                // 留める点は、面からの位置を取り直す（面の向きはそのまま）
+                                if (fastened) cp.surfacePoint = position - CableFasten.Normal(cp) * working.settings.Radius;
                             });
+                            OnControlPointsChanged();
+                        }
+                        // 留め具は詳細だけ（かんたんでは「留める点を足す」で置く）
+                        if (detailed && !cp.wrap) DrawFastenerPopup(cp, i);
+                        if (detailed && fastened && cp.fastenDirection.sqrMagnitude > 1e-8f &&
+                            GUILayout.Button(new GUIContent("向きを自動に", "Scene ビューで回した向きをやめて、前後の点から決める向きに戻す"), EditorStyles.miniButton, GUILayout.Width(76f)))
+                        {
+                            Edit("Reset Cable Fastener Direction", () => cp.fastenDirection = Vector3.zero);
                             OnControlPointsChanged();
                         }
                     }
@@ -737,7 +897,7 @@ namespace TokageWorks
             }
             if (remove >= 0)
             {
-                Edit("Remove Cable Point", () => cps.RemoveAt(remove));
+                Edit("Remove Cable Point", () => cps.RemoveRange(remove, removeCount));
                 handles.selectedPoint = -1;
                 OnControlPointsChanged();
             }
@@ -935,7 +1095,9 @@ namespace TokageWorks
                 // 沿わせた区間がずれると思って、押さずに保存する人がいた
                 status = followed
                     ? "次は「重力でなじませる」を押してください（沿わせた区間は動きません）"
-                    : "次は「重力でなじませる」を押してください";
+                    : CableFasten.Any(working.controlPoints)
+                        ? "次は「重力でなじませる」を押してください（留めた所は動きません。留めた間が、重さで少し緩みます）"
+                        : "次は「重力でなじませる」を押してください";
             }
             EditorGUILayout.LabelField(string.IsNullOrEmpty(status) ? " " : status, EditorStyles.wordWrappedMiniLabel);
             if (handles.mode == CableSceneHandles.Mode.Grab) DrawGrabTools();

@@ -83,6 +83,17 @@ namespace TokageWorks
         private static readonly Vector2 BAND_HOLE = new Vector2(0.666f, 0.674f);
         private static readonly Vector2 BAND_WHITE = new Vector2(0.686f, 0.694f);
 
+        /// <summary>留め具に使う単色の帯（ケーブルの色で変わらない帯だけ）</summary>
+        public static Vector2 FastenerBand(CableFastenerColor color)
+        {
+            switch (color)
+            {
+                case CableFastenerColor.Black: return BAND_HOLE;
+                case CableFastenerColor.Silver: return BAND_NICKEL;
+                default: return BAND_WHITE;
+            }
+        }
+
         // テクスチャの面の絵（先端の面に平面で貼る）
         // いちばん左のセル（XLR メスの面の絵）は、1.0.0 で保存したケーブルが使っている。今の XLR メスは穴を形で作るので使わない
         private static readonly Rect FACE_IEC_C13 = new Rect(0.26f, 0.71f, 0.23f, 0.23f);

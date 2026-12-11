@@ -787,6 +787,10 @@ namespace TokageWorks
                     Physics.SyncTransforms();
                     view.LookAtDirect(new Vector3(-0.22f, 0.40f, 0.45f), Quaternion.Euler(27f, 200f, 0f), 0.98f);
                     break;
+                case 11:
+                    // 壁に沿ってケーブルを這わせる：床と、奥の壁の広い所が見える所から
+                    view.LookAtDirect(new Vector3(2.40f, 0.75f, -1.10f), Quaternion.Euler(18f, 190f, 0f), 1.90f);
+                    break;
                 default:
                     view.LookAtDirect(new Vector3(0.00f, 0.68f, 0.15f), Quaternion.Euler(24f, 198f, 0f), 0.80f);
                     break;
@@ -834,6 +838,20 @@ namespace TokageWorks
         }
 
         /// <summary>成否の判定に使う、今の状態（保存済みのケーブルと、作りかけのケーブル）</summary>
+        /// <summary>留める点の数と、壁（面の法線が横向き）に留めた数、いちばん低い所の高さ</summary>
+        private static string DescribeFasteners(CableData data, Matrix4x4 m)
+        {
+            int total = 0, onWall = 0, clips = 0;
+            foreach (CableControlPoint cp in data.controlPoints)
+            {
+                if (!CableFasten.IsValid(cp)) continue;
+                total++;
+                if (cp.fastener == CableFastenerType.Clip) clips++;
+                if (Mathf.Abs(m.MultiplyVector(CableFasten.Normal(cp)).normalized.y) < 0.5f) onWall++;
+            }
+            return total + "(wall=" + onWall + ",clip=" + clips + ")";
+        }
+
         private static string Status()
         {
             var text = new StringBuilder();
@@ -869,7 +887,7 @@ namespace TokageWorks
                     " autoLength=" + data.autoLength + " slack=" + data.lengthSlack.ToString("F2") +
                     " penetrations=" + CountPenetrations(data, m) +
                     " connectors=" + data.settings.startConnector + "/" + data.settings.endConnector +
-                    " triple=" + cs.tripleCord + " follows=" + CountFollows(data) +
+                    " triple=" + cs.tripleCord + " follows=" + CountFollows(data) + " fasteners=" + DescribeFasteners(data, m) +
                     " from=" + data.fromPath + " to=" + data.toPath);
             }
             text.AppendLine("savedCount=" + count);

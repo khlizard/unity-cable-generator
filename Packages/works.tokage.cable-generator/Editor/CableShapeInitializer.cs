@@ -60,6 +60,13 @@ namespace TokageWorks
             public List<Vector3> fixedPath;
             // ほかのケーブルに沿わせた区間の前後で、うねりを出す側（水平）。ゼロなら決めない
             public Vector3 outward;
+            // 留めた点と点の間（ほぼ張る区間）。segments は BuildSpans が決める
+            public bool taut;
+            public Vector3 tautDirA;
+            public Vector3 tautDirB;
+            public Vector3 sag;
+            // 留めた点に隣り合う、柔らかい区間
+            public bool nearFastener;
         }
 
         private class Loop
@@ -115,6 +122,7 @@ namespace TokageWorks
             CableControlPoint cp = cps[index];
             if (CableFollow.IsValid(cp)) return new List<Vector3>(cp.followPath);
             if (CableWrap.IsValid(cp)) return CableWrap.BuildPath(cp, settings != null ? settings.Radius : 0f, WrapSeed(settings, index));
+            if (CableFasten.IsValid(cp)) return CableFasten.BuildPath(cps, index, settings, 0f, 0f);
             return null;
         }
 
@@ -228,7 +236,31 @@ namespace TokageWorks
             float route = RouteLength(controlPoints, settings);
             float wrapped = WrappedLength(controlPoints, settings);
             float wanted = (route - wrapped) * (1f + Mathf.Max(0f, slack)) + wrapped;
+            if (CableFasten.Any(controlPoints))
+            {
+                // 留めた点と点の間は、たるみではなく「留めた間の余り」で決める（留めた所は張る。たるみは留めていない所に出る）
+                float tautCurve;
+                float tautChord = TautLength(controlPoints, settings, out tautCurve);
+                float fastenSlack = settings != null ? settings.fastenSlack : 0f;
+                wanted = (route - wrapped - tautChord) * (1f + Mathf.Max(0f, slack)) + tautCurve * (1f + fastenSlack) + wrapped;
+            }
             return Mathf.Max(wanted, MinimumLength(settings, controlPoints));
+        }
+
+        /// <summary>留めた点と点の間（隣り合う留める点どうし）の、直線の長さの合計。curve は、留めた向きをなめらかにつないだ線の長さの合計</summary>
+        private static float TautLength(List<CableControlPoint> cps, CableSettings settings, out float curve)
+        {
+            float chord = 0f;
+            curve = 0f;
+            for (int i = 1; i < cps.Count - 2; i++)
+            {
+                if (!CableFasten.IsValid(cps[i]) || !CableFasten.IsValid(cps[i + 1])) continue;
+                List<Vector3> a = CableFasten.BuildPath(cps, i, settings, 0f, 0f);
+                List<Vector3> b = CableFasten.BuildPath(cps, i + 1, settings, 0f, 0f);
+                chord += Vector3.Distance(a[1], b[0]);
+                curve += CableMath.PolylineLength(CableFasten.Curve(a[1], (a[1] - a[0]).normalized, b[0], (b[1] - b[0]).normalized));
+            }
+            return chord;
         }
 
         /// <summary>決まった経路（棒に巻きつけた螺旋、ほかのケーブルに沿わせた区間）の長さの合計（KeyPathLength と同じ数え方）</summary>
@@ -290,7 +322,9 @@ namespace TokageWorks
                 Span sp = spans[k];
                 Vector3[] pts = sp.rigid
                     ? GenerateRigidSpan(sp)
-                    : GenerateSpan(sp, settings, settings.seed + k * 104729, ground, radius);
+                    : sp.taut
+                        ? GenerateTautSpan(sp)
+                        : GenerateSpan(sp, settings, settings.seed + k * 104729, ground, radius);
                 if (sp.fixedPath != null) chordLoss += Mathf.Max(0f, sp.length - CableMath.PolylineLength(pts, pts.Length));
                 int from = k == 0 ? 0 : 1; // 区間のつなぎ目は前の区間の終点と同じなので飛ばす
                 for (int i = from; i < pts.Length; i++)
@@ -383,6 +417,11 @@ namespace TokageWorks
                 }
             }
 
+            // 留める点：留めた点と点の間の粒子の数が「留めた間の余り」に合うよう、動かない区間の端を少し延ばす
+            Dictionary<int, List<Vector3>> fastenPaths = null;
+            Dictionary<int, int> tautSegments = null;
+            if (CableFasten.Any(cps)) BuildFastenPaths(settings, cps, segLen, out fastenPaths, out tautSegments);
+
             var current = new Span { a = cursor };
             for (int i = 1; i <= last; i++)
             {
@@ -390,6 +429,27 @@ namespace TokageWorks
                 {
                     current.b = tail;
                     spans.Add(current);
+                }
+                else if (fastenPaths != null && fastenPaths.ContainsKey(i))
+                {
+                    List<Vector3> path = fastenPaths[i];
+                    current.b = path[0];
+                    if (!current.taut) current.nearFastener = true;
+                    spans.Add(current);
+                    spans.Add(new Span { a = path[0], b = path[1], rigid = true, fixedPath = path });
+                    current = new Span { a = path[1], nearFastener = true };
+                    int count;
+                    if (tautSegments.TryGetValue(i, out count))
+                    {
+                        List<Vector3> next = fastenPaths[i + 1];
+                        current.nearFastener = false;
+                        current.taut = true;
+                        current.segments = count;
+                        current.tautDirA = (path[1] - path[0]).normalized;
+                        current.tautDirB = (next[1] - next[0]).normalized;
+                        float sign = CableNoise.Hash01(i, settings.seed + 31) < 0.5f ? -1f : 1f;
+                        current.sag = CableFasten.SagDirection(cps[i], cps[i + 1], path[1], next[0], sign);
+                    }
                 }
                 else if (FixedPath(cps, i, settings) != null)
                 {
@@ -426,6 +486,43 @@ namespace TokageWorks
             }
             if (endPlug) spans.Add(new Span { a = tail, b = endPos, rigid = true, fixedPath = endPath });
             return spans;
+        }
+
+        /// <summary>
+        /// 留める点の動かない経路と、留めた点と点の間の粒子の数を決める。
+        /// 留めた間の実際の長さは「粒子の数 × 粒子の間隔」に丸まるので、そのままでは余りが区間ごとにばらつく。
+        /// 粒子の数を先に決め、間の長さがそれに合うよう、動かない区間の端を粒子 1 つぶんまで延ばす
+        /// </summary>
+        private static void BuildFastenPaths(CableSettings settings, List<CableControlPoint> cps, float segLen,
+            out Dictionary<int, List<Vector3>> paths, out Dictionary<int, int> tautSegments)
+        {
+            paths = new Dictionary<int, List<Vector3>>();
+            tautSegments = new Dictionary<int, int>();
+            int last = cps.Count - 1;
+            var back = new float[cps.Count];
+            var front = new float[cps.Count];
+            float stretch = 1f + Mathf.Max(0f, settings.fastenSlack);
+            for (int i = 1; i < last - 1; i++)
+            {
+                if (!CableFasten.IsValid(cps[i]) || !CableFasten.IsValid(cps[i + 1])) continue;
+                int count = 0;
+                for (int it = 0; it < 8; it++)
+                {
+                    List<Vector3> a = CableFasten.BuildPath(cps, i, settings, 0f, front[i]);
+                    List<Vector3> b = CableFasten.BuildPath(cps, i + 1, settings, back[i + 1], 0f);
+                    float length = CableMath.PolylineLength(CableFasten.Curve(a[1], (a[1] - a[0]).normalized, b[0], (b[1] - b[0]).normalized));
+                    if (it == 0) count = Mathf.Max(2, Mathf.FloorToInt(length * stretch / segLen + 1e-3f));
+                    float diff = length - count * segLen / stretch;
+                    if (diff <= 1e-5f) break; // 短すぎて合わせられない区間は、そのまま張る
+                    front[i] += diff * 0.5f;
+                    back[i + 1] += diff * 0.5f;
+                }
+                tautSegments[i] = count;
+            }
+            for (int i = 1; i < last; i++)
+            {
+                if (CableFasten.IsValid(cps[i])) paths[i] = CableFasten.BuildPath(cps, i, settings, back[i], front[i]);
+            }
         }
 
         /// <summary>
@@ -477,7 +574,14 @@ namespace TokageWorks
             foreach (var sp in spans)
             {
                 sp.straightLength = Vector3.Distance(sp.a, sp.b);
-                if (sp.rigid)
+                if (sp.taut)
+                {
+                    // 留めた点と点の間は、粒子の数が決まっている。長さの配分では動かない区間と同じに数える
+                    sp.length = sp.segments * segLen;
+                    rigidTotal += sp.length;
+                    rigidSegments += sp.segments;
+                }
+                else if (sp.rigid)
                 {
                     sp.length = sp.fixedPath != null ? CableMath.PolylineLength(sp.fixedPath) : sp.straightLength;
                     sp.segments = Mathf.Max(1, Mathf.RoundToInt(sp.length / segLen));
@@ -496,7 +600,7 @@ namespace TokageWorks
             float baseTotal = 0f;
             foreach (var sp in spans)
             {
-                if (sp.rigid) continue;
+                if (sp.rigid || sp.taut) continue;
                 sp.basePath = BuildBasePath(sp, segLen, true);
                 sp.baseLength = CableMath.PolylineLength(sp.basePath);
                 baseTotal += sp.baseLength;
@@ -506,7 +610,7 @@ namespace TokageWorks
                 baseTotal = 0f;
                 foreach (var sp in spans)
                 {
-                    if (sp.rigid) continue;
+                    if (sp.rigid || sp.taut) continue;
                     sp.basePath = BuildBasePath(sp, segLen, false);
                     sp.baseLength = sp.straightLength;
                     baseTotal += sp.baseLength;
@@ -519,26 +623,26 @@ namespace TokageWorks
             int flexCount = 0;
             foreach (var sp in spans)
             {
-                if (sp.rigid) continue;
+                if (sp.rigid || sp.taut) continue;
                 weightTotal += sp.baseLength + 0.05f;
                 flexCount++;
             }
             foreach (var sp in spans)
             {
-                if (sp.rigid) continue;
+                if (sp.rigid || sp.taut) continue;
                 sp.length = sp.baseLength + excess * (sp.baseLength + 0.05f) / weightTotal;
             }
 
             // セグメント数は端数を持ち越しながら配り、合計を合わせる
             int flexSegments = Mathf.Max(totalSegments - rigidSegments, flexCount * 2);
             float flexLength = 0f;
-            foreach (var sp in spans) if (!sp.rigid) flexLength += sp.length;
+            foreach (var sp in spans) if (!sp.rigid && !sp.taut) flexLength += sp.length;
             float carry = 0f;
             int assigned = 0;
             int seen = 0;
             foreach (var sp in spans)
             {
-                if (sp.rigid) continue;
+                if (sp.rigid || sp.taut) continue;
                 seen++;
                 if (seen == flexCount)
                 {
@@ -553,7 +657,7 @@ namespace TokageWorks
                 }
             }
             totalSegments = rigidSegments;
-            foreach (var sp in spans) if (!sp.rigid) totalSegments += sp.segments;
+            foreach (var sp in spans) if (!sp.rigid && !sp.taut) totalSegments += sp.segments;
         }
 
         /// <summary>区間の基準経路（ガイド点があればなめらかにつなぐ）</summary>
@@ -601,6 +705,45 @@ namespace TokageWorks
             return pts;
         }
 
+        /// <summary>留めた点と点の間。留めた向きをなめらかにつなぎ、余りのぶんだけ弓なりにふくらませる（蛇行は使わない）</summary>
+        private static Vector3[] GenerateTautSpan(Span sp)
+        {
+            List<Vector3> line = CableFasten.Curve(sp.a, sp.tautDirA, sp.b, sp.tautDirB);
+            Vector3[] pts = CableMath.ResampleUniform(CableFasten.Bow(line, sp.sag, sp.length), sp.segments + 1);
+            pts[0] = sp.a;
+            pts[sp.segments] = sp.b;
+            return pts;
+        }
+
+        /// <summary>
+        /// 宙に張った形（a〜b の直線を、長さに合うよう下へふくらませる）。床をたどると長さが足りない区間に使う。
+        /// ふくらませた所が床や机より下へ出たら、その面の上に乗せる（余った長さは、なじませると面の上に広がる）
+        /// </summary>
+        private static Vector3[] GenerateHangingSpan(Span sp, GroundSampler ground, float radius)
+        {
+            var line = new List<Vector3>(33);
+            for (int i = 0; i <= 32; i++) line.Add(Vector3.Lerp(sp.a, sp.b, i / 32f));
+            List<Vector3> bowed = CableFasten.Bow(line, CableFasten.HangDirection(sp.a, sp.b), sp.length);
+            if (ground != null && !ReferenceEquals(bowed, line))
+            {
+                for (int i = 1; i < bowed.Count - 1; i++)
+                {
+                    // 直線の高さから下を見る（直線より上にある机の天板などには乗せない）
+                    float g;
+                    if (ground(bowed[i], line[i].y + STEP_UP + radius, out g) && g + radius > bowed[i].y)
+                    {
+                        Vector3 p = bowed[i];
+                        p.y = g + radius;
+                        bowed[i] = p;
+                    }
+                }
+            }
+            Vector3[] pts = CableMath.ResampleUniform(bowed, sp.segments + 1);
+            pts[0] = sp.a;
+            pts[sp.segments] = sp.b;
+            return pts;
+        }
+
         // ---------- 区間の形状 ----------
 
         /// <summary>
@@ -621,6 +764,9 @@ namespace TokageWorks
                 return result;
             }
             if (ground == null || error <= sp.length * RETRY_ERROR) return result;
+            // 留めた点に隣り合う区間で、床をたどると長さが合わないとき（壁の高い所に留めた、など）は、宙に張った形にする。
+            // あとは「重力でなじませる」に任せる
+            if (sp.nearFastener && CableMath.PolylineLength(result, result.Length) > sp.length) return GenerateHangingSpan(sp, ground, radius);
             // 机の縁の近くでは、うねりが縁を越えると床まで落ちて長さが合わず、まっすぐな形しか残らないことがある。
             // うねりを反対側へ向けた形や、別の形をいくつか試して、長さがいちばん合うものを使う（合っているときは試さないので、今までの形は変わらない）
             for (int k = 1; k <= RETRY_COUNT * 2 + 1 && error > sp.length * RETRY_ERROR; k++)

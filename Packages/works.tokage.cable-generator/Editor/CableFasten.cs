@@ -1,0 +1,329 @@
+#if UNITY_EDITOR
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace TokageWorks
+{
+    /// <summary>
+    /// 留める点（テープやクリップでケーブルを面に留めた所）。
+    /// 留めた所は、短いまっすぐな動かない区間になる。留めた点と点の間はほぼ張り、ほかの所はシミュレーションどおりに緩む。
+    /// </summary>
+    public static class CableFasten
+    {
+        // 留めた所でまっすぐに保つ長さの下限（直径の何倍か）
+        private const float MIN_LENGTH_DIAMETERS = 4f;
+        // まっすぐに保つ長さは、隣の点までの距離のこの割合まで（隣の区間と重ならないように）
+        private const float NEIGHBOR_LIMIT = 0.4f;
+        private const float DEFAULT_TAPE_WIDTH = 0.05f;
+        private const int CURVE_STEPS = 32;
+
+        // 自動で足す点は、前の点と面の向きがこれより違えば足さない（度）。床から壁へ移る所など
+        public const float SAME_SURFACE_ANGLE = 30f;
+        // 折れがこれより大きければ、角として手前と先の 2 つに分ける（度）
+        public const float CORNER_ANGLE = 30f;
+        // 角で分けた 2 つを、角からどれだけ離すか（最小の曲げ半径の何倍か）
+        private const float CORNER_OFFSET_RADII = 1.5f;
+        // 面を探すとき、面からどれだけ浮かせた所から見るか (m)
+        private const float PROBE_LIFT = 0.05f;
+
+        /// <summary>from から direction へ distance まで見て、面に当たれば、当たった点と法線を返す</summary>
+        public delegate bool SurfaceProbe(Vector3 from, Vector3 direction, float distance, out Vector3 point, out Vector3 normal);
+
+        /// <summary>留める点を作る（面の上の点 surfacePoint に、半径ぶん浮かせて置く）</summary>
+        public static CableControlPoint Create(Vector3 surfacePoint, Vector3 normal, float radius, CableFastenerType type)
+        {
+            normal = normal.sqrMagnitude > 1e-8f ? normal.normalized : Vector3.up;
+            return new CableControlPoint
+            {
+                position = surfacePoint + normal * radius,
+                pinned = true,
+                surfaceNormal = normal,
+                surfacePoint = surfacePoint,
+                fastener = type,
+            };
+        }
+
+        /// <summary>留める点が乗っている面の上の点</summary>
+        public static Vector3 SurfacePoint(CableControlPoint cp, float radius)
+        {
+            return cp.position - Normal(cp) * radius;
+        }
+
+        /// <summary>
+        /// 前の留める点 previous から、面の上の点 surfacePoint までを留める。返すのは足す点（順に並ぶ。最後がクリックした所）。
+        /// 間隔 interval より離れていれば、その間にも等間隔で足す。面が途切れる所、面の向きが違う所には足さない。
+        /// previous が留める点でなければ、クリックした所の 1 つだけ
+        /// </summary>
+        public static List<CableControlPoint> AddAlong(CableControlPoint previous, Vector3 surfacePoint, Vector3 normal, float radius,
+            float interval, CableFastenerType type, SurfaceProbe probe)
+        {
+            var added = new List<CableControlPoint>();
+            normal = normal.sqrMagnitude > 1e-8f ? normal.normalized : Vector3.up;
+            if (previous != null && IsValid(previous) && interval > 1e-3f && Vector3.Angle(Normal(previous), normal) <= SAME_SURFACE_ANGLE)
+            {
+                Vector3 from = SurfacePoint(previous, radius);
+                float distance = Vector3.Distance(from, surfacePoint);
+                // 間隔より少し長いだけなら足さない（短い区間を作らない）
+                int between = Mathf.CeilToInt(distance / interval - 0.25f) - 1;
+                Vector3 middleNormal = (Normal(previous) + normal).normalized;
+                for (int i = 1; i <= between; i++)
+                {
+                    Vector3 onLine = Vector3.Lerp(from, surfacePoint, i / (float)(between + 1));
+                    Vector3 hit;
+                    Vector3 hitNormal;
+                    if (probe == null)
+                    {
+                        added.Add(Create(onLine, middleNormal, radius, type));
+                    }
+                    else if (probe(onLine + middleNormal * PROBE_LIFT, -middleNormal, PROBE_LIFT * 2f, out hit, out hitNormal)
+                             && Vector3.Angle(hitNormal, middleNormal) <= SAME_SURFACE_ANGLE)
+                    {
+                        added.Add(Create(hit, hitNormal, radius, type));
+                    }
+                }
+            }
+            added.Add(Create(surfacePoint, normal, radius, type));
+            return added;
+        }
+
+        /// <summary>
+        /// 留める点 index が、まっすぐ留めてきた列の終わりで、次に留める所 nextSurfacePoint へ大きく折れるなら、
+        /// 角の手前と先の 2 つに分ける（間は自然に曲がる）。分けたら true（index が手前、index + 1 が先になる）
+        /// </summary>
+        public static bool SplitCorner(List<CableControlPoint> cps, int index, Vector3 nextSurfacePoint, Vector3 nextNormal, CableSettings settings)
+        {
+            if (!IsValid(cps, index) || !IsValid(cps, index - 1)) return false;
+            CableControlPoint cp = cps[index];
+            Vector3 normal = Normal(cp);
+            if (Vector3.Angle(normal, nextNormal) > SAME_SURFACE_ANGLE) return false;
+            float radius = settings.Radius;
+            Vector3 corner = SurfacePoint(cp, radius);
+            Vector3 incoming = Vector3.ProjectOnPlane(cp.position - cps[index - 1].position, normal);
+            Vector3 outgoing = Vector3.ProjectOnPlane(nextSurfacePoint - corner, normal);
+            if (incoming.sqrMagnitude < 1e-8f || outgoing.sqrMagnitude < 1e-8f) return false;
+            if (Vector3.Angle(incoming, outgoing) < CORNER_ANGLE) return false;
+            float offset = Mathf.Max(settings.MinBendRadius * CORNER_OFFSET_RADII, FixedLength(cps, index, settings));
+            // 前後の区間が短ければ、分けない（分けた点が前後の点を越える）
+            if (incoming.magnitude < offset * 2f || outgoing.magnitude < offset * 2f) return false;
+            Vector3 dirIn = incoming.normalized;
+            Vector3 dirOut = outgoing.normalized;
+            CableControlPoint before = Create(corner - dirIn * offset, normal, radius, cp.fastener);
+            before.fastenDirection = dirIn;
+            CableControlPoint after = Create(corner + dirOut * offset, normal, radius, cp.fastener);
+            after.fastenDirection = dirOut;
+            cps[index] = before;
+            cps.Insert(index + 1, after);
+            return true;
+        }
+
+        /// <summary>
+        /// from から見た target を、面の上で縦横にそろえる（面の上の点を返す）。
+        /// 壁では上下と水平、床や机の上では、前の区間の向きとその直角、または世界の X・Z のうち、いちばん近い向き
+        /// </summary>
+        public static Vector3 Align(Vector3 from, Vector3 normal, Vector3 target, Vector3 previousLeg)
+        {
+            normal = normal.sqrMagnitude > 1e-8f ? normal.normalized : Vector3.up;
+            Vector3 delta = Vector3.ProjectOnPlane(target - from, normal);
+            if (delta.sqrMagnitude < 1e-10f) return from;
+            var axes = new List<Vector3>();
+            if (Mathf.Abs(normal.y) < CableControlPoint.FACING_UP_NORMAL_Y)
+            {
+                Vector3 up = Vector3.ProjectOnPlane(Vector3.up, normal).normalized;
+                axes.Add(up);
+                axes.Add(Vector3.Cross(normal, up));
+            }
+            else
+            {
+                Vector3 leg = Vector3.ProjectOnPlane(previousLeg, normal);
+                if (leg.sqrMagnitude > 1e-8f)
+                {
+                    axes.Add(leg.normalized);
+                    axes.Add(Vector3.Cross(normal, leg.normalized));
+                }
+                Vector3 x = Vector3.ProjectOnPlane(Vector3.right, normal);
+                if (x.sqrMagnitude > 1e-6f)
+                {
+                    axes.Add(x.normalized);
+                    axes.Add(Vector3.Cross(normal, x.normalized));
+                }
+            }
+            Vector3 best = delta;
+            float bestAlong = 0f;
+            foreach (Vector3 axis in axes)
+            {
+                float along = Vector3.Dot(delta, axis);
+                if (Mathf.Abs(along) > Mathf.Abs(bestAlong))
+                {
+                    bestAlong = along;
+                    best = axis * along;
+                }
+            }
+            return from + best;
+        }
+
+        /// <summary>留める点か（巻きつけ・沿わせた中間点は、その経路が先）</summary>
+        public static bool IsValid(CableControlPoint cp)
+        {
+            return cp != null && cp.fastener != CableFastenerType.None && !CableFollow.IsValid(cp) && !CableWrap.IsValid(cp);
+        }
+
+        /// <summary>中間点 index が留める点か（端点は留める点にならない）</summary>
+        public static bool IsValid(IList<CableControlPoint> cps, int index)
+        {
+            return cps != null && index > 0 && index < cps.Count - 1 && IsValid(cps[index]);
+        }
+
+        /// <summary>留める点が 1 つでもあるか</summary>
+        public static bool Any(IList<CableControlPoint> cps)
+        {
+            if (cps == null) return false;
+            for (int i = 1; i < cps.Count - 1; i++) if (IsValid(cps[i])) return true;
+            return false;
+        }
+
+        /// <summary>留めた面の法線。分からなければ上</summary>
+        public static Vector3 Normal(CableControlPoint cp)
+        {
+            return cp.HasSurfaceNormal ? cp.surfaceNormal.normalized : Vector3.up;
+        }
+
+        /// <summary>
+        /// 留めた所でケーブルが通る向き（始点から終点へ進む向き、面に沿う）。
+        /// 指定が無ければ、隣の留める点への向きを使う。隣が両方とも留める点（または、どちらも違う）なら、遠いほうへの向き
+        /// </summary>
+        public static Vector3 Direction(IList<CableControlPoint> cps, int index)
+        {
+            CableControlPoint cp = cps[index];
+            Vector3 normal = Normal(cp);
+            if (cp.fastenDirection.sqrMagnitude > 1e-8f)
+            {
+                Vector3 given = Vector3.ProjectOnPlane(cp.fastenDirection, normal);
+                if (given.sqrMagnitude > 1e-8f) return given.normalized;
+            }
+            Vector3 incoming = cp.position - ExitPoint(cps[index - 1]);
+            Vector3 outgoing = cps[index + 1].position - cp.position;
+            // 片側だけが留める点なら、そちらへの向き（留めて這わせた直線の向き）。両側とも同じ種類なら、遠いほう
+            bool fastenedBefore = IsValid(cps, index - 1);
+            bool fastenedAfter = IsValid(cps, index + 1);
+            bool useIncoming = fastenedBefore != fastenedAfter ? fastenedBefore : incoming.sqrMagnitude >= outgoing.sqrMagnitude;
+            Vector3 first = useIncoming ? incoming : outgoing;
+            Vector3 second = useIncoming ? outgoing : incoming;
+            Vector3 d = Vector3.ProjectOnPlane(first, normal);
+            if (d.sqrMagnitude < first.sqrMagnitude * 1e-4f || d.sqrMagnitude < 1e-10f) d = Vector3.ProjectOnPlane(second, normal);
+            if (d.sqrMagnitude < 1e-10f)
+            {
+                d = Vector3.Cross(normal, Vector3.up);
+                if (d.sqrMagnitude < 1e-6f) d = Vector3.Cross(normal, Vector3.right);
+            }
+            return d.normalized;
+        }
+
+        /// <summary>中間点を通り過ぎた所（沿わせた経路なら、その終わり）</summary>
+        private static Vector3 ExitPoint(CableControlPoint cp)
+        {
+            if (CableFollow.IsValid(cp)) return cp.followPath[cp.followPath.Length - 1];
+            if (CableWrap.IsValid(cp)) return cp.wrapEnd;
+            return cp.position;
+        }
+
+        /// <summary>留めた所でまっすぐに保つ長さ (m)</summary>
+        public static float FixedLength(IList<CableControlPoint> cps, int index, CableSettings settings)
+        {
+            float length = settings != null
+                ? Mathf.Max(settings.fastenTapeWidth, settings.diameter * MIN_LENGTH_DIAMETERS)
+                : DEFAULT_TAPE_WIDTH;
+            Vector3 p = cps[index].position;
+            float near = Mathf.Min(Vector3.Distance(p, ExitPoint(cps[index - 1])), Vector3.Distance(p, cps[index + 1].position));
+            return Mathf.Max(Mathf.Min(length, near * NEIGHBOR_LIMIT), 0.004f);
+        }
+
+        /// <summary>留めた所の、まっすぐで動かない経路（2 点）。position が真ん中。back・front は、前後へ延ばす長さ</summary>
+        public static List<Vector3> BuildPath(IList<CableControlPoint> cps, int index, CableSettings settings, float back, float front)
+        {
+            Vector3 d = Direction(cps, index);
+            float half = FixedLength(cps, index, settings) * 0.5f;
+            Vector3 c = cps[index].position;
+            return new List<Vector3> { c - d * (half + back), c + d * (half + front) };
+        }
+
+        /// <summary>a を dirA の向きに出て、b に dirB の向きで入る、なめらかな線（一直線なら直線）</summary>
+        public static List<Vector3> Curve(Vector3 a, Vector3 dirA, Vector3 b, Vector3 dirB)
+        {
+            float handle = Vector3.Distance(a, b) / 3f;
+            Vector3 p1 = a + dirA * handle;
+            Vector3 p2 = b - dirB * handle;
+            var pts = new List<Vector3>(CURVE_STEPS + 1);
+            for (int i = 0; i <= CURVE_STEPS; i++)
+            {
+                float t = i / (float)CURVE_STEPS;
+                float u = 1f - t;
+                pts.Add(u * u * u * a + 3f * u * u * t * p1 + 3f * u * t * t * p2 + t * t * t * b);
+            }
+            return pts;
+        }
+
+        /// <summary>
+        /// 線を sag の向きへ弓なりにふくらませて、長さを length に合わせる（両端は動かさず、両端の向きも変えない）。
+        /// 元の線が length より長ければ、そのまま返す
+        /// </summary>
+        public static List<Vector3> Bow(List<Vector3> line, Vector3 sag, float length)
+        {
+            if (sag.sqrMagnitude < 1e-8f || CableMath.PolylineLength(line) >= length) return line;
+            sag.Normalize();
+            float lo = 0f;
+            float hi = Mathf.Max(length, 0.01f);
+            List<Vector3> result = line;
+            for (int it = 0; it < 30; it++)
+            {
+                float mid = (lo + hi) * 0.5f;
+                result = Offset(line, sag, mid);
+                if (CableMath.PolylineLength(result) > length) hi = mid;
+                else lo = mid;
+            }
+            return result;
+        }
+
+        private static List<Vector3> Offset(List<Vector3> line, Vector3 sag, float amount)
+        {
+            int n = line.Count;
+            var pts = new List<Vector3>(n);
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)(n - 1);
+                float w = 16f * t * t * (1f - t) * (1f - t);
+                pts.Add(line[i] + sag * (amount * w));
+            }
+            return pts;
+        }
+
+        /// <summary>宙に張った線がふくらむ向き（真下の、a〜b に直交する成分）。a〜b がほぼ鉛直ならゼロ</summary>
+        public static Vector3 HangDirection(Vector3 a, Vector3 b)
+        {
+            Vector3 chord = b - a;
+            if (chord.sqrMagnitude < 1e-10f) return Vector3.zero;
+            Vector3 down = Vector3.ProjectOnPlane(Vector3.down, chord.normalized);
+            return down.sqrMagnitude > 0.04f ? down.normalized : Vector3.zero;
+        }
+
+        /// <summary>
+        /// 留めた点と点の間がふくらむ向き。床や机の上（どちらも上向きの面）なら面の上で横へ、壁や宙なら下へ。
+        /// 下へ出せない（鉛直に走る）ときは、面の上で横へ
+        /// </summary>
+        public static Vector3 SagDirection(CableControlPoint from, CableControlPoint to, Vector3 a, Vector3 b, float sign)
+        {
+            Vector3 chord = b - a;
+            if (chord.sqrMagnitude < 1e-10f) return Vector3.zero;
+            Vector3 normal = Normal(from);
+            bool flat = normal.y > CableControlPoint.FACING_UP_NORMAL_Y && Normal(to).y > CableControlPoint.FACING_UP_NORMAL_Y;
+            if (!flat)
+            {
+                Vector3 down = HangDirection(a, b);
+                if (down != Vector3.zero) return down;
+            }
+            Vector3 side = Vector3.Cross(normal, chord.normalized);
+            if (side.sqrMagnitude < 1e-6f) return Vector3.zero;
+            return side.normalized * (sign >= 0f ? 1f : -1f);
+        }
+    }
+}
+#endif

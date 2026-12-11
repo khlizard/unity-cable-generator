@@ -127,6 +127,14 @@ namespace TokageWorks
         [Tooltip("端の 3 つの端子の間隔＝差し込み口の間隔 (m)")]
         public float tripleJackPitch = 0.016f;
 
+        // ---------- 留める点（既存の項目の後ろに足している。留める点が無ければ何も変わらない） ----------
+        [Tooltip("留めた点と点の間の余り。0.003 で 0.3 %。「たるみ」は、留めていない所にだけ効く")]
+        public float fastenSlack = 0.003f;
+        [Tooltip("テープの幅 (m)。ケーブルに沿った向きの長さ")]
+        public float fastenTapeWidth = 0.05f;
+        [Tooltip("テープの色")]
+        public CableFastenerColor fastenTapeColor = CableFastenerColor.White;
+
         /// <summary>3 本並びが効くか。カール、L字・登録した端子とは一緒に使えず、そのときは 1 本のまま</summary>
         public bool TripleCordActive
         {
@@ -261,6 +269,8 @@ namespace TokageWorks
             capRings = Mathf.Clamp(capRings, 0, 6);
             capHeight = Mathf.Clamp01(capHeight);
             connectorScale = Mathf.Clamp(connectorScale, 0.5f, 3f);
+            fastenSlack = Mathf.Clamp(fastenSlack, 0f, 0.2f);
+            fastenTapeWidth = Mathf.Clamp(fastenTapeWidth, 0.01f, 0.3f);
             startConnectorRoll = Mathf.Clamp(startConnectorRoll, -180f, 180f);
             endConnectorRoll = Mathf.Clamp(endConnectorRoll, -180f, 180f);
             coilWireDiameter = Mathf.Clamp(coilWireDiameter, 0.0005f, Mathf.Max(0.0005f, diameter * 0.8f));
@@ -304,8 +314,26 @@ namespace TokageWorks
                 startCustomConnector = startCustomConnector,
                 endCustomConnector = endCustomConnector,
                 generateUv2 = false, // UV2 は Bake のときだけ作る（プレビューでは重いので作らない）
+                fastenTapeWidth = fastenTapeWidth,
+                fastenTapeColor = fastenTapeColor,
             };
         }
+    }
+
+    /// <summary>留め具の種類。保存されるので、番号を変えない</summary>
+    public enum CableFastenerType
+    {
+        [InspectorName("なし")] None = 0,
+        [InspectorName("テープ")] Tape = 1,
+        [InspectorName("クリップ")] Clip = 2,
+    }
+
+    /// <summary>テープの色。保存されるので、番号を変えない</summary>
+    public enum CableFastenerColor
+    {
+        [InspectorName("白")] White = 0,
+        [InspectorName("黒")] Black = 1,
+        [InspectorName("銀")] Silver = 2,
     }
 
     /// <summary>
@@ -346,6 +374,12 @@ namespace TokageWorks
         public string followName;
         // 沿わせたケーブルから見て、どちら側へずらしたか。+1 なら、経路の向きに対して Cross(上, 向き) の側（元のケーブルはその反対側）
         public float followSide = 1f;
+
+        // ---- 留める点（中間点だけ有効。既存の項目の後ろに足している） ----
+        [Tooltip("なし以外なら、ここでケーブルを面に留める。留めた所は、なじませても動かない")]
+        public CableFastenerType fastener = CableFastenerType.None;
+        // 留めた所でケーブルが通る向き。ゼロなら、前後の点から決める（CableFasten.Direction）
+        public Vector3 fastenDirection;
 
         // 面の法線の Y がこれより大きければ「上向きの面」（床や机の上）とみなす
         public const float FACING_UP_NORMAL_Y = 0.7f;
