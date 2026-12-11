@@ -661,7 +661,7 @@ namespace TokageWorks
                 case Mode.AddFastened:
                     text = "クリックした所を" + (fastenType == CableFastenerType.Clip ? "クリップ" : "テープ") + "で留める。始まり・角・終わりを順にクリック"
                         + (fastenInterval > 0f ? $"。間は {fastenInterval * 100f:0.#} cm ごとに自動で留める" : "")
-                        + "（まっすぐ・直角に近いとそろう。Shift でいつもそろえる。Esc で終了）";
+                        + "（前の点から、まっすぐか直角にそろう。斜めに置くときは Shift を押しながら。Esc で終了）";
                     break;
                 case Mode.Grab: text = "点をクリックしてつまみ、矢印で動かす（Esc で終了）"; break;
                 case Mode.PickFollow: text = "沿わせるケーブル（保存したケーブル）をクリック。作っている途中のケーブルは白い線で出しています（Esc で終了）"; break;
@@ -720,7 +720,7 @@ namespace TokageWorks
             }
             if (picked && mode == Mode.AddFastened && data.controlPoints.Count >= 2)
             {
-                // 前の点から線を引いて、どこまで留めるかを見せる。Shift のあいだは、前の点から縦横にそろえる
+                // 前の点から線を引いて、どこまで留めるかを見せる。前の点から縦横にそろえる（直角を目で合わせなくてよいように）。Shift のあいだは、そろえない
                 int anchor = FastenAnchor(data, point);
                 CableControlPoint from = data.controlPoints[anchor];
                 Vector3 fromSurface = from.position - normal * data.settings.Radius;
@@ -729,8 +729,8 @@ namespace TokageWorks
                 {
                     Vector3 leg = from.position - data.controlPoints[anchor - 1].position;
                     Vector3 target = point - normal * data.settings.Radius;
-                    Vector3 aligned = e.shift ? CableFasten.Align(fromSurface, normal, target, leg) : CableFasten.Snap(fromSurface, normal, target, leg, out snapped);
-                    snapped |= e.shift;
+                    Vector3 aligned = e.shift ? target : CableFasten.Align(fromSurface, normal, target, leg);
+                    snapped = !e.shift;
                     Vector3 hit;
                     Vector3 hitNormal;
                     if (snapped && ProbeSurface(data.settings, aligned + normal * 0.05f, -normal, 0.1f, out hit, out hitNormal))
@@ -1129,7 +1129,7 @@ namespace TokageWorks
         /// 端子の付いた端を壁や機材の側面に置いたときは、端子が面に挿さるよう面の上に置き、ケーブルが面に垂直に出るよう向きを指定する。
         /// 床や机の上のような上向きの面では、端子ごと寝かせて置く（挿したいときは、ウィンドウの「面に垂直」を押す）。
         /// </summary>
-        private static void PlaceEndpoint(CableData data, CableControlPoint cp, bool isStart, Vector3 point, Vector3 surfaceNormal)
+        internal static void PlaceEndpoint(CableData data, CableControlPoint cp, bool isStart, Vector3 point, Vector3 surfaceNormal)
         {
             CableSettings s = data.settings;
             CableConnectorType connector = s.ResolvedConnector(isStart);

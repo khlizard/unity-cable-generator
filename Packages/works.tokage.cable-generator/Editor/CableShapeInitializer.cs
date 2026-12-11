@@ -67,6 +67,9 @@ namespace TokageWorks
             public Vector3 sag;
             // 留めた点に隣り合う、柔らかい区間
             public bool nearFastener;
+            // 壁に留めた点に隣り合う区間で、その壁の面（点と、外向きの法線）。形がこの面より奥へ出ないようにする。ゼロなら決めない
+            public Vector3 wallNormal;
+            public Vector3 wallPoint;
         }
 
         private class Loop
@@ -436,15 +439,28 @@ namespace TokageWorks
                     List<Vector3> path = fastenPaths[i];
                     current.b = path[0];
                     if (!current.taut) current.nearFastener = true;
+                    Vector3 fastenNormal = CableFasten.Normal(cps[i]);
+                    bool onWall = Mathf.Abs(fastenNormal.y) < CableControlPoint.FACING_UP_NORMAL_Y;
+                    if (onWall && !current.taut)
+                    {
+                        current.wallNormal = fastenNormal;
+                        current.wallPoint = path[0];
+                    }
                     spans.Add(current);
                     spans.Add(new Span { a = path[0], b = path[1], rigid = true, fixedPath = path });
                     current = new Span { a = path[1], nearFastener = true };
+                    if (onWall)
+                    {
+                        current.wallNormal = fastenNormal;
+                        current.wallPoint = path[1];
+                    }
                     int count;
                     if (tautSegments.TryGetValue(i, out count))
                     {
                         List<Vector3> next = fastenPaths[i + 1];
                         current.nearFastener = false;
                         current.taut = true;
+                        current.wallNormal = Vector3.zero;
                         current.segments = count;
                         current.tautDirA = (path[1] - path[0]).normalized;
                         current.tautDirB = (next[1] - next[0]).normalized;
@@ -753,6 +769,20 @@ namespace TokageWorks
         /// 机から床へ落ちるような高さの変化で長さを使うぶんは、水平の長さを減らして合わせる。
         /// </summary>
         private static Vector3[] GenerateSpan(Span sp, CableSettings s, int seed, GroundSampler ground, float radius)
+        {
+            Vector3[] points = GenerateSpanFree(sp, s, seed, ground, radius);
+            if (sp.wallNormal == Vector3.zero) return points;
+            // 壁に留めた点から床へ下りる区間：うねりが壁の奥へ出ると、なじませても壁の中に残る。壁の面まで戻す
+            // （壁のすぐ下の床に端を置いたとき、下りる所がまるごと壁の中にできていた）
+            for (int i = 1; i < points.Length - 1; i++)
+            {
+                float behind = Vector3.Dot(points[i] - sp.wallPoint, sp.wallNormal);
+                if (behind < 0f) points[i] -= sp.wallNormal * behind;
+            }
+            return points;
+        }
+
+        private static Vector3[] GenerateSpanFree(Span sp, CableSettings s, int seed, GroundSampler ground, float radius)
         {
             float error;
             Vector3[] result = GenerateSpanOnce(sp, s, seed, false, ground, radius, out error);

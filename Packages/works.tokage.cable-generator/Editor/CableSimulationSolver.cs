@@ -60,6 +60,8 @@ namespace TokageWorks
         private readonly int neighborSkip;
         private CableCollisionSolver environment;
         private readonly CableSelfCollision self;
+        private readonly CableNeighbors neighbors;
+        private readonly float halfWidth;
         private int calmSteps;
         // 面に当たった粒子の「面の向き × めり込み量」
         private readonly Vector3[] contactBuffer;
@@ -67,8 +69,9 @@ namespace TokageWorks
         /// <param name="positions">今の粒子位置（ここから解き始める）</param>
         /// <param name="pinned">固定する粒子</param>
         /// <param name="restShape">曲げの静止形状（null なら直線）</param>
+        /// <param name="neighbors">ほかの保存したケーブル（重なった所から押し出す。null なら相手にしない）</param>
         /// <param name="tether">固定した粒子からの道のりより遠くへ行かせない（留める点のあるケーブル。重さで伸びて、留めた間が設定より垂れるのを防ぐ）</param>
-        public CableSimulationSolver(CableSettings settings, Vector3[] positions, bool[] pinned, Vector3[] restShape, bool tether = false)
+        public CableSimulationSolver(CableSettings settings, Vector3[] positions, bool[] pinned, Vector3[] restShape, bool tether = false, CableNeighbors neighbors = null)
         {
             if (tether) BuildTethers(positions.Length, pinned);
             this.settings = settings.Clone();
@@ -117,6 +120,8 @@ namespace TokageWorks
 
             environment = new CableCollisionSolver(settings);
             self = settings.selfCollision ? new CableSelfCollision() : null;
+            this.neighbors = settings.selfCollision ? neighbors : null;
+            halfWidth = CableFollow.HalfWidth(settings);
         }
 
         public void Dispose()
@@ -168,6 +173,7 @@ namespace TokageWorks
                 SolveDistance(false);
                 SolveTethers();
                 if (self != null) self.Solve(Pos, Prev, InvMass, Count, radius, neighborSkip, settings.friction);
+                if (neighbors != null) neighbors.Solve(Pos, Prev, InvMass, Count, radius, halfWidth, restLength, settings.friction);
                 // 曲げは衝突のあとに解く。先に解くと、面に当たっている粒子だけが曲げで沈んでから押し戻されるので、
                 // 机の縁などで 1 点だけ折れる。あとに解けば形はなめらかで、面へのめり込みは目に見えない量で済む。
                 // 曲げで動いたぶんにも、あとから面との摩擦をかける

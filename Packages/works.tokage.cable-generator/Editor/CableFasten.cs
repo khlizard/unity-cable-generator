@@ -130,6 +130,44 @@ namespace TokageWorks
             return changed;
         }
 
+        /// <summary>
+        /// まっすぐ留めた所（a〜b 番の留める点）の長さを length にする。a は動かさず、b と、その先の点（終点は除く）を同じだけずらす。
+        /// 間の点は、同じ割合で並べ直す。ずらした先に面が無ければ、何も変えずに false
+        /// </summary>
+        public static bool SetRunLength(List<CableControlPoint> cps, int a, int b, float length, CableSettings settings, SurfaceProbe probe)
+        {
+            if (cps == null || settings == null || a < 1 || b <= a || b >= cps.Count - 1 || length < 0.05f) return false;
+            float radius = settings.Radius;
+            Vector3 start = SurfacePoint(cps[a], radius);
+            Vector3 run = SurfacePoint(cps[b], radius) - start;
+            float old = run.magnitude;
+            if (old < 1e-4f) return false;
+            Vector3 delta = run / old * (length - old);
+            var moved = new List<CableControlPoint>();
+            for (int i = a + 1; i < cps.Count - 1; i++)
+            {
+                CableControlPoint copy = cps[i].Clone();
+                if (!IsValid(copy))
+                {
+                    if (i > b) copy.position += delta;
+                    moved.Add(copy);
+                    continue;
+                }
+                Vector3 normal = Normal(copy);
+                Vector3 surface = SurfacePoint(copy, radius);
+                Vector3 target = i >= b ? surface + delta : start + (surface - start) * (length / old);
+                Vector3 hit;
+                Vector3 hitNormal;
+                if (probe == null || !probe(target + normal * 0.05f, -normal, 0.1f, out hit, out hitNormal)) return false;
+                copy.surfacePoint = hit;
+                copy.surfaceNormal = hitNormal;
+                copy.position = hit + hitNormal * radius;
+                moved.Add(copy);
+            }
+            for (int i = a + 1; i < cps.Count - 1; i++) cps[i] = moved[i - a - 1];
+            return true;
+        }
+
         /// <summary>まっすぐ並んだ留める点の列（始まりと終わりの番号）。長さを見せるのに使う</summary>
         public static List<Vector2Int> StraightRuns(IList<CableControlPoint> cps, float radius)
         {

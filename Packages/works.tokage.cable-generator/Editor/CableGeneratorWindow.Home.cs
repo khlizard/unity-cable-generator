@@ -80,9 +80,13 @@ namespace TokageWorks
         /// 保存したケーブルが机や機材を突き抜けていないかを調べ、突き抜けていれば知らせる文を返す（無ければ null）。
         /// 合わせ直したあとに使う（作り直した形は、なじませていないので、突き抜けることがある）
         /// </summary>
+        // 合わせ直したあと、机や機材を突き抜けているケーブル。一覧の行に印を出し、直して上書き保存したら外す
+        private static readonly HashSet<GameObject> penetratingCables = new HashSet<GameObject>();
+
         private static string DescribePenetrations(List<GameObject> cables)
         {
             var found = new List<string>();
+            foreach (GameObject cable in cables) penetratingCables.Remove(cable);
             foreach (GameObject cable in cables)
             {
                 CableData asset;
@@ -95,10 +99,11 @@ namespace TokageWorks
                     CableShapeInitializer.EndClearance(s, true), CableShapeInitializer.EndClearance(s, false));
                 if (hits.Count == 0) continue;
                 found.Add($"「{cable.name}」が「{hits[0].objectName}」");
+                penetratingCables.Add(cable);
             }
             if (found.Count == 0) return null;
             return $"合わせ直しました。ただし、{string.Join("、", found)}を突き抜けています。" +
-                   "「編集」で開くと赤い印が出るので、その外側に中間点を足して、「重力でなじませる」を押してください。";
+                   "一覧の「編集して直す」で開くと赤い印が出るので、その外側に中間点を足して、「重力でなじませる」を押してください。";
         }
 
         private IEnumerable<GameObject> HomeCables()
@@ -235,7 +240,15 @@ namespace TokageWorks
                         GUILayout.Label(row.note, EditorStyles.miniLabel, GUILayout.ExpandWidth(false));
                         GUI.contentColor = old;
                     }
-                    if (GUILayout.Button("編集", EditorStyles.miniButtonRight, GUILayout.Width(44f)))
+                    bool penetrating = penetratingCables.Contains(row.cable);
+                    if (penetrating)
+                    {
+                        Color old = GUI.contentColor;
+                        GUI.contentColor = NOTE_COLOR;
+                        GUILayout.Label(new GUIContent("突き抜けている", "合わせ直した形が、机や機材を突き抜けている。右のボタンで開いて直す"), EditorStyles.miniLabel, GUILayout.ExpandWidth(false));
+                        GUI.contentColor = old;
+                    }
+                    if (GUILayout.Button(penetrating ? "編集して直す" : "編集", EditorStyles.miniButtonRight, GUILayout.Width(penetrating ? 84f : 44f)))
                     {
                         Selection.activeGameObject = row.cable;
                         LoadSelected(row.cable);

@@ -113,6 +113,8 @@ namespace TokageWorks
             if (list == null) return "list が null です。";
             var colliders = new List<MeshCollider>();
             var layerBackups = new List<KeyValuePair<GameObject, int>>();
+            // collideWithPrevious が false のときは、同じ呼び出しで作ったケーブルを、ほかのケーブルとの衝突の相手にもしない
+            var ignoredHere = new List<GameObject>();
             try
             {
                 for (int i = 0; i < list.Length; i++)
@@ -148,6 +150,7 @@ namespace TokageWorks
                     int verts = filter != null && filter.sharedMesh != null ? filter.sharedMesh.vertexCount : 0;
                     sb.AppendLine($"{go.name}: 全長 {length:0.00} m, 頂点 {verts}" + (string.IsNullOrEmpty(message) ? "" : " | " + message));
 
+                    if (!collideWithPrevious && CableNeighbors.ignored.Add(go)) ignoredHere.Add(go);
                     if (collideWithPrevious && filter != null && filter.sharedMesh != null)
                     {
                         // 衝突レイヤーに入っていなければ、一時的に入っているレイヤーへ移す
@@ -179,6 +182,7 @@ namespace TokageWorks
                 {
                     if (pair.Key != null) pair.Key.layer = pair.Value;
                 }
+                foreach (GameObject made in ignoredHere) CableNeighbors.ignored.Remove(made);
                 if (colliders.Count > 0) Physics.SyncTransforms();
             }
             return sb.ToString();
@@ -989,7 +993,7 @@ namespace TokageWorks
                 }
                 if (!string.IsNullOrEmpty(genMessage)) warnings.Add(genMessage);
                 // 重い同期処理。1 本につき 1 回だけ呼ぶ
-                CablePipeline.SimulateBlocking(data);
+                CablePipeline.SimulateBlocking(data, -1, existing);
                 ok = true;
                 message = string.Join(" / ", warnings);
                 return data;
@@ -1049,7 +1053,7 @@ namespace TokageWorks
                     message = "生成できません: " + genMessage;
                     return null;
                 }
-                CablePipeline.SimulateBlocking(data);
+                CablePipeline.SimulateBlocking(data, -1, bakedCable);
                 ok = true;
                 message = genMessage;
                 if (lengthened)

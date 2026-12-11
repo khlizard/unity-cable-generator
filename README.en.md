@@ -55,6 +55,7 @@ Other buttons you will use often:
 | たるみ (%) | Slack: extra length added to the path, in percent |
 | 点をつまんで直す | Grab points on the cable and drag them |
 | 突き抜け | Red mark in the Scene view where the cable passes through a collider |
+| ケーブル同士の衝突 | Collision between cables (on by default): a cable does not pass through itself, and a new cable rests on top of saved cables it crosses |
 
 Details are in the [manual](Packages/works.tokage.cable-generator/Manual/CableGenerator_Manual.md) (Japanese, with pictures).
 

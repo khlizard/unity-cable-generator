@@ -28,6 +28,7 @@ namespace TokageWorks
         // 「留める点を足す」で使う、留め具の種類と、自動で留める間隔（置くときだけ使うので、ケーブルには保存しない）
         private const string PREF_FASTEN_TYPE = "TokageWorks.CableGenerator.FastenType";
         private const string PREF_FASTEN_INTERVAL = "TokageWorks.CableGenerator.FastenInterval";
+        private const string PREF_FASTEN_TAPE = "TokageWorks.CableGenerator.FastenTapeColor";
         private const float DEFAULT_FASTEN_INTERVAL = 0.5f;
         private CableFastenerType fastenType = CableFastenerType.Tape;
         private float fastenInterval = DEFAULT_FASTEN_INTERVAL;
@@ -565,6 +566,8 @@ namespace TokageWorks
             editingAsset = null;
             editingObject = null;
             bakeName = CableAssetBaker.DEFAULT_NAME;
+            // テープの色は、前に選んだ色から始める（はじめは黒。床に貼るテープは黒が多い）
+            working.settings.fastenTapeColor = (CableFastenerColor)Mathf.Clamp(EditorPrefs.GetInt(PREF_FASTEN_TAPE, (int)CableFastenerColor.Black), 0, 2);
             // 前のケーブルから残っているツールのマテリアルは、いま選んでいる種類のものに取り替える（独自のマテリアルは残す）
             if (working.material == null || CableMaterialLibrary.IsToolMaterial(working.material)) working.material = CableMaterialLibrary.GetCable(CableMaterialLibrary.Selected, working.settings.color);
             if (CableMaterialLibrary.IsToolMaterial(working.connectorMaterial)) working.connectorMaterial = null;
@@ -729,7 +732,7 @@ namespace TokageWorks
             if (!working.HasShape) return;
             Undo.RecordObject(working, "Simulate Cable");
             changed = true;
-            CableSimulationSolver solver = CablePipeline.CreateSolver(working);
+            CableSimulationSolver solver = CablePipeline.CreateSolver(working, editingObject);
             if (solver == null) return;
             // 初期形状についての警告と突き抜けの印は、なじませ始めたら当てはまらなくなるので消す
             ShowMessage(null, MessageType.None);
@@ -776,9 +779,21 @@ namespace TokageWorks
             });
         }
 
+        /// <summary>突き抜けが残ったまま保存しようとしたら、確かめる（知らせが出たまま保存してよいのか迷う人がいた）</summary>
+        private bool ConfirmPenetrationBeforeBake()
+        {
+            if (handles.penetrations.Count == 0) return true;
+            string what = handles.penetrationNames.Count > 0 && !string.IsNullOrEmpty(handles.penetrationNames[0]) ? "「" + handles.penetrationNames[0] + "」" : "物";
+            return EditorUtility.DisplayDialog("突き抜けたまま保存しますか",
+                $"ケーブルが{what}を突き抜けています（{handles.penetrations.Count} か所。Scene ビューの赤い印）。\n" +
+                "直すときは「やめる」を押し、赤い印の外側に中間点を足して、「重力でなじませる」を押します。",
+                "このまま保存する", "やめる");
+        }
+
         private void BakeNew()
         {
             if (!CheckEndsBeforeBake()) return;
+            if (!ConfirmPenetrationBeforeBake()) return;
             RestoreEditingObject();
             PrepareRecord();
             CableData asset;
@@ -789,13 +804,15 @@ namespace TokageWorks
                 return;
             }
             ExitToIdle();
+            // 保存したケーブルは選ばない（選択の橙色の縁で、留め具や仕上がりが見えなくなる）。Hierarchy で場所だけ示す
+            EditorGUIUtility.PingObject(go);
             ShowMessage($"「{go.name}」を保存しました（メッシュのアセットと、シーンのオブジェクト）。シーンのファイルは、いつもどおり Ctrl + S で保存してください。", MessageType.Info);
-            Selection.activeGameObject = go;
         }
 
         private void BakeUpdate()
         {
             if (!CheckEndsBeforeBake()) return;
+            if (!ConfirmPenetrationBeforeBake()) return;
             if (!EditorUtility.DisplayDialog("上書き保存", $"「{editingAsset.name}」を上書きします。", "上書きする", "やめる"))
             {
                 return;
@@ -806,12 +823,14 @@ namespace TokageWorks
             CableBackup.Begin("上書き保存: " + editingAsset.name);
             CableBackup.Add(editingAsset);
             GameObject saved = editingObject;
+            int penetrationsAtSave = handles.penetrations.Count;
             if (CableAssetBaker.BakeUpdate(working, editingAsset, editingObject))
             {
                 string savedName = editingAsset.name;
                 ExitToIdle();
                 ShowMessage($"「{savedName}」を上書き保存しました。", MessageType.Info);
-                Selection.activeGameObject = saved;
+                if (saved != null) EditorGUIUtility.PingObject(saved);
+                if (saved != null && penetrationsAtSave == 0) penetratingCables.Remove(saved);
             }
             else
             {

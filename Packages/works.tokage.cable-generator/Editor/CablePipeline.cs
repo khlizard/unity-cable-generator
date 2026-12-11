@@ -48,19 +48,22 @@ namespace TokageWorks
         }
 
         /// <summary>今の形状から解き始めるソルバーを作る（使い終わったら Dispose する）</summary>
-        public static CableSimulationSolver CreateSolver(CableData data)
+        /// <param name="self">編集中のケーブル自身（GameObject か保存先の CableData）。ほかのケーブルとの衝突の相手から外す</param>
+        public static CableSimulationSolver CreateSolver(CableData data, UnityEngine.Object self = null)
         {
             if (!data.HasShape) return null;
             int n = data.positions.Length;
             var pinned = new bool[n];
             for (int i = 0; i < n; i++) pinned[i] = data.IsPinned(i);
-            return new CableSimulationSolver(data.settings, data.positions, pinned, data.initialPositions, CableFasten.Any(data.controlPoints));
+            // 「ケーブル同士の衝突」が ON なら、シーンのほかの保存したケーブルにも当たる（あとから引いたほうが上に乗る）
+            CableNeighbors neighbors = data.settings.selfCollision ? CableNeighbors.Collect(data.positions, data.settings, self) : null;
+            return new CableSimulationSolver(data.settings, data.positions, pinned, data.initialPositions, CableFasten.Any(data.controlPoints), neighbors);
         }
 
         /// <summary>止まるまで一気に解く（テストやスクリプト用）。戻り値は進めたステップ数。</summary>
-        public static int SimulateBlocking(CableData data, int maxSteps = -1)
+        public static int SimulateBlocking(CableData data, int maxSteps = -1, UnityEngine.Object self = null)
         {
-            var solver = CreateSolver(data);
+            var solver = CreateSolver(data, self);
             if (solver == null) return 0;
             try
             {

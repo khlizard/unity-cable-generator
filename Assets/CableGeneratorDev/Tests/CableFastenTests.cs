@@ -271,6 +271,109 @@ namespace TokageWorks
                 Object.DestroyImmediate(wall);
             }
         }
+
+        // 壁のすぐ下の床に端を下ろしても、ケーブルが壁の中へ入らない（壁際に下ろすのはふつうの置き方）
+        [Test]
+        public void Fasten_OnWall_EndsRightBelowTheWall_DoNotGoIntoTheWall()
+        {
+            var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            floor.transform.position = new Vector3(1.5f, -0.5f, 0f);
+            floor.transform.localScale = new Vector3(8f, 1f, 4f);
+            var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            wall.transform.position = new Vector3(1.5f, 1f, -0.5f);
+            wall.transform.localScale = new Vector3(8f, 2f, 1f);
+            try
+            {
+                Physics.SyncTransforms();
+                var report = new System.Text.StringBuilder();
+                int bad = 0;
+                foreach (float z in new[] { 0.02f, 0.05f, 0.10f, 0.20f })
+                foreach (float dx in new[] { 0f, 0.3f })
+                {
+                    CableData data = CreateData(new Vector3(0f - dx, 0.004f, z), new Vector3(3f + dx, 0.004f, z), 7);
+                    try
+                    {
+                        CablePresets.Find("電源ケーブル（標準）").Apply(data.settings);
+                        data.settings.environmentCollision = true;
+                        data.settings.useFloorPlane = false;
+                        data.controlPoints[0].surfaceNormal = Vector3.up;
+                        data.controlPoints[0].surfacePoint = new Vector3(0f - dx, 0f, z);
+                        data.controlPoints[data.controlPoints.Count - 1].surfaceNormal = Vector3.up;
+                        data.controlPoints[data.controlPoints.Count - 1].surfacePoint = new Vector3(3f + dx, 0f, z);
+                        for (int i = 0; i <= 6; i++) AddFastener(data, new Vector3(i * 0.5f, 0.88f, 0f), Vector3.forward);
+                        data.ApplyAutoLength();
+                        string message;
+                        Assert.IsTrue(CablePipeline.Generate(data, out message), message);
+                        CablePipeline.SimulateBlocking(data);
+                        CableSettings s = data.settings;
+                        var hits = CablePenetrationCheck.Find(data.positions, s, CableShapeInitializer.EndClearance(s, true), CableShapeInitializer.EndClearance(s, false));
+                        float minZ = float.PositiveInfinity;
+                        foreach (Vector3 p in data.positions) minZ = Mathf.Min(minZ, p.z);
+                        report.AppendLine($"z={z} dx={dx} hits={hits.Count} minZ={minZ:0.0000} r={s.Radius:0.0000}");
+                        bad += hits.Count;
+                    }
+                    finally
+                    {
+                        Object.DestroyImmediate(data);
+                    }
+                }
+                Assert.AreEqual(0, bad, report.ToString());
+            }
+            finally
+            {
+                Object.DestroyImmediate(floor);
+                Object.DestroyImmediate(wall);
+            }
+        }
+
+        // まっすぐ留めた所の長さを数字で変える：始まりは動かず、終わりとその先が同じだけずれる。面の外へは出ない
+        [Test]
+        public void Fasten_SetRunLength_MovesTheEndAndWhatFollows_AndStaysOnTheSurface()
+        {
+            var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            floor.transform.position = new Vector3(2f, -0.5f, 0f);
+            floor.transform.localScale = new Vector3(8f, 1f, 6f);
+            CableData data = CreateData(new Vector3(-0.3f, 0f, 0f), new Vector3(1f, 0f, 1.2f), 3);
+            try
+            {
+                Physics.SyncTransforms();
+                CableSettings s = data.settings;
+                s.environmentCollision = true;
+                s.useFloorPlane = false;
+                AddFastener(data, new Vector3(0f, 0f, 0f), Vector3.up);
+                AddFastener(data, new Vector3(0.5f, 0f, 0f), Vector3.up);
+                AddFastener(data, new Vector3(1f, 0f, 0f), Vector3.up);
+                AddFastener(data, new Vector3(1f, 0f, 0.8f), Vector3.up);
+                CableFasten.SurfaceProbe probe = (Vector3 from, Vector3 direction, float distance, out Vector3 point, out Vector3 normal) =>
+                {
+                    RaycastHit hit;
+                    bool found = Physics.Raycast(from, direction, out hit, distance);
+                    point = hit.point;
+                    normal = hit.normal;
+                    return found;
+                };
+                var cps = data.controlPoints;
+                Vector3 endBefore = cps[cps.Count - 1].position;
+
+                Assert.IsTrue(CableFasten.SetRunLength(cps, 1, 3, 2f, s, probe));
+                Assert.AreEqual(0f, CableFasten.SurfacePoint(cps[1], s.Radius).x, 1e-3f, "始まりは動かない");
+                Assert.AreEqual(1f, CableFasten.SurfacePoint(cps[2], s.Radius).x, 1e-3f, "間の点は同じ割合で並ぶ");
+                Assert.AreEqual(2f, CableFasten.SurfacePoint(cps[3], s.Radius).x, 1e-3f, "終わりが 2 m の所へ動く");
+                Assert.AreEqual(2f, CableFasten.SurfacePoint(cps[4], s.Radius).x, 1e-3f, "その先の留める点も同じだけずれる");
+                Assert.AreEqual(0.8f, CableFasten.SurfacePoint(cps[4], s.Radius).z, 1e-3f);
+                Assert.AreEqual(s.Radius, cps[3].position.y, 1e-3f, "面の上に乗っている");
+                Assert.AreEqual(endBefore, cps[cps.Count - 1].position, "終点は動かさない");
+
+                // 床の外へ出る長さにはしない（何も変えない）
+                Assert.IsFalse(CableFasten.SetRunLength(cps, 1, 3, 50f, s, probe));
+                Assert.AreEqual(2f, CableFasten.SurfacePoint(cps[3], s.Radius).x, 1e-3f);
+            }
+            finally
+            {
+                Object.DestroyImmediate(data);
+                Object.DestroyImmediate(floor);
+            }
+        }
         // ---------- メッシュ ----------
 
         private static CableData CreateTaped(CableFastenerType type, out Mesh mesh)
