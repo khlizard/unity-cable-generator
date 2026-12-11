@@ -193,44 +193,162 @@ svg text.tag-t { fill: #ffffff; }
 svg .tag-line { stroke: #1d1f21; stroke-width: 3; }
 svg .brace { fill: none; stroke: var(--fg); stroke-width: 1.5; }
 figure.photo svg { background: none; }
+
+/* ===== 読みやすさの改善：部・章・折りたたみ・目次 ===== */
+:root { --accent: #1f5fa8; --chip: #1d1f21; --chip-fg: #ffffff; --card-radius: 10px; }
+@media (prefers-color-scheme: dark) { :root { --accent: #8cbcf2; --chip: #e6e7e9; --chip-fg: #1b1c1e; } }
+html { scroll-padding-top: 16px; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* 部の区切り */
+.part { margin: 72px 0 8px; padding: 14px 18px; border-left: 6px solid var(--accent); background: var(--surface); border-radius: 0 var(--card-radius) var(--card-radius) 0; display: grid; grid-template-columns: auto 1fr; column-gap: 14px; align-items: baseline; }
+.part-no { font-size: 13px; font-weight: 700; color: var(--accent); letter-spacing: 0.05em; }
+.part-title { font-size: 22px; font-weight: 700; }
+.part-desc { grid-column: 1 / -1; color: var(--muted); font-size: 14px; margin-top: 2px; }
+
+/* 章をカードにする */
+section.chapter { background: var(--surface); border: 1px solid var(--line); border-radius: var(--card-radius); padding: 4px 28px 20px; margin: 20px 0 0; }
+@media (max-width: 560px) { section.chapter { padding: 4px 14px 16px; } }
+section.chapter figure svg, section.chapter pre.tree, section.chapter code, section.chapter kbd { background: var(--bg); }
+.ch-head { display: flex; gap: 16px; align-items: flex-start; margin: 24px 0 20px; padding-bottom: 16px; border-bottom: 2px solid var(--fg); }
+.ch-num { flex: none; width: 48px; height: 48px; line-height: 48px; text-align: center; border-radius: 8px; background: var(--chip); color: var(--chip-fg); font-size: 24px; font-weight: 700; font-family: var(--mono); }
+.ch-num-start { font-size: 18px; }
+.ch-head h2 { margin: 0; padding: 0; border: 0; font-size: 26px; line-height: 1.3; }
+.ch-head h2 small { display: block; font-size: 14px; font-weight: 400; color: var(--muted); margin-top: 2px; }
+.ch-lead { margin: 6px 0 0; color: var(--muted); font-size: 15px; }
+section.chapter h3 { font-size: 18px; margin: 40px 0 10px; padding-left: 10px; border-left: 4px solid var(--line); }
+
+/* 前後の章 */
+.ch-nav { display: flex; justify-content: space-between; gap: 12px; margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 14px; }
+.ch-nav a { text-decoration: none; display: block; max-width: 48%; }
+.ch-nav a span { display: block; color: var(--muted); font-size: 12px; }
+.ch-nav a.prev::before { content: "← "; }
+.ch-nav a.next { text-align: right; margin-left: auto; }
+.ch-nav a.next::after { content: " →"; }
+
+/* 折りたたみ（くわしく） */
+details.more { margin: 14px 0; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+details.more > summary { cursor: pointer; padding: 8px 14px; font-size: 14px; color: var(--muted); list-style: none; user-select: none; }
+details.more > summary::-webkit-details-marker { display: none; }
+details.more > summary::before { content: "＋"; display: inline-block; width: 1.4em; color: var(--accent); font-weight: 700; }
+details.more[open] > summary::before { content: "−"; }
+details.more > summary:hover { color: var(--fg); }
+details.more[open] > summary { border-bottom: 1px solid var(--line); }
+.more-body { padding: 4px 16px 12px; }
+.more-body > :first-child { margin-top: 8px; }
+
+/* やりたいことから探す */
+.tasks { margin: 24px 0 8px; }
+.tasks-title { font-size: 16px; margin: 0 0 10px; padding: 0; border: 0; color: var(--muted); }
+.task-grid { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.task-grid a { display: block; height: 100%; padding: 10px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); text-decoration: none; color: var(--fg); }
+.task-grid a:hover { border-color: var(--accent); }
+.task-grid b { display: block; font-size: 15px; }
+.task-grid span { display: block; color: var(--muted); font-size: 13px; }
+
+/* 困ったとき */
+ul.jump { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 8px; }
+ul.jump a { display: inline-block; padding: 2px 12px; border: 1px solid var(--line); border-radius: 999px; text-decoration: none; font-size: 14px; background: var(--bg); }
+table.trouble td:first-child { width: 42%; }
+
+/* 目次 */
+nav.toc .toc-part { margin: 14px 0 4px; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; }
+nav.toc .toc-part a { color: var(--accent); padding: 0; }
+nav.toc li.ch > a { color: var(--fg); }
+nav.toc ol.subs { display: none; margin: 2px 0 6px; padding-left: 10px; border-left: 2px solid var(--line); }
+nav.toc ol.subs a { font-size: 13px; color: var(--muted); padding: 1px 0; }
+nav.toc li.ch.active > a { font-weight: 700; color: var(--accent); }
+nav.toc li.ch.active > ol.subs { display: block; }
+nav.toc ol.subs a.active { color: var(--fg); font-weight: 700; }
+@media (max-width: 999px) {
+  nav.toc ol { columns: 1; }
+  nav.toc > ol, nav.toc .toc-part + ol { columns: 2; }
+  nav.toc li.ch.active > ol.subs { display: none; }
+}
+
+/* かんたん｜詳細 */
+.view-switch { display: flex; align-items: center; gap: 0; margin-bottom: 14px; font-size: 13px; }
+.view-switch[hidden] { display: none; }
+.view-switch .vs-label { color: var(--muted); margin-right: 8px; }
+.view-switch button { font: inherit; padding: 3px 12px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); cursor: pointer; }
+.view-switch button:first-of-type { border-radius: 6px 0 0 6px; }
+.view-switch button:last-of-type { border-radius: 0 6px 6px 0; border-left: 0; }
+.view-switch button[aria-pressed="true"] { background: var(--chip); color: var(--chip-fg); border-color: var(--chip); }
+
+@media print {
+  nav.toc, .view-switch, .ch-nav, .tasks { display: none; }
+  .layout { display: block; }
+  section.chapter { border: 0; padding: 0; break-before: page; }
+  details.more > summary::before { content: ""; }
+}
 </style>
 </head>
 <body>
 <div class="layout">
 
 <nav class="toc" aria-label="目次">
+  <div class="view-switch" role="group" aria-label="説明の表示" hidden>
+    <span class="vs-label">表示</span>
+    <button type="button" data-mode="simple" aria-pressed="true">かんたん</button>
+    <button type="button" data-mode="detail" aria-pressed="false">詳細</button>
+  </div>
   <div class="toc-title">目次</div>
+  <div class="toc-part"><a href="#part-1">第 1 部　はじめる</a></div>
   <ol>
-    <li><a href="#intro">はじめに（Getting Started）</a></li>
-    <li class="sub"><a href="#install">ステップ 1　インストール</a></li>
-    <li class="sub"><a href="#open">ステップ 2　ウィンドウを開く</a></li>
-    <li class="sub"><a href="#quick">ステップ 3　最初の 1 本を作る</a></li>
-    <li><a href="#flow">1. 基本の流れ</a></li>
-    <li><a href="#points">2. 両端と経路</a></li>
-    <li><a href="#terminal">3. つなぐ先</a></li>
-    <li><a href="#stiffness">4. 太さと硬さ</a></li>
-    <li><a href="#connectors">5. 端子</a></li>
-    <li><a href="#shape">6. 形を変える設定</a></li>
-    <li><a href="#grab">7. 一部だけ直す</a></li>
-    <li><a href="#bake">8. 保存と再編集</a></li>
-    <li><a href="#mesh">9. メッシュの細かさ</a></li>
-    <li><a href="#script">10. スクリプトから作る</a></li>
-    <li><a href="#trouble">11. 困ったとき</a></li>
-    <li><a href="#test">12. 確認用のシーン</a></li>
+    <li class="ch" data-ch="intro"><a href="#intro">はじめに</a><ol class="subs"><li><a href="#install">インストール</a></li><li><a href="#open">ウィンドウを開く</a></li><li><a href="#quick">最初の 1 本を作る</a></li><li><a href="#intro-1">できあがったもの</a></li><li><a href="#intro-2">次にすること</a></li></ol></li>
+    <li class="ch" data-ch="flow"><a href="#flow">1. 基本の流れ</a><ol class="subs"><li><a href="#flow-1">ウィンドウの見方</a></li><li><a href="#example">機材につなぐ例</a></li><li><a href="#length">長さとたるみ</a></li><li><a href="#style">置き方</a></li><li><a href="#flow-2">知っておくこと</a></li><li><a href="#window">かんたんと詳細</a></li><li><a href="#screens">3 つの画面</a></li><li><a href="#material-kind">マテリアルの種類</a></li></ol></li>
+  </ol>
+  <div class="toc-part"><a href="#part-2">第 2 部　使いこなす</a></div>
+  <ol>
+    <li class="ch" data-ch="points"><a href="#points">2. 両端と経路</a><ol class="subs"><li><a href="#points-1">始点・終点の枠</a></li><li><a href="#click">クリックして置くときの決まり</a></li><li><a href="#points-2">Scene ビューでの操作</a></li><li><a href="#points-3">中間点</a></li><li><a href="#wrap">棒に巻きつける</a></li></ol></li>
+    <li class="ch" data-ch="terminal"><a href="#terminal">3. つなぐ先</a><ol class="subs"><li><a href="#props">同梱の小物</a></li><li><a href="#realign">機材を動かしたあとに合わせ直す</a></li><li><a href="#restore">元に戻す</a></li><li><a href="#mismatch">端とつなぐ先が離れていたら</a></li></ol></li>
+    <li class="ch" data-ch="stiffness"><a href="#stiffness">4. 太さと硬さ</a><ol class="subs"><li><a href="#stiffness-1">宙に保てる長さ</a></li><li><a href="#stiffness-2">ループと蛇行の下限</a></li></ol></li>
+    <li class="ch" data-ch="connectors"><a href="#connectors">5. 端子</a><ol class="subs"><li><a href="#connectors-1">端点と端子の位置</a></li><li><a href="#connectors-2">端子に関わる設定</a></li></ol></li>
+    <li class="ch" data-ch="grab"><a href="#grab">6. 一部だけ直す</a></li>
+    <li class="ch" data-ch="bake"><a href="#bake">7. 保存と再編集</a><ol class="subs"><li><a href="#bake-1">保存</a></li><li><a href="#bake-2">保存したケーブルを直す</a></li><li><a href="#bake-3">新しく作る・やめる</a></li><li><a href="#bake-4">ライトマップ</a></li></ol></li>
+  </ol>
+  <div class="toc-part"><a href="#part-3">第 3 部　自分で用意する</a></div>
+  <ol>
+    <li class="ch" data-ch="custom"><a href="#custom">8. 自分で用意する</a><ol class="subs"><li><a href="#custom-port">差し込み口を作る</a></li><li><a href="#custom-prefab">差し込み口ごとプレハブにする</a></li><li><a href="#custom-material">マテリアルを替える</a></li><li><a href="#custom-limits">今の版でできないこと</a></li></ol></li>
+    <li class="ch" data-ch="script"><a href="#script">9. スクリプトから作る</a><ol class="subs"><li><a href="#script-1">CableConnection の項目</a></li><li><a href="#script-2">そのほかの関数</a></li></ol></li>
+  </ol>
+  <div class="toc-part"><a href="#part-4">第 4 部　リファレンス</a></div>
+  <ol>
+    <li class="ch" data-ch="shape"><a href="#shape">10. 設定の一覧</a><ol class="subs"><li><a href="#shape-1">1 ケーブルの種類</a></li><li><a href="#shape-2">3 置き方</a></li><li><a href="#shape-3">4 物理・衝突</a></li><li><a href="#shape-4">仕上げ</a></li></ol></li>
+    <li class="ch" data-ch="mesh"><a href="#mesh">11. メッシュの細かさ</a></li>
+    <li class="ch" data-ch="trouble"><a href="#trouble">12. 困ったとき</a><ol class="subs"><li><a href="#tr-place">点を置く・クリック</a></li><li><a href="#tr-shape">長さ・たるみ・形</a></li><li><a href="#tr-settle">なじませ・衝突</a></li><li><a href="#tr-conn">端子と向き</a></li><li><a href="#tr-term">つなぐ先・合わせ直し</a></li><li><a href="#tr-save">保存・見た目</a></li></ol></li>
+    <li class="ch" data-ch="test"><a href="#test">13. 確認用のシーンとテスト</a></li>
   </ol>
 </nav>
 
 <main>
+
 <header class="doc">
   <h1>Procedural Cable Generator マニュアル</h1>
   <p class="lead">床や机に置いたケーブルを、クリック 2 回で作る Unity のツールです。置いたケーブルは重力でたるみ、床や机に沿います。</p>
   <p class="meta">Unity 2022.3 ／ Built-in Render Pipeline ／ メニュー <code>Tools &gt; TokageWorks &gt; Cable Generator</code></p>
 </header>
 
+<section class="tasks" aria-labelledby="tasks-t">
+<h2 id="tasks-t" class="tasks-title">やりたいことから探す</h2>
+<ul class="task-grid">
+  <li><a href="#intro"><b>はじめて使う</b><span>インストールから 1 本目まで</span></a></li>
+  <li><a href="#example"><b>機材や電源タップにつなぐ</b><span>端子を挿す</span></a></li>
+  <li><a href="#length"><b>たるみ・置き方を変える</b><span>余りと 3 つの置き方</span></a></li>
+  <li><a href="#wrap"><b>棒に巻きつける</b><span>照明スタンドの支柱など</span></a></li>
+  <li><a href="#realign"><b>機材を動かしたので合わせ直す</b><span>つなぐ先に追従させる</span></a></li>
+  <li><a href="#custom-port"><b>自分の機材に差し込み口を作る</b><span>つなぐ先の自作</span></a></li>
+  <li><a href="#bake"><b>保存したケーブルを直す</b><span>編集と上書き保存</span></a></li>
+  <li><a href="#trouble"><b>うまくいかない</b><span>症状から探す</span></a></li>
+</ul>
+<p class="note">「くわしく：…」の枠は、押すと開きます。目次の上の「詳細」を選ぶと、すべて開きます（ページ内検索で見つかった所は、Chrome・Edge では自動で開きます）。</p>
+</section>
+
+<div class="part" id="part-1"><span class="part-no">第 1 部</span><span class="part-title">はじめる</span><span class="part-desc">インストールから、基本の作り方まで。はじめての人は、ここだけ読めば 1 本作れます。</span></div>
+
 <!-- ============================================================ -->
-<section id="intro">
-<h2>はじめに（Getting Started）</h2>
-<p>この章のとおりに進めると、インストールから、最初の 1 本を保存するところまでできます。</p>
+<section id="intro" class="chapter">
+<header class="ch-head"><span class="ch-num ch-num-start" aria-hidden="true">▶</span><div><h2>はじめに<small>Getting Started</small></h2><p class="ch-lead">インストールから、最初の 1 本を保存するまで。</p></div></header>
 <figure>
   <svg viewBox="0 0 640 96" role="img" aria-labelledby="fig-gs-t">
     <title id="fig-gs-t">この章の流れ。ステップ 1 インストール、ステップ 2 ウィンドウを開く、ステップ 3 最初の 1 本を作る</title>
@@ -263,6 +381,9 @@ figure.photo svg { background: none; }
     <tr><td>Unity の Package Manager</td><td>「Add package from git URL」に <code>https://github.com/khlizard/unity-cable-generator.git?path=/Packages/works.tokage.cable-generator</code> を入れる</td></tr>
   </tbody>
 </table></div>
+<details class="more">
+<summary>くわしく：入るフォルダと、保存される場所</summary>
+<div class="more-body">
 <div class="table-wrap"><table>
   <thead><tr><th>フォルダ</th><th>中身</th></tr></thead>
   <tbody>
@@ -273,6 +394,8 @@ figure.photo svg { background: none; }
   </tbody>
 </table></div>
 <p>保存したケーブルは <code>Assets/GeneratedCables</code> に、ツールが作るマテリアルは <code>Assets/CableGenerator</code> に置かれます。<code>Packages</code> の中には書き込みません。</p>
+</div>
+</details>
 
 <h3 id="open">ステップ 2　ウィンドウを開く</h3>
 <p>Unity の上のメニューから、次の順にたどります。</p>
@@ -365,22 +488,23 @@ figure.photo svg { background: none; }
   <figcaption>できたケーブルの端。床に置いた端は、端子ごと寝かせて置かれます。</figcaption>
 </figure>
 
-<h3>できあがったもの</h3>
-<p>保存したケーブルは、MeshFilter と MeshRenderer だけのオブジェクトです。独自のコンポーネントやスクリプトは、ワールドに残りません。設定と形はメッシュと同じアセット（<code>.asset</code>）に入っていて、あとから開いて直せます（<a href="#bake">8 章</a>）。</p>
+<h3 id="intro-1">できあがったもの</h3>
+<p>保存したケーブルは、MeshFilter と MeshRenderer だけのオブジェクトです。独自のコンポーネントやスクリプトは、ワールドに残りません。設定と形はメッシュと同じアセット（<code>.asset</code>）に入っていて、あとから開いて直せます（<a href="#bake">7 章</a>）。</p>
 
-<h3>次にすること</h3>
+<h3 id="intro-2">次にすること</h3>
 <ul class="next">
   <li>机の上の機材や、電源タップにつなぐ → <a href="#example">1 章の「機材につなぐ例」</a></li>
   <li>たるみを増やす・減らす、置き方を変える → <a href="#length">1 章の「長さとたるみ」</a>、<a href="#style">「置き方」</a></li>
-  <li>形の一部だけ直す → <a href="#grab">7 章</a></li>
-  <li>保存したケーブルを直す → <a href="#bake">8 章</a></li>
-  <li>うまくいかない → <a href="#trouble">11 章</a></li>
+  <li>形の一部だけ直す → <a href="#grab">6 章</a></li>
+  <li>保存したケーブルを直す → <a href="#bake">7 章</a></li>
+  <li>うまくいかない → <a href="#trouble">12 章</a></li>
 </ul>
+<nav class="ch-nav" aria-label="前後の章"><span></span><a class="next" href="#flow"><span>次の章</span>1. 基本の流れ</a></nav>
 </section>
 
 <!-- ============================================================ -->
-<section id="flow">
-<h2>1. 基本の流れ</h2>
+<section id="flow" class="chapter">
+<header class="ch-head"><span class="ch-num" aria-hidden="true">1</span><div><h2><span class="vh">1. </span>基本の流れ</h2><p class="ch-lead">作る手順の全体と、ウィンドウの見方。</p></div></header>
 <p>どのケーブルも、同じ 4 つの手順で作ります。</p>
 <figure>
   <svg viewBox="0 0 640 170" role="img" aria-labelledby="fig-steps-t">
@@ -407,7 +531,7 @@ figure.photo svg { background: none; }
   <figcaption>作る手順。ウィンドウも、上から同じ順に並んでいます。</figcaption>
 </figure>
 
-<h3>ウィンドウの見方</h3>
+<h3 id="flow-1">ウィンドウの見方</h3>
 <figure>
   <svg viewBox="0 0 800 925" role="img" aria-labelledby="fig-win-t">
     <title id="fig-win-t">ケーブル生成ウィンドウ（かんたん）。上から、1 ケーブルの種類、2 両端と経路、3 置き方、4 仕上げ、いちばん下にお知らせ</title>
@@ -501,7 +625,7 @@ figure.photo svg { background: none; }
 </div>
 <p class="note">同じく、上から見て線で描いた図。どれも余り 150 % の RCA ケーブル。形は乱数で決まるので、同じ置き方でも「別の形にする」で変わります（「束ねて置く」は、束ねる場所と向きが変わる）。余りが少ないと、3 つの違いは小さくなります。</p>
 
-<h3>知っておくこと</h3>
+<h3 id="flow-2">知っておくこと</h3>
 <ul>
   <li>作っている途中の形は、保存するまでシーンにもアセットにも残りません。ウィンドウを閉じると消えます。</li>
   <li>両端を置いた直後に「初期形状は全長より長めです」と出ることがあります。「なじませる」を押せば全長に合うので、そのまま進めて構いません。</li>
@@ -520,6 +644,9 @@ figure.photo svg { background: none; }
     <figcaption>詳細（下半分）。「4 物理・衝突」と「5 メッシュ」を開いたところ。</figcaption>
   </figure>
 </div>
+<details class="more">
+<summary>くわしく：かんたん・詳細で出る項目の一覧</summary>
+<div class="more-body">
 <div class="table-wrap"><table>
   <thead><tr><th>枠</th><th>かんたんで出る項目</th><th>詳細で増える項目</th></tr></thead>
   <tbody>
@@ -531,6 +658,8 @@ figure.photo svg { background: none; }
     <tr><td>仕上げ</td><td>なじませる、つまんで修正、名前、保存</td><td>形を作り直す、初期形状に戻す、自動で作り直す、保存先フォルダ</td></tr>
   </tbody>
 </table></div>
+</div>
+</details>
 <p>かんたんで隠れている項目も、設定した値はそのまま効きます。どちらの表示で開くかは、次に開いたときも覚えています。</p>
 
 <h3 id="screens">3 つの画面</h3>
@@ -544,6 +673,9 @@ figure.photo svg { background: none; }
     <figcaption>編集中</figcaption>
   </figure>
 </div>
+<details class="more">
+<summary>くわしく：それぞれの画面に出るもの</summary>
+<div class="more-body">
 <div class="table-wrap"><table>
   <thead><tr><th>画面</th><th>出るもの</th></tr></thead>
   <tbody>
@@ -554,9 +686,11 @@ figure.photo svg { background: none; }
 </table></div>
 <ul>
   <li>「やめる」を押すと、保存せずに最初の画面へ戻ります。変更があれば「保存していない変更を捨てます」と確かめます。保存済みのケーブルは変わりません。</li>
-  <li>保存すると、最初の画面へ戻ります（<a href="#bake">8 章</a>）。</li>
+  <li>保存すると、最初の画面へ戻ります（<a href="#bake">7 章</a>）。</li>
   <li>一覧は、「更新」を押すか、ウィンドウをクリックしたときに測り直します。</li>
 </ul>
+</div>
+</details>
 <h3 id="material-kind">マテリアルの種類（シェーダー）</h3>
 <p>最初の画面の「マテリアル」で、新しく作るケーブルに使うマテリアルの種類を選びます。</p>
 <div class="table-wrap"><table>
@@ -568,6 +702,9 @@ figure.photo svg { background: none; }
     <tr><td>Mochie Standard</td><td><code>Mochie/Standard</code>（Light Volumes のスペキュラをオンにする）</td><td>Mochie のシェーダーが入っている</td></tr>
   </tbody>
 </table></div>
+<details class="more">
+<summary>くわしく：マテリアルの作られ方と、保存済みのケーブルの切り替え</summary>
+<div class="more-body">
 <ul>
   <li>プロジェクトに無い種類は、灰色になって選べません。どちらも無いプロジェクトでは、自動は Standard になります。</li>
   <li>Standard 以外のマテリアルは、初めて使うときに同梱のマテリアルの値を写して作り、<code>Assets/CableGenerator</code> の <code>Materials</code> と <code>Connectors</code> に置きます（<code>CableRubber_Black_Mochie.mat</code> など）。</li>
@@ -575,13 +712,17 @@ figure.photo svg { background: none; }
   <li>保存済みのケーブルは、選び直しただけでは変わりません。選んだ種類と違うケーブルがあると「シーンのケーブルのマテリアルを切り替える（N 本）」が出ます。押すと、ツールのマテリアルを使っているケーブルだけを差し替えます。自分で付けた独自のマテリアルは変えません。形は変わらず、Undo で戻せます。</li>
   <li>同梱の小物（電源タップ、家庭用タップ、ケーブルリール）も、同じボタンで切り替わります。小物のマテリアルは <code>Assets/CableGenerator/Props</code> に作ります。</li>
 </ul>
+</div>
+</details>
+<nav class="ch-nav" aria-label="前後の章"><a class="prev" href="#intro"><span>前の章</span>はじめに</a><a class="next" href="#points"><span>次の章</span>2. 両端と経路</a></nav>
 </section>
 
-<!-- ============================================================ -->
-<section id="points">
-<h2>2. 両端と経路</h2>
+<div class="part" id="part-2"><span class="part-no">第 2 部</span><span class="part-title">使いこなす</span><span class="part-desc">やりたいことごとの説明。必要な章だけ読めば十分です。</span></div>
 
-<h3>始点・終点の枠</h3>
+<!-- ============================================================ -->
+<section id="points" class="chapter">
+<header class="ch-head"><span class="ch-num" aria-hidden="true">2</span><div><h2><span class="vh">2. </span>両端と経路</h2><p class="ch-lead">端をどこにどう置くか。中間点で経路を決め、棒に巻きつける。</p></div></header>
+<h3 id="points-1">始点・終点の枠</h3>
 <p>始点と終点には、それぞれ枠が 1 つあります。その端に関わる設定は、すべてこの枠の中にあります。</p>
 <div class="table-wrap"><table>
   <thead><tr><th>欄</th><th>内容</th></tr></thead>
@@ -637,6 +778,9 @@ figure.photo svg { background: none; }
     <tr><td>床や机の上（上向きの面）</td><td>端子ごと寝かせて置く。挿したいときは、置いたあとで「面に垂直」を押す</td></tr>
   </tbody>
 </table></div>
+<details class="more">
+<summary>くわしく：置ける面と、細かい決まり</summary>
+<div class="more-body">
 <ul>
   <li>置けるのは、Scene ビューの左上に「Cable: クリックで始点を置く（Esc で終了）」のような案内が出ているあいだです。視点を回す操作（<kbd>Alt</kbd> + ドラッグなど）は、そのまま使えます。</li>
   <li>始点を置くと、終点がまだなければ、続けて終点の番になります。</li>
@@ -644,8 +788,10 @@ figure.photo svg { background: none; }
   <li>立てた端子を寝かせ直すときは、「向きを指定」を OFF にします。</li>
 </ul>
 <p class="note">細かい決まり：置ける Collider は「衝突レイヤー」（詳細の「4 物理・衝突」）で決まります。「仮の床」を使っているときは、当たらなかった点をその高さに置きます。上向きかどうかは面の傾きで決め、水平から 45 度くらいまでが上向きです。</p>
+</div>
+</details>
 
-<h3>Scene ビューでの操作</h3>
+<h3 id="points-2">Scene ビューでの操作</h3>
 <p>点を選ぶ（Scene ビューの点か、枠の「始点」「終点」のボタンを押す）と、次のハンドルが出ます。</p>
 <figure>
   <img src="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/2wBDAQMEBAUEBQkFBQkUDQsNFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBT/wAARCAJYA4QDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD9HilGyp9lGw16Fzy7FfZRsqfZRsouFiDZSbKn2UbKLhYg2UmyrGyjZRcLFfZRsqfZRs9qdwsV9lHl1Pso2UXCxB5dIY6n2UbKLhYg8v2o8v2qfZRsouFivso2VY2UbKLhYr7KTYasbDRsouFivso2VY2UbKLhYr7KTZ7VY2e1Gyi4rFfb9KNlWNv0o2UXCxX2Umz2qxs9qNntRcLFfZ7UbParGz2o2e1FwsV9lG2rHl+1Js9qLhYg2/Wk2VY2e1Hlj0NFwK+yjZVjyx6Gjyx6Gi4FfZRsqx5Y9DR5Y9DRcCvso2VY8seho8ui4FfZRsqx5dHl0XAr7KNlWPLo8ui4FfZRsqx5dHlii4FfZRsqx5Y9DR5Y9DRcCvso2VY8seho8sehouBX2UbKseWPQ0eXTuFivso21Z8v2o8v2pXCxX2/Wjb9aseX7UeX7U7hYr7fajb7VY8v2o8v2ouFivs9qXb7VP5dLspXAr7fajb7VY8v2o8v2ouBX20bTVjy/al8uncLFfaaNpqx5dHl0XCxX2UbDVny6PLouFivso2VY2UuylcLFbZS7KseXR5dFwsV9ntShKnCUvl+1O4WK+w0uyp/LpfLouFivso2CrGyl8ulcLFfYKXYPSp9lL5ftRcLFfb7UbfarHl0uyi4WK+32o2n0qxsFHl0XCxBtNGw1Y2e1L5dFwsVthpdlWNlLsFFwK/l0eXVjZS7Pai4WK/l0bKsbKXZRcLFfZR5dWNlLsFFwK/l0eXVjZ7Uuyi4WK4jpfLqfZ7Uu2lcLFfy6Xy6n2e1LsNFx2K/l0ojqfYaXZRzBYr+XS+XU+yl2e1FwsV/LpfLqfYaXYaLhYriOl8up9lGyi4WIPLpfLqfZS7Pai4WK/l0vl1PtNGw0XCxB5VFWNhoouFitso2VNspNprO5REUpNlTbaNtFwIdlJsqfBpNvtRcCHZRsqbb7Ubfai4EGyjZU22jbRcCHZSbKn20m2i4EOyjZU22jbRcCHZRsqbb7Ubfai4EHl0bKm2e1Gz2ouBDso2VNso2UXCxB5dHl+1T7frSbaLgQ7KNlTbKNlFwINlGyp9lG00XAg2UbKn2mjaaLgQbKPLqbb9KNv0ouBB5dHl1Pt+lG36UXAg2UbKn2+1G32ouBBso8up9vtRs9qdwIPLo8up9ntRs9qLgQeXR5dT7PajZ7UXAg8ujy6n2+1G36UXAg8ujy6n2/Sjb9KLgQbKPLqfb9KNlK4EHl0eXVjZ7UbKLgV/Lo8urGyjZRcCDy/ajy/ap9lLt+tFwK/l+1Hl+1WNv1o2/Wi4Ffy/ajy6sbaNvtRcCv5dL5dT7PajZ7UXAg8ujy6sbKNlFwK/l0vl1PspdntRcCv5dHl1Y2/Wl2+1FwK/l0eVVjZ7UbPai4EHl0eXVjb9KNlFxFfy6PLqwEpdv1ouMr+XR5dWNvtRt9qLgV/LpfKqxs9qNlFwK/l0vl1Y20bRRcCv5dHl1Y2ijaKLgQeXR5dWMCjb7UXAr+VS+XVjb7UbaLiIPLo8up9tLtouBB5dHl1PtpdvtRcCDy6PLqfZ7Uuz2ouBB5dHl1PspdtFxlfy6Xy6n2UbKLgQeXS+XU+yjZRcCDy6Xy6n2ijYKLiINlLsqfbRsouMg8ul2e1T7KNgouIh2UbPap9opdvtRcCvspdntU+Pajb7UXAg2Uvl1Pg0bTRcCDyzS+Wam2mjaaVwIfLNHlGp9po2UXAh8ujyqm2GjZRcCHyqKm2UUXAqbKNlTYoxUXKIdlG2psUYFO4EG2jb9KnwKMCi4EG2jb7VMVFG0UXAg2e1Gz2qfaKTaKVwIdvtRt+tTbRRtFFwIdv1o2/WpcCjAouBDtFG0VNtFG2i4EOyjZU22jbRcCHZRsqbbRtouBDso2VNto20XAg2CjYKn20baAINlGyptoo2igCHZRsqbZRsoAh2UbKm2UbRQBDso2VNtHtRtHtQBDso2VNtHtRtHtQMg2UbKmwKXaPagCDZS7Km2j2o2j2oAh2UbKm2j2o2igRDso2VNtFG0UAQ7KNlTbRS7aLgQbKNlT7aNtFwINgo2Cp9tG2i4EGwUbBU+BRgUXCxDso2VNgUYFFwIdlGyptopdoouBBso2e1T7VowKLgQ7PajZU+0UYX2ouBBso2e1T4FLgUXAg2UbKnxRii4EGz2pdlTYFLRcCDZS7DU3FHFFwIfLNHlmpuKOKLgReWaPKNTcUYFFwIfLo8upsLS8UXAh8qjyqm+WjC0XCxD5dL5Yqbil+Wi4WIPLpfLqbAo4oCxD5Y9KXy/apvlo+X1oCxDs9qPL9qn4o+WgCHZ7UbPap8LRxQBDso2Gp/lo+X1pgQ7KNlTcUvFK4EHl0vl1NxRxRcCHy6PLqbj2o4ouBF5dHl1Nmjii4WIvLo8upaKLgR+XR5dS8UcUrhYj8ujZUnFHFFwsM2UbBT+KXilcLEewUu0U/j2o4ouOwzaKNtPzRmi4WG7fajb7U7NLQFhm32o2+1PooCwzb7Uu2nUUDsN20U6ikFjN30b6recPWjzh60xFnzKPMqr549aPOU96LgWd9G+q3nL60ecvqKALO+jfVbzh60ecPWi47FnfRvqr5y+tHnii4i1vpPM96reevqKPtC+oouFiz5nvR5nvVbz19RR9oX1FFwsWd/vRv8Aeqv2hfal+0L6ii47Fnf70b/eqv2haPtC0XCxa3+9G/3qr9oX1pPtK+tFwsW99G+qn2lfWj7SvrRcLFvfSb6q/aV9aPtK+tFwsWt9G+qv2lfWj7SvrRcLFreKN4qr9pX1o+1L60XCxa3ijeKqfal9aPtS+tFwsW94o31U+1L60fal9aLhYt76N9VPtS+tH2pfWi4WLe+jfVT7UvrSfal9aLhYub6N9U/tS+tH2pfWi4WLm+jfVP7UvrR9qX1ouFi5vo31T+1r60fa1ouFi5vo31T+1rR9rWi4WLm8UbxVP7WtH2taLhYueZR5lU/ta+tJ9sX1ouFi75lHmVS+2L60fbF9aLhYu+ZR5lUvti+tH2tfWi4WLpkpPMqkbtfWk+2L60XCxe82jzaofbF9f1o+2L6/rRcLF/zaXzKz/ti+v60fbF9f1ouFjQ8yjzaz/ti+v60fbF9aAsaHm0ebVD7YvrSfbF9aAsaPmUebWf8AbF9aPti+tAWNDzaPNrP+2L60fbF9aLhY0fNo82s77YvrR9sX1ouFjR82jzqzvti+tH2xfWgLGj51Hm1nfbF9aT7YvrQFjS86jzqzPtg9aX7YvrRcLGl51HnVm/bF/vUfbF9aAsaXnUecKzvti+tH2xfWgLGl59Hn1m/bF9aPtq+tAWNPzvejzvesz7avrR9tX1oCxp+cPWjzx61mfbV9aPto9aAsannj1o8/3rM+2D1o+2D1oCxp+f70ef71mfbB60fbB60BY0/P96PP96zPtg9aPtg9aAsagno8+sv7WPWj7WPWgLGr5/vR5/vWWLwetL9rWi4WNPz/AHo8/wB6zPta0fa1oCxp+f70v2gVmfax60fa19aLhY1BcUv2g+tZX2setH2setFwsavn+9Hn+9ZX2setH2setFwsavn+9Hn+9ZX2setH2seoouFjW+0Cj7RWV9rX1/Wj7WvrRcLGr9opfPrK+1L60fal9aLiNXz6PPrK+1j1pftY9aANTz6PPrL+1j1o+1D1oHY1PPorM+1D1ooCxifbT60fbveue/tD3o/tD3pF2Oh+3e/60fbj6/rXO/2j/tUf2j70BY6H7d70fbveud/tH/apP7R96AsdF9uPrR9u965w6kPWk/tIf3qAsdJ9u96T7f71zn9pj+9Sf2l70XCx0n273pPtx9a5s6mP71J/aQ9aB2Ol+3Un273rmv7Tx3o/tP3oCx0v273pPt/vXNf2l70h1MDvQFjpvt/vR9v965j+1Pej+1PegLHT/b/ej7f71zH9qe9IdTz3ouFjp/t/vR9v965f+1PcUn9qf7VAcp1P9of7VJ/aH+1+tcv/AGp/tUn9qe9Acp1P9of7VJ/aH+1+tcv/AGn70n9qD1oDlOp+3+9H2/3rljqo9aT+1R60XCx1X2//AGqT+0Pf9a5X+1R60f2oPWi4WOq/tD/apP7Q965U6r70n9re/wCtFw5Tq/7Q96P7Q9xXJ/2tjvSf2t/tUD5TrP7RHrSf2j71yf8Aao9aT+1h/eouLlOt/tD3o/tD/arkjq3+1+tJ/aw/vfrRcdjrf7Q96P7Q965H+1v9qlOr/wC1SuHKdb/aA9aP7QH96uR/tf8A2v1pDq4/vfrTDlOv/tD3pP7Q965H+1x/eo/tgf3qVw5Tr/7QH96j+0B/erj/AO2P9qj+1x/e/WncOU6/+0R60f2iPWuP/tcf3xR/bA/vUXDlOw/tEetH9oj1rj/7Y/26P7YH979aLhynYf2gP71J/aPvXH/2wP71H9sD+9SuHKdedS96b/aI/vVyB1kf3qadZH96ncOU7A6kP71J/aY9f1rjTrQ/vCmNrSj+KlcfKdr/AGmP71H9pj+9XE/24P71H9uKf4v1ouHKdt/afuaP7T/2q4n+3F9f1o/twf3hRcOU7b+0x/epf7THrXEjXB/fo/txf7360XDlO2/tL3o/tMf3q4n+3F9f1o/twf3h+dFw5Ttv7TH96j+0veuJ/twf36P7cX+/RcXKdt/aXvR/aY/vVxP9tr60f24B/FRcfKdt/aY/vUf2l71xX9uD+9R/bi/36Li5Ttf7T/2qQ6mP71cV/bi/3qP7cX+9RcfKdr/aQ9aBqY9a4r+3B/e/Wk/ttf71Fxcp2/8AaY/vUf2mD/FXE/24v96j+3F/vfrRcfKdt/aXvR/aX+1XFDXB/epf7bU/xUXFynaf2kP71H9pe9cX/bS/3qX+2h/eouHKdp/aQ/vUo1IetcV/bY/vUv8AbQP8dFw5TtP7T96X+0veuL/ttf74pf7aH9+i4cp2f9pe9H9pe9cZ/bQ/v0f20D/FxTuHKdn/AGl/tUf2l/tVxv8AbI/vUv8AbI/vUXDlOxGpf7VL/aPH3q43+2V/vfrR/bIx96lcOU7L+0fel/tEetccNZH96l/tgf3qLhynY/2iP7wo/tH3rjxq/wDtUf2uP71MOU7H+0P9qj+0f9quQGsf7VOGr5/iouHKdb/aPvSjUc965H+1v9ql/tYf3qLi5Trft/vS/wBoe9ckNW/2qBq/+1QHKdb/AGh70ov/AParkhqw9aX+1R6/rQHKdZ/aHvS/2h71yY1X/apf7W96LhY6r+0PfFL9v965Uar70f2oPWi4WOq+3+/60o1D3Ncr/anP3qX+1D60BY6n+0M96UX9ct/ag9acNTHr+tAWOo+30v2/3rl/7TH96lGqe9AWOn+3e9Fcz/adFAWOdOrD1pP7XHqK4Q6xN6D86adXm/yai50ch3n9rj+9Tf7YH96uEOrTU3+1Jj60rhyHeHWB/epP7YA/irhP7SmPrTTqMx9fzouHId2dZH979aQ6yP7361wn9oTep/OkN/L/AH6Lj5DuzrQ9f1pv9tD+9XC/bpD/AMtMU37bIf8Alq35UXDkO7OtD+9TTrQ/vVw32tz/AMtW/KkNzJ/fb8qLhyHcnWx/epP7cH94Vw/nyH+M0nnP/f8AzouHIdwdcH94U066P7wrifOf/noKDK3/AD0FFx8h2h10f3xSHXR/f/WuKMh/v/rRvJ/iP50XDkR2h14f3v1pP7eH94Vxe5vc/jS/N/d/Wi4ciOy/t8f36b/wkA/v1x3J7AfjRz7fnRcORHYHxCP79IfEC/3v1rkM/Wkz/vGi4+RHXHxAv96kPiEf3hXJZHo1GfY0rhyo6v8A4SJR/wAtKQ+I1/56Vy2fY0Z/Ci4cqOnPiNP+elIfEa/3q5jd/tUbh/e/SncOVHTf8JEP71IfEY/vfrXNbl9f0o3LSuHKjoz4jH979aT/AISIeprnc56AUc+35UXDlR0B8R+7Uh8Rem6sDJ9Vo/EUXHyo3v8AhIW9GpP+Ehb3rC49qOPT9aLhyo3D4hb3pP8AhIG96xM+360ZJ7frRcOVG1/wkLe9H/CQv6Gsb5v7po59/wA6LhZGz/wkD+ho/wCEgf0P51i/iaP++qLhyo2T4gc+v50n/CQP6Gsfd7Gjf7H8qLhZGx/wkD+h/Ok/4SCQ/wAJ/Osjcex/Sjk9/wBKLhyo1/7flP8ACfzpP7dl9P1rJ+pAoyB3H5UXDlRrf29J6Gj+3pfQ1k7lo3D2pXCyNM65Me1NOsznoKzt3+7RknuPzp3HZF86tOe+KadTnP8AEBVLB9B+dL09PzoCyLR1Gf8Av/pR/aM3941VyP8AJpM+360rhYtf2lP/AHqX+0p/79VMn0/Wgk+9Fwsi3/aM/wDfo/tKf/npVTJ9DSjPoadwsi1/ac/9+j+05/79Vfzoz9fyouFkWv7Un/v0f2ncf3qqbvb8xRuPr+lFwsi5/aVx/eoGpz/3/wBKpZ/zijcPUflRcLIu/wBpz/3qP7Un/vfpVMHPp+VGR3IpXCyLn9pz/wB79KP7Tn/vfpVPIHp+NG73FO4WRc/tKf8Av4pP7Sn/AL+aqZ+n50Z+n50XCyLf9oz/AN6galP/AH6qZ+n50cnt+tK4WRc/tOf+/QNUn/vCqnTrz9DRuPbP50wsi5/ak46vS/2rP/eFUufQ0ZPoaLhZF3+1px3pf7Xn9aoZ9jQT7H8qLhZF/wDtef1pw1i49azhz2P5Uuccf0ouFkaH9sz0f21PWd/npRkf5FFwsjS/tqb0FH9tzelZu4ev6Ubh60XFZGn/AG3N6frSrrc3p+tZe73FKp56igdkag12X0/Wl/t6X0rJyPUfnRkeo/Oi4rI2Br8noaUeIHHY/nWNkeo/Ojd9PzouHKja/wCEhb3pw8QtjvWJmjJzxTuHKjcHiI+9OHiI+9YXX60n50rhyo3x4j+tOHiMeprnvzoz7GncOVHRDxGPU04eIh/eNc3+FH4UXFyo6UeIx/epR4jX+/XNA+v8qPp/Ki4cqOnHiJf79OHiJf79cr/npRn3ouHKjrB4gX+/T18QLj79chkUZx0NFw5UdkNfH98U4a8P7/61xgc+v60u/wByPxouLkR2g10f3/1p410f3xXEbm7Nn8aPMb+8fzouHIjuf7dHrRXD+c/98/nRRcOQj/Cjj2FN3JRuT0NRc0Hf8DFGf+mn6U3en91vzo3p6Gi4WHcf3yaTj+8fzpu9fT9KXJPTP/fNFwsO/wA9aOe2Kbgn+I/lRs9Xx9aLgP8An9BR8/qB+VR7B/z0WjYv98UDsSfP6ik59f0pmxfX9aNo9M/jQIfx6Z/Ckz/s03nso/Ol+f0oAXcP7go3Z/gFJuk9/wAKP3p/vfjQOwoJ/u4oLevH40mH9fzo+buwoFYXcPX9aTKeppN3+1n8KN6+mfwpAGU96Nyeho8wf3BSeZ/sr+VMY7evoaA2en8qaJMdhR5me360hEgJ/vEfhSc93x+NN6/wH86Nv+zj8aYDvrIP1oyP79N2r6/rRhPU0DH7h/epN59vzpnyf7Rpcp6fnSEO3t6L+lG9z0A/Sm7h2IH4UZz/AB/pTGO/eH+GjD/3RTCAf4s00lR1dR9aAJcHuB+Ao4/uk/QVXM0a/wDLQfhTDeKOmTVcsn0J5l3LWQP4DRvH9yqwvU7l/wAKX7dH/t/jRyS7C5oljzMfw0nmZ7H86h+3oOmfyo+3r/eP5Ucsuw+ZE3Xs1LgDrkfiKg+2qf4/0o+1p/fH5UuWXYLon+X++aMp/eb8qh+0of4lpROh/iT8cUWfYd0S719T+NG//ax+FM81D/FH+Bo82P1U/SlZhoP3n/nofypNx/v03zE7KPzpwkHZR+FAxRuPRs/hQQ3dhTS4PY/nSZX0/WkA/B/vrS5HqD+VR5Hofzo+X3oAfuPYLRub0FN2g9A1LtX+9igBfmP8IpPm/uikwnqT+FLle2PxFAB8x/gp21u6Y+pppP8At/pTe/3qAJMAdj+FISB/Afxpn/AqXn+/+tAhd/8AskUm713Uc/3v1o+Y9Dn8aBhuHq1LuHq1Lh+7AfjRuP1oATd7tS4OPvEfWjc/QDH0FNyx7Z/CgB2QOrk/hRvHZsfUU35v7v6UZP8AdH5UAOL5/j/Sk3f7Q/Kk3f7I/Kk3D+6KAHbj/eFGT/eWm5H92nADuuB9aAF59VoAPX5cUm5QeF/M0hYHqD+dMB+R6KTSFiew/OmfL6H86Pl96QD+f7oowf7v6035fek+X3oAfz/c/Wk/4AabhfU/lS4H94/lQAuf9k0o5P3SKQKCM7zj6UFvRsCgBS3YBsUm4f7VJn/bo5/v/rQAu8erUbx6tRz/AHx+dGW/vD86AF3j1NG8f3j+VJlv7wo+b2/SgBd/+1+lKrjP3v0puG9B+lKobP3R+VAg3/7X6Ubh6j8qT5v7o/Kjn+4PyoGLuHqtGR/s03n+5+lH/AKYh+f92kz/ALtN4/uUZH939aBjv++adjd2Gfr1qLK/3f1oyvp+tAEmMfw/rRj/AGf1puVbg5B9aQhQcEGi4h+P9n9aOfQ/nTPl96Mr6tQOw/8AA0f99UzI/vGjI/vGgLEm713GjAPQt+NMz/tn8qM/7f6UXFYcTj+9Ru9zSByP48j0NLkH+MA+9FwsG7/a/Sjd/tfpQdw/iGKTc395aAFz/tfpSh8fxZ+opu5v7y0mW9VouA/cPb8qKbk+goouAmY/RvzozH6N+dHle/5U0hV65zQMduTsKNw7ED8Kj82Me/40huEHYU7N9BXXcl3f7f6UnJ/izUJuwOg/SkN2fQ/nT5JdieaPcseWT3o8ojuv51W+1Z6g/nR9pHoaOSXYfNHuWfL/ANpfzo8v3zVf7QvoaPtKe9Lll2Dmj3LBTHZqTH+wahFxGf4sfUU4TRf89B+Ros+w7ruSc/3P0o3MPb8KYLiP++aUTp/ez/wKlZ9h3Qu9vU0bj6mj7QB3FL57f3v0pAICx6ZpcP7/AImkMzHvmk8z2H5UXGPy394fnRu4+9+lN8wf3R+VNMgHYUrgSbx7n8BR5g/uioTcRr12/nTTdxdgT9KpKT6CuupP5n+yv5UeafQVVN6nZGP40xrxj0UD61fs5diOeKLm/PUZ/Gl3L/d/Ws83Mh/ix9BTDIzdWJ/GqVKXUXtEaJdB1GPxphniH8X5Gs/NJkVapd2T7Tsi+buIdmP0pjXi/wAKH8TVPdRuqvZxJ9pIsG7c9ABTDcSH+L8qi3Um6rUYroTzN9R5dj1Yn6mkpuTRu96okdRTN3vRkUAPozUe4UbqAH5FGRTN1G6i4D91G6mbqTJouBJuo3VHk0Z96LgP3UbqZn3pMii4Em40ZNR5FG4UASbz60eYf7x/Oo91G6kBL5rD+M/nSi4cHIkb86g3UbqLeQ7ssfaZD/y0Y/jR9qkH8Zqvuo3UrLsF2WPtcg/iP5Cl+2Sf3v0FVt1G6jlXYfM+5a+2yeo/Kl+3P7flVTcaMmlyLsHNLuW/t7/3Vpf7Qf8AuiqeTRk0uSPYfPLuXRqJH/LMH8aX+0j/AHOPY1RyaMmj2cewc8u5eGoDun60o1Be6H86oZNJml7KI+eRo/b0/utS/b4/7rVm5ozS9lEPaSNL7fH6N+VL9vj9W/Kue1DW7PS8C4nCuf4F5b8hXMal43nnLJZp5CdN78uf6D9aPZRD2jPRLnWrSyQPPcLCpOAXOM1eG7AJJwea8QeabULhWllaSVyBuc5/yK9ryfWsakVC1jWEnLck8xh0BH1pPMb1NM3H1NG9v7x/OsTQdv8A84o3/T8qTzG9TR5jetAC7/p+VG8eg/Kk3t/kUbz7flTAXePQUbh6Ck3+w/Kjf/sj8qLgLvHoKcCuMkYH1pAQBllHsPWkLhjyooAUup7Y/Gkyvv8AnSbl/u/rRlf7v60XAdlff86Mr703K+h/Oj5fQ/nRcB3y+po49T+VN+X3o+X1P5UXAdgep/Kjav8Ae/Sm4X1P5UYX+9+lADsD+8KVQM9R0NM2r/e/SnIoz94dDQAbf9oUu0/3h+dM2/7Qpdh/vL+dFwFwfX9aX5vX9aZtPqPzpdre350XAdhvX9aXDj1pmxv8mjY47UXAdlx60u5/f8qZtb+6aTDf3T+VFwH5f0P5U4MTwR+OKj+YdjRvb3ouA4kqcED8qTf7D8qBKcYJOPr0oLFT1NO4WDf/ALI/Kjd/sik80+tL5p9f0pXCwu4f3RRuX+7+tN3/AE/KgP8AT8qdwHbl/u/rRlf7v60m/wBl/KjePRaLgKGA6A/nS5jPYj6U3I9BRkf3RRcQ4qvuR7Unyf7VAYD+H9aXep6r+INFxjfl9T+VFO2qeh/M0UAUC5NJk0zJozXdY4h2aMimZFG6nYB26jdTN1GTRYB2TRn3pmaKLAOyKN1Nop2AXdRk03Io3CgBcmik3UbqAFopu40ZNAD8n1o3sP4j+dR5oyKWgEnmN/eP50hbPfNR7qN1GiAfuo3UzcaTJouA/caM+9Mz70mRQA/PvRuFM3Ck3UagP3UbqZuo3GgB+6kyabmkz70APyaM+9R5FG6iwD8ijIpm6jdRYB+6k3UzdRuo0Afuo3VHu96N3vTAkyaTNMyKTdQBJn3oz71Huo3UAPyKMimbqN1AD91G6o8mjJoAk3UbqjyaM0ASbqTdTM0UAP3UbqZRRcB+6jd71V+3W/2oW3nxm4xu8oMN2PXHpU9FwH7vek3e9NoouA7f70b/AHptFFwHbvejd702ii4Dt3vRu96bTJZo7dC8sixoOrOcAUXAl3e9BcAda5TU/HtpbMY7RDdOP4/up/ia5XUPEV/qzHzpisZ/5ZR/Kv5d/wAc0Cud3qfi6w01tgc3EoOCkXOPqelctqXjG+vyVjYWsJGNickj3P8AhiufXpTx2oFcl3F2LMSzHkk9TTlpg609aALemp5l/arz80qjjr1Fe1ea3rXjWhjdrFgPW4jH/jwr2TCf3iPwrmrbo6qWzF80/wCRR5vsPypNqf3/ANKNi/3x+RrnNxfN/wBkflR5oP8ACPypPLH99aPL/wBpfzoDQXzB/dFG9f7v60nlH1X86PJb0B/EUBoO3p/d/WlyiYLA57DNHktGMldzenpTDG5JJUk0CHF0Y5OaMx+rUzy2/un8qTaR2P5UDsSfJ6n8qPl/vfpUeCO1JRoFiXCf3/0o2j+8Kioo0CxLtH94UbP9pfzqKigLEuw+o/OjYfb86jozQKxJ5ben605I2z0PQ1DmnxfeP0NAWF2N/dP5Umxv7p/Kmbj60u9h3NFgsOwfQ0lHmN/eP50ea3qaLBYKKXzn9aPOb2/KiwWEpcn1o84+g/IUeb/sr+VFgsG5vU/nRvb+8fzo80f3V/KjzB/cFKwWF3t6mnLMw4JyKZvX+6PzNLvT+7+tADmZhzkEHvim7z7flSrIg/hOD2zSkIBkZI+tMQ3f7D8qN/8Asr+VGU/2qMJ6t+VIA3/7Io3D+6KMJ/eP5UbV/v8A6UAG5f7n60bl/u/rRtX++PyNGwf31oAMr6H86Mr/ALX50vl/7S/nSeX7r+dAC5T/AGqKTyz6j86KAM3Jopu40ZNekcdh1JkU2ilcB24UbqbRRcNBdxoyaTIpN1FwFopNxpM0aiuOoyKZkUbqNQHbqN1M3UZNFgHZNGfemUZFFgHZFG6mbhRuoAduoyaZuNGaAHZozTM+9JuFAD8ijdTN1G40AP3Um40zJooAfn3pN3vTaKAHbhSbqSii4C7qN1JRSAMmjNJmjIpgLRSbhRuoAWim7qN1IB1FSxWk01pPcouYoCokPpuzj+VQZpKSk2k9v+HEmnsOopmfekyKoZJSZpmRRuosA/IoyKZuo3UAPyKN1Y+q+KtL0bIur2JHH/LNTuf/AL5HNcjqfxciUFdPsmkPIElwdo9jgdfzH+BYD0bdWXqnifTNGB+13kcbgZ8sHc55x90c9a8e1TxvrOrEiW9eKM4PlwfIOPpyfxNYtOwj0/U/izEu5NPs2lIyBJOdo9jtHJ/Mf4clqXjbWdUYiS9eJDj93B8g/Tk/iawEp1NCZ1/wyOPE3/bB/wCletbq8U8HamNJ1yOcoZBsZSoOOor0JfHVucbreUfQg1Ny7HU7qMmuaXxvYk/NFOP+Ag/1qZfGOnNnLSL9UougszfyaTd71ijxZpZP/HwR9Y2/wpl34w0uzhEhuDJnoiKdx498UxWN3d71Vv8AVrXTI991cJCO248n6Dqa4DU/iFe3TMtoi2kXQMfmf656D8q5uaaS4kaSV2kkbku5yT+NAHb6n8RTuZLCDjoJZv8A4kf41yl9qV1qc3mXU7zP23HgfQdB+FUx2p1AiRetSp0qIdalSgRIvSnjpUa1IOlAiQdaevWox2qRaGM1vDERn1/T0ClyZlIA6kg5r2JrK4XrBKPqhrzH4YoJPHOlAnGJGP5Ixr6MyPWvJxdd05pW6Hq4WiqkG7nnrROgJZGXHXIplei5oKg9QDXF9b/unX9W8zzqivQTawt1hjP1UUxtOtWJJtoST3MYqvra7E/Vn3OCAJOByafkRdOX9fSu3/sqz/59oh9FxUZ0KwYYNsv4Ej+tV9aj2J+rS7nEUucV2Z8O6eT/AKgj6O3+NRnwxYnoJB9Gp/WoeYvq8zkNx9TS+Y394/nXVt4UszyJJl9sj/CmN4Rtz0nkH1waf1mmL2EzmPNf+8fzo85/71dIfB6Y4umB90/+vUZ8Htni6GP+uf8A9eq+sUu5PsJ9jn/Nb1H5CjzT6L+VbreEJu1xGfqCKibwleDOJIT/AMCP+FV7en/ML2M+xj+b/sr+VHmD+4tNZdrsAQwBI3Kcg+4pK2MrD96/3B+Zo3J/c/WmUUwH5T+6R+NPiKbjw3Q96hp8XVv90/yoEH7v/a/SjEf95h+FMooGP2p/f/SjYv8AfH5GmUUAP8sdnWjy/wDbX86ZRQA/yj/eX86PKb2P4imUUAP8l/T9aPJf+6aZS5xQAvlt/dP5UbG/un8qTcR3P50vmN/eP50XATB9KVHKH1HcGl81x/Efzo85/wC9RcQMgI3LyO49KZUgndTnI/IU8vvG5VU46qVHFO4EFLmn+b/sL+VHmD+4tFxjM0ZNP3r/AM8x+ZpN6f3P1ouIbk0bjT90f9wj/gVH7v0b8xRcBm6in/u/9v8ASigDLoyKZmjcK9A4B26jcaZuoyaAHZpMim0ZoAdupN1N3UbqYDsmkpuTSZoAfkUm6mbqN1IB+6kyaZk0UXAdn3pNwpKKQC7qTJoooAMmiikyKAFopN1JuoAdRTcmkzQA+kyKbkUm4UAP3Ck3U3dSbjQA/dRk0zJooAdn3oyKZRmgB24UbqbkUm6gB+6k3Gm7qN1ADsmjNMyaM0wPR/Bnh46j4C1sgfvbo4jJGclBlf8Ax4mvOQcqCQVz2PBFe++CtN/szwpY25jEb+Vvdf8Aab5m/UmvFvFekHQ/EV7CSoillaWJN65A4LfL1xls5IxzgHggfmfD2crE5riqMnpNtx/7d0/GKX3Hg4PE8+InF7S1Xy/4H5GZmjIrC1Xxno2jErcX0fmAgGOP52GfUDp+NcbqvxhLBk02x25HEtyehz/dHt7/AMuf0w949P3CsbVfGGj6MStzfRiQHBijO9wevIGcfjXjOq+L9X1neLm+k8ps5ijOxMHtgdR9c1jjrTEenal8YRkrp9gSMcSXLY5/3V/xrk9T8a6zrBImvXSM/wDLOH5F/Tr+Oa5+njrQA6nLTaUdaBDqcOlNpw6UAh6dafUa9akpjZf0j/j9T6H+Vb1c/pR/06L8f5GugrKW5pHYKKKKkq4VT1L7qfU1cqnqX3Y/qaa3Jb0KS1JUQ61KOlamY4dKfTB0p46UASDrUqVCO1Sp2oAkWnr0pi9aevSkIkHapFpkal2VVGSegrStrIJgyAFumw1MpKK1LjFy2JtAuJ9N1CG9hyHiJ2kcnkEdPxrsoviLqgGd4Yeo5rlVXfjAz6eo+hrRs7BpWBIz79686ryzd5I9CnzQVos6m0+ImpyEAgH3rfsfF+oT43KK53TNHGQSvNdZp2lqgHy151TkWyO6HP1Zq2er3U2NwrUguZHHNVbW1CgcVoRxhe1cja6HSrkqsT1p9MHFLuqSh1FN3UbqBjqKbupd1AC0ZpNwoyKAFyaw/G2uDQvDl3PuKzSKYYiOu9gcEfTk/hW3mvOfGt+NZ8caFoasjQC5hEqkZG93AwR3wpH/AH0a2ow55pGNafJBs91tPhN4djs4I2tJNyRqpPmsCSAOetNk+EOgPjC3CfSWu0oya9c8S5wMnwX0diSl1eJk9NykD9Kgk+CennOzULleP4lU16Nuo3UajueXy/A+M48vVmX13Q5/qKrSfBWeEZXVI2J+XBiI68etetZFRXB+Vf8AfX+dF2FzyKT4KakM+Xf2zem4MKqv8GtcXpLaN9JD/hXtlFF2O7PDJPhH4gTpHA/P8Mv+NVZPhf4kjJAsN4HdZU5/WvfaKOYLs+en+HfiKPGdLl59Cp/rVWXwbrkIy2k3eP8AZiJ/lX0fS5o5g5mfM7+HNVjzv027XHXMLf4VA+mXkZw1pOp9DGf8K+n80mAeqj8qdw5j5Z2N/dP5UmCO1fUrQxOMNEjD3UGoZNLsZs77SB89d0YP9KLj5j5for6Xk8L6PM2X0uzc9MtCp/pVd/A+gSDB0m1H0TFFw5j5wor6Fl+G/hyUEHTIxn+6zL/I1Xf4U+G2PFk6/SZ/8aLj5jwKlBKkEHBFe5yfB/w+/RbhPpLVWT4K6MxJW6vEz0G5SB/47RdBzI8aIEoyow3dfX6VFXscnwS0/wD5Z6jcqfdVPNU7z4KoCrLqjBf4mMOfx607oLo8oor1B/gfPjMerRt6ZiIz+tVpPglqQzsv7ZvTcGFF0O6POKK75/gxri9JrN/pIf8ACq8vwh8Qx9IoJP8AdlFF0F0cTRXWP8LPEqMQNPDj1WVMfzooC6PPsik3U3NJur0TgHbqMmm7qTJoAdmjIptFAC7qTJoooAKKKTNAC0Um6k3UwHUU3JpM0AOyKN1M3CjdQA7dSZpuTRSAdmk3Cm0ZFADt1JuNN3CjdQA7JpKbk0ZoAdRkUzNG4UAO3UbqZuo3GgB2TRmmZNFFgHZoyKZkUbqdgH7qTdTd1IWwMngUAP3GjJrnNW8e6Lo+5Zb1JpVz+6t/3jZHUccA/UiuN1X4xTuSunWSRrniS5O4kY/ujGDn3NAHqmawtX8aaJpAZLm9jd+hii/eN9CB0/GvGNW8W6tre4XV9K0Z/wCWSHYn5Dg/jWRTsB9SeBv2ktT8Q6rJpUFrGY1tJZI5Z0AkLKOAFU4/z7V4T4x+J3iLx3d+dqt9uGCBFAgiUAjkcckfUmrvwQDyfEzSYEVn88TRlEXJYGJ+OOeoFXYP2eviFPF5q+HJFX0kuYUb/vkuD+lfIQpZTlWPnKoqdJ8sWm+WO7kna9u2tjjo4WKrSdOGyWy23PPaB1rX8Q+Eda8KT+TrGl3WnOThTPEVVv8Adbo34Gsivq6dSFWKnTkmn1WqO1prRjqKKK0JQ+n1GOlSUAh1FA6UUB1H04dKbTh0oEhR1qWoh1qQdKBsvaV/x/Rfj/I10Fc9phxexfj/ACrf3GoZaWg6im5NGakqw6qWpH5Y/qat1S1L7qfU00JrQqDrUg6VHUi9K0IHr0p46UxelPHSgQ8dqlXtUI6VMgJIA5NAyRetWba1efJAwg6segqWz00vh5OPRDwTWrEuzHl/umH8PaueVS2iNoU77kdvAlquOcHq45zVlIyxGRkf3l6U+G38w8DaemB0NbGn6TuYHGPpXHKfVnXGHRENjYmQgkflXUaZpg4+WptN0cDHFdNY6cEA4rgqVbnbCnYbYWIUDity2gAA4pLe1CgVdjjxXFKVzpSHRoAKlWm0VBY+im5NGTRqMdRTd1Luo1AWik3UZFAC0UZopXAr397HptjPdTHEUKF2x6AZrzb4RabJ4z+KtrdzKNkErajKN5G3acrj1w5Tj0rU+LWuNZaXBp0TYa6JaQg8hFxx+J/ka7b9mvwslr4dvtamVXe+kEUQZfuomQSCR3Yn/vkV6uGjywc31PMxU7tR7HtIIPelqv8AZYf+ea/lQLWMdAR9GIroOEsUVXFuo6NIP+BmgQEdJpPzB/pQBYqG5OFj/wB9f50gjkHSZvxA/wAKhuUlCx/vgf3i9U96ALtGTUAE4/jjP1Uj+tKDcekR/EimBPuNG6oA846xKfo//wBagSy94D+DCgCfcKXIquJ27wyD8j/WgXI7xyD/AIAaALFFVxdx99w+qH/CgXsP/PQD68UWC5YoqEXcR6Sp/wB9CniZG6Mp+hosFx9LTQwNLkUWAXJo3UlFGoDt1GRTaKLgPzRTKKWgEbKbb5kG6Lug7e4/wqZWDqGU5B6EUmTUDI0LF4hkE5aP19x70aAWaKZHMsqBl5FO3CiwC5opMiiiwHx3RSZFG6vVOUWim7qTNADs0bhTc0m6gB26jJpu6kyaAHZoyKZRkUAO3Um6m7qN1ADs0lNyaTPvQA/IpN1N3Ck3UAP3UmTTdxpM07APpMim0mRQA/dSbqbupN1LQB+TSU3JpKAH5FJuptGRRcB26kyabupGcKCSQAOST2oAfmkrm9W+IOiaRuV7xbiUZ/d2w8w/TPQfia43VvjHcSErp1kkK5H7y4O4n1+UYA/M/wCAB6szBVJJAA5JPaue1fx7omjlllvFmlXIMVv87ZHbjgHtyR/OvF9T8TaprWRe30synjZnanXP3Rgdfb09KzqdgPRtV+MVxISunWSQrkfvLg7ifXgYA/M/4cZqnibVdaBF7fTTIese7ah5z90YH6VmUUwAHFOptKpoELXbfDT4aXHjy8nubmcaZ4esB5l/qcvCRKOSqk8FiPy6nsDi+C/CV7458T2Gi2CnzrqQK0mMiJOrOenCjJ98YHJFdl8WvGdtHFB4J8NzuvhfSP3bMAAby4BO+VyMbhu6ds8+mPDxuJqzqLA4R2qSV3LfkjtfzbekU+t29EzeEUlzz2/M7b4ffFjT9O+JWgeHfBelxaP4el1BYZbkrvur1WwMu7ZKjPOBzgAcdK8h8bahfr431czXtxLcW15PCkrTMzKokYYBJyByfzqL4dzi1+IHhmY4Aj1S1c5OBxKpq78WLQ2PxO8Vwntqdw3THDSFh/OuDCYGhgszcaa1lTV29W2pO7berfvf0iZ1JTWpseGfjNrGnwLpevY8T+HXOJtP1H94cZB3JIfmVh25wM9PQ+Ivw5t9JsLfxP4blfUPCN+cxSkZktHzzFL6EHgHv+RPn9ei/BfxLaW2uS+Gtc3T+GteH2W4gZjtSUkGKUAdGDBRntnP8IroxeG+oXx2Cja2s4JaTXVpfzpap9dn0tpCXtPcn8n2/wCAeeDpRWv4u8MXXgzxPqWiXnM9nKY92MB16q4HYMpVh9ayK9+nUhWhGpTd4ySafdPY52mm0xy0+ox1qQdK0F1HL0paRaWgY4dKeOlMWnjpQLqKOtSL0qMdakWgGXNN/wCPyL6/0roK57Tzi8i+tdDWUjSOwUUUVJQVR1L/AJZ/j/Sr1UdS/wCWf4/0prcT2Kg6VInSo16VInStehmPWnr0pi1pWGkyXSeYQRH6D7x+lS5KOrGk3oiC2tpLltsa7iOp7CtyzsEt1zxI+eSR0/wqaGBI0AtwBjgp61Ii+aSVyjjtXLOo5eh1RppDgnmHjkj161atrUykcHPvTra1aRuVw3rXQafp5OMrXLKdjpjG4zT9LzjIrp9P0zGOKdYWGMcV0Fpa7QOMVwTqXOyMLCWdiEA4rWggxjikgix2q4i4FcrdzoSFRMVMBimjinZFQygoozRUhcKKKKAuFFFFABRRRRcYUUVgeOdaOh+G7maNwlxIBFF67j1I+gyfwq4pyaiiW1FXZ5V4pv5PFni2T7IGn82Rbe2QfxfwgD6nJ/GvsXw5o8Xh3QdP0yI7o7SBIQ2AC2Bgk47k8/jXzL8APCw8QeOY7uaIva6Yv2gnjAkziMH8csP92vqmvdaUUoroeHJuTux2RS5plFSQPoptGTRoA6oLv7sf/XRf51LuqG6ORH/10X+dAFiikyKXNFgDNLk0lFAxd1LuptFADsilplFAClFPVQfwppt4j1jQ/wDARS5pcmgCP7JD/wA81H0FAtIh0Uj6MRUm6l3UCIhaqOjyD/gZoFuR0ml/MH+lS5FLQFiERSDpO34gH+lAScf8tgfqn/16mop3CxEPtA/jjP1U/wCNAa47iI/iRUtFFw1IxJP3iU/R/wD61Aml725/BhUlGaNAKrvIj+ZHBIGP3l4w369afFfpKD+7lUg4IKHINT5NRSxkt5kZCyAfg3saAuKLuM9nH/AG/wAKKaL6IZEjCJxwVY0UWA+QcijdTN1G6vUOYduNFMyaKAHZFJupuRRuoAdupMmm7qTNOwDiaN1NooAXdRk0maTdRoIWim7qM0XAdmk3U2k3ClcB26jNN3UmTQA6jIptJmgB26jdTdwpryrGpZiFUdSxwKAH5NGa5TVviVoelhgt19slxkJajfnnH3un6/0rjNX+MF/cFk0+2jtE5Akk+d8dj6A9+/8AiAeuM6opZmCgdSTXNar8R9C0sEC7F5IBkJajfnn+9939a8X1PXdQ1ls3t5NcDOQrt8oOMZC9B+FUKAPRdU+MV7MxWws4rZORvmJdiOx4wB+tcfqniPU9aJ+23ss6n+AthP8AvkcfpWWGp1UAUUUUAFOBzTaOlAx9FIDmloEFFFaHh7RZvEeu6fpVvxNeXCQKdpbaWYDJA7DOfwqZzjTi5ydktWNK7sj0fw87/DT4U3mvjMOueJi9hp7dGitVx50g9CThQe3ykV5VXpPx41uO48YR+H7KXfpHhu3j0y2Gf4kUCQn/AGtw2n/cFebV4mUxlOi8ZUXv1Xzei+wvlG113u+prVdnyLZf0ypqHio+DZbDVFgFw0V1GQhfbyMtnof7tSfGD4ujU/iZ4gvBpHkiefzNn2jOMqp67BXN/Ej/AJAcH/Xyv/oLV9T2XgHwhB4a+HnjXU9D0ua4jnjuJ/t1ybeKZyq/PM7RkNxJbnyzvBKIsYy8oO1WKWPp1f7k1+MGQldM+TP+Fo/9Qz/yY/8AsaX/AIWl/wBQz/yY/wDsa9l+KHwL0vxN8UJdL0WFdIsNP8PNe+ToulO+oX0kcihybCR0aNmM3yfMVZIwys/JEfxd8G6He+CPEniSx8AXvhdtNtbCBX17w/d6bLM5EcDPEy3zQl8qXI8jGG5ycsfRUh8qOd+JXxtPjTSPDniGTSWF99lGn3jm6yJJI87Xxs4LAkkDjgdOayPDOv8A/CRWElz5H2fZKY9u/dnABznA9a4PQwL/AMF67Zk/NbvHeR56ddrfQ4rpfhn/AMgGf/r5b/0FK8nK/wBzGphVtTk0vR2kvuTt8jSqr2n3OtqUdKiqRTla9w5xw606m06kAq1IOlRjrUi9KYuoo609etMHWnjrSGWrNilzCR/fA/M4ro65m3/18P8Avr/MV0OcVDKjsSUZxUVFIok3D1qnqRz5f4/0qxVW/wD4PxpoT2Ky9KmgjeVtqKWb0Fb/AIS8Aan4rIliiaCyyQbp1+UkdlH8Vei2fw2j02ARxpuJGGkI5b6/4VhUxMKfu31NqdCc9eh5zY6QLUrJKBI+chR0H+NaIXBDxdD29K7STwTIvABx6VD/AMIdKp4X9OtcbrqWrZ1qi47I5mOHzm3AbW7471q2mneaQWHPrWzb+FZUIyprYtNBdMZWsZVV0NY031M6w0occV0djpgGOKsWmmFMcVr29rt7Vxync6oxsR21kFA4rShgAxxRFFjtVlFrnbNUhVQCngUlKDipLHUU3dRuo1AdRSbqMigBc0ZNJkUZpXAXJpd1JRQIXdRupKKNAsOyK8i+K+ti+1mKwjPyWancfV2wf0GPzNeoarqCaVpl1eScrBGz4zjOBwPx6V4VplndeL/E1vbb83WoXKoXwSFLNycegzn6Cu/CQvJz7HHiZWjy9z6P/Z48N/2L4JN/IE+0anKZsr1Ea/KgP47j/wACr1LdVKz0izsLKC1ht444YUEaKq4AAGAKl+xQ54Uj6MRXe3c8vUsbhS5FVvsijpJKP+Bmj7Mw6Tyj64P9KNA1LNFVvJmHSc/igo23I/5aRt9UI/rRoBZqG56R/wDXRabuuR2ib8SP6VDdTT4jzCp/eL0f3+lFguXqKg+0yDrbv+BU/wBaPtg7wyj/AIBn+VKwXLFGTVf7bEOu9fqhH9KBfW5/5aqPrxRqBY3Uu6oRcwt0lQ/RhTwwboQfpQA/Ipc0yigB9FNoyaNAHUU3dS7qAFopMilosMM0uTSUUALupd1NooAdkUtMooAfRTMml3GgAZFY5Kgn3FFG6igD44zRuptFetocwu6koozRcVwopN1JupXAdSZFJmkoEO3UmaTNJuoAWjIptFAC7qTJpN1JuoAdSZpuajnuIrWJpZpEiiUZZ5GCqB7k0ATbqTJrkNW+KOhaYSkcz30oOCtsuR067jgH8Ca4rVPjDql0Stlbw2KEYyf3jg+uTgfpTsB7DJKkKF5HCIvJZjgCuX1b4l6FpYZVuTeyj+C1G4f99dP1rxbUtbv9Yk33t3NcnOQJHJA+g6D8KpZosB6Jq/xhv7gsmn20donIEknzvjscdAe/f/HjNT13UNZfde3k1xyDtdvlGBjgdB/9c1nhqUHNMBaAcUUUFDs0U2lBpWFYWlzikopCHA0tMpQcU7gOooopjQoODTqZSg0Ax1epfs828dr4v1HxDOFMHh/TLjUCGJGWC7QOOeQzdj0+leW16j4TI0T4D+NNR3bZNVvrXS4+n8H71xg+qsfU+w614edXlg3QX/Lxxh8pSSf/AJK2zaj8fN21+48zvLya/u57q4kaa4ndpZJG6sxOST9SaZTa0/D+j3Gt34ggiMvlqZZAOgQdSfboPxr36VL2k40o6XaXl2OeUuWLk+hwXxKYJoELHhRcrk46fK1a3jT46eMdJ0zwlp+najc29tb2EF7EbYAlt0UEYRxnYyqLOMgY6lySd1ewWvgN7VFN3bz3BH8PlFYx+A6/jXpnxBhVPD/gqUIkQ/slYdqrtwEdgB+tcOcUoYWthvZSbcnJN9Phb2+XV/cb4P36lqsdLbf8E+P7L48PFdXl2Do2natcw29rcTafpaQMRDOJ8hIxsUu6qH2qu4IBgZbN+4+LWo+KtP1G0hk037Je2txazW4sNo8qW7a6GASCDHMzGNuqhiOQa95eRUUszAKO5NUm1ULK3kjOVxlh/n1rBTqRkuZqz8v+CexLDUJQk6aaaV9WmtPkvzPnbwloklneXsJlEsV1ZzQsm08/Lkfyrd+HmmzWvhy4kba8YumXep4zsT8a+nPgncmT4q6I0xMgJmXB94ZB0/GuDngaKSSGVRuUlGU8jPQiuWg+XMK0e8YP8Zr9EeTLWmn5v9DgqkTpWlrunw2bLJHIqbzzCTg/Ue38v5ZkfU17e6OcfTh0ptKvSjoAtSr0qKpFpiHDrTx1plOpdRm94IVH8YaGJFV4/t0O5WGQRvHWvp9vC/hyXOdGsBn+7boP5CvlXw9cfZNd0+b/AJ53Ebfkwr22Lxv/ALf615OMjNyTienhZRUWpHXz/DbwpdMGbTFQjj93K6j8g2KpXPwf8M3AIjW5ts94ps4/76BrKi8bA/x1ci8Zof4x+dcF60ftM7bUn0RDL8DdHZcRajeI3q+xh/IUmkfAzTLTU0ub+9fUYIzujt/LCKTno/J3DpwMZ+nFacXjBG/jq1H4sjP8VDq17W5hKnRvex1dvZW9rAkMMSQwoNqRxqFVR6ADpTjbxnsK5yPxNGf4qsx6+jY+auXlkdN0a5soz2pv9nxn+EVTTV0bvVhNQVu9TqPQkGnRjsKcLFB2FC3QNSrMD3pXYaDRaqO1PEIFOD0uRSuMAoFLRRSGFFFFO4BRRRRcAoooouAUUUUXAKM0UUXAXJo3GkoJAGTwKAPP/i3rQisbbTEYiSZhNIB/cGQAfqef+A1b/Zv8M/2l4quNYkRvK06PEbY+UyOCvX2Xdx7j2rzrxdrJ13xBd3O8PEHMcWOmwHA/Pr+NfTfwO8Of8I98PLBmXbPf5vJPmyCH+5/44E/HNe5Sj7OmkeNWnzybPQN1G6koqtDm1HZFGabRRoFx9FMpcmiw7jqguukX/XRf51LuqveN/qP+uq0WC5aopMijNLUBaOvXmiii4WGmJG6xqfqtMNpbnrCn4LUtFO4WIRZwA8KV+jEf1o+yLj5ZZV+khqaii4EX2Zh924lH1wf6UeTOOlx+aCpaMmgCLbcjpJG31Qj+tGbodVib6Ej+lTbjRuoAh824HWBT/uyf/Wo+0SD71vJ+BB/rU+RRmgCAXfrFMP8AgGf5Uv2+IdSy/wC8hH9KmopARC/gP/LVR9TinrdQt0lQ/RhTiM0wwRt1jU/UCncCUOG6EGlqsbKA/wDLFB9FxSfYoR0Ur9GI/rS0AtUVV+yDtLKv0kNKLd16XEv44P8ASjQCzRVUxT9rk/igooA+QN1JuriovGV6mA6Qye5Ug/oatR+Nz/HaD6q//wBavUuc9jq6TNc/H4ys2+9HMn4A/wBatR+JdOl4+0bT6MpH9KBGruFG6qsepWkv3LmFvo4qwCCMg5FMQuTRSE0maAHUm6m1Fc3UNnEZZ5o4Il6vIwVR+Jp2AmyaSuP1X4qaHpxKRSSX0gOCLdflH/AjgflmuK1f4vatehks4otPQjG4fvHHPqeOnHT1/AA9huLmK1iaWeVIY1GS8jBQPxNcpq3xS0PTSVile+kBHFuuRz/tHA/LP868Y1DVbzVZjLeXMty+SQZHJxnrgdu3T0qrTA7vV/i9q16GSzii09CMbh+8cc+p46cdPX8OP1DVr3VpfMvbqW5fJIMrk7c9cDt9BVSigAooooAKKKKACiiigBQcUoOabQDigaH0UlLQUAOKdTaAcUmhNDqKAc0UiRQcU4HNMpaLgOopAc0tUUOBzXqniBUsP2dfCsKdb/WLi7kwMDcgaMfXjFeVA4r1L4lRrbfCT4WwJkgQX0uWPd5kYj868PMfer4Sn3qX+6nN/mka09Izfl+qPL60/DtzJa6juidkLIVJU4yCRkVmVf0SKSS/QRoW65I7fWvfhNUpKcnZJpmUacq37uCu30R1KeK9XtXIjv5gAcY3V65441XxRpHwq8C6jcQSRnZcpdNLGMJulBh3DqCynv344PFcPpXw4eeL7dMft4Y7ktrORTnn+I5z+AGa9L1/xh4gfwva276LK00pcSPdBrhQAV3DYVwAwJHtjvivEzzMsJjMXSp4eaapzbb0/llGy11+K99tOp2YX6thE3jKlppfCtX8+id7aX73seB+L/HN7etaCWKEBdx/drtyeOtZVv4tZIJJWjb5MDg56/8A6q9VupTqce+58J6G9rCrPPdXFqYEjUYJJdSACcYH8q43xP4i+HdjILOw8NtqPUXFza30sEe4EgBA2/cO+e/H0Ewq0a01SpTu7ro7LXq9lptc7aGY4SpzQT3jJbPdp26PqdN+z54qh1T4t+H7ZQVkZpmywPaCQn+VcVP4gufFOtm20tRG1zIW8zO7aDkt+Q7+1d58AG8ET/EF9SsLPWbK40ywubw+bPHJGiCPYxGAGzhzgc9faud8D2fhG0up7nTddu2n+zsEgvrLaQcg/eViO2OneopK+Z12mtIU1871G/zRxui/ZpJp6vrbt3sZ954Dt31hbG3urm4vQiyzzS4KL069+frVM+E7lrm5htZY7s25w5TIx+JGP1r07xDY6D4Rvbm70jxJaa+b2H7RcXMTxmOGRRwuVY4BzkDnAXk8iuSs7p7DwG/kSRS3lwpYyLICC7t1z/u19Bh8PiMTTVSjByT/AOG23OTEKOFqOlVaTX9bnHy6bdQhiYWKr1ZPmUfiOKrrXouqxfZNI0vSbRWjM0qRyyoeQoGXYn1JJpNX8F2t3JHLHOxfYCMk4UHkLj2z+ea9XA5PjcdW9hGm4uzfvJpafI8/EYyhh4e0lK6vbTU88qROldzbeD9OkHl3YNo/aZSzJ/Pj8RitNPhJbzBTDqG8HkFXXB/SuLGYPEZfP2eKg4v8H6PZ/I2o1qeIjzUpJnmtOr0W7+Dl0sTNBKW9CSGx+grEfwRLZzlbiQcdFcbNxzjGeg9eSK4OeJ0crMPTLeSa4jdB8qMCSfrXTCdx3qER+QPLC7AvG30ozWMnzM1WhZF3IO5p66hKP4jVPrUioTWdkXdl6PU5v7xq9Bqk5I+Y1nQw7scVqWlpnHFZS5TaPMzStNQnJHJrbs7qZscms+ysunFb1lZ9OK4ptHXFMu2c0hxya2rV3OKqWlpjHFa9vABjiuSTOlIngLVdjzUUUeKtRpWLNEPTOKkWmgYp46VBQoOKXdTaKQx26jdTaKAHZFLkUyigB+aKZRQA+im5oyaAHUU3Jo3UAOrmviDrQ0bw1cbSRNcjyI8dsjk/gM10m6vHvilrbahr32JW/cWY24B4LkAk/hwPwNdFCHPUSMa0+SBleBvDzeKvFml6WACtxMPMBOP3Y+Z+f90NX2nEiQRJHGgSNAFVV4AA6Cvnn9mTREuNY1bVnILWsKwRrkEguSS2Oo4TGe+T6V9D17UjxZPUduoyKbRUWJuPoplLmiwXHUU3caXdRYdxar3n/LD/AK6rU+4VBdn/AFH/AF1WjUWhYoooouOwUuTSUUXFYXdS7qbRRoGo7IpaZRQFx9FMzS7jRYdx1FN3Uu4UrALRSZpaNQCjJooouFhd1G4UlFFwHZFFNop6AOopuTS7qLBcWik3UUrBc/OaiiivSMAooooAKckrxHKOyH1U4plNL+lAF6PWb2A5W7l+jPn+dTx+K9Qjx+9WQf7aD+lY9FA7EPiz4ia3aPHDbvDbo6Z8xI8vnPPUkenauBvtSu9Um827uZbmT+9K5bH0z0ro/GUG60glxyjlc/Uf/Wrk60WxD3CiiimIKKKKACiiigAooooAKKKKACiiigAooooAUHFOplOBoGhaKKKCgBxTgc02gHFJoTQ6iiikSKOtO60ytHTdPNwRK4/djp7muHGYyGCpOrP5Luz3slymtnOLWGpaLdvsu/8AkU2RkxuUrnpkYr1b4gxPqnwm+FstujvmC+iII6FJlUnPoTmuJuBbmLZIAy+ld74pu2u/2fPClzCnkLaarc2hEf8AAH3Sbc++M8cV8tLMnjquFnGNpRqWd9vepzS89/8Ah9T6TOeHKeRVP31XmpyWllaWlr+S6a367aHmv2O1sD/pcnnSj/ljF2+ppY9XleaOOMLbw5+5GMVmUsbbHVvQ5r7BUE/eqPmf4fJf0/M+Snj5JOnho+zi+279Zbv00Xkb+8Dqa1k8XanBYWlpBeTW0duXKtBKyMd2OpB7bRiuUTWLVmwLiMH/AGmwf1rZnggi0OwvUkLyXEs0bDcCuE2Yx/30amUYzVpK55rSejKXjnxBqes2Fst9qFzeRxPhVmlZgODzyevv1riS+a6PxC3mWIHPDg4/MVy8k8cX3nVfbPNOnCFOPLBWQlFR0ij134OhNI8CfE3X5wVjTR/7KR8H5muW24HY8qufTPavPNDvWsbyCYAmMkxyY6hT3H0OP1r0W5gufDv7N1hbxQlrrxLqzXhVsRN9lhUKM5ILAvhhwRg59688stNkgDrM8bfNwYiSCPxArx8t/fVcTiOkp2XpBKP/AKUpHRV0UY+X5iaRBqttFrGlvazgzI7Qv5bYdvY+4qOQaxc+EhZNY3SzW8wyjRMCyc8jjscCtWNQgwBgU8da9zk8zDmKmp6xrUy6NfQ2l2TCGEsao2Q2RnI9COhrrNN8b3Vrp8MdxBLJcrkHAxkZOM56HGOtYK04AkgAZJ7V7uVZticoqupRs7q1ndrdPa67HBjMHSxsVCp0d9DWu/iTqcaHydIkZs4G91xj14J9qrW/xA8STyBYtFudzsAotoWJJPQcdc1b0/RDIBJcZVf7nQ/j6VuRqsSBUUKo6AVpj+Isxx8HSq1Fyvokkvyv+JOGyvDYZqcI697si0r4n6vYzx299b3dlI3IS5iZCQeM8iu0vrpr7Tlml+8y5rlEleNgyMVYHIKnBBrqNQcNpEDIu0CCMEYxyEAP618wvM9Vo5eKeOZ5lkcq6rmPAzuORkH04JOfbHejrVfRbiNdWkMg3KYZhjAPzFGC9fcir0ceaqejCGqGxx5q3BbliOKkt7bdjita0ss44rmlOx0RhcitLLOOK3LKx6cVLZ2PTity0ssAcVxTqHZGBHZ2WMcVt2lp04p9paYxxWrb2+McVyylc6Ehtvb4xxWhFFiiKLAHFWUSsWzVIESp1GKRVp9ZsoKUGkopDF3UuRTaKAHZFGabRQA6im0UAOopuaMmgB1FNyaXdQAtFJuo3UAVNZ1SLRdLub2X7kKbsep6AficD8a+fJpnuJnlkYvI7FmY9STyTXpfxc1sxW1rpkTgGU+bMo67R90fQnJ/4DXl00oghdyeQPl6de3XrzXr4WHLDnfU83ES5pqPY+kP2Y7GKPwvq16FxNNeCFnz1VEUqMexkb869lryz9nzTpbD4dRTRsjrd3Ms+1sgrjEeP/Iefxr0rzLhesKn/df/AOtXS9zgb1LNFVvtLr96CT8MH+tL9sUfeSRfrGaWotCxRUAv4O8gH14p63ET/dkU/QijUNCSigEHoaKLhYKhuhnyf+ugqaobnrD/ANdB/I0XCxNS5NJRTAXdS7qbRQFx2RS5plFKwXH0U2jJosO46ik3UbqLBoLRRkUUahYKKKKLisLk0bqSii4ajt1GRTaKNAuPoplLk0WC46im7qXdSsO4tFJkUUWA/Oiiikr0jAWms2PrSF/Smk5oHYCSaSiigYUUUUAZ3iGDz9HuB3UBx+BzXB16VNEJoZIz0dSpz7ivNmUoxVhhgcEVaZEhKKKKdyQoooouAUUUUgCiiigAooooAKKKKdwCiiimAUUUUAOBzS00HBp1BSCiiigYqmlptOBzSZLHIwVwWXcB2zjNS3Gq37gLAII0AwBk8VBSr1rhxGDoYpp1o3t5s9rL85x2VxlDBz5VLfRXfzauVl/tCWbM80fl56JnJr2Dwag8QfAnxtparvudLvLfVo1bHQ/u5GGTwQinPrkAda8qr0n4BarBb+Ozo96T/Z3iC0l0m4HmbRiRfl/EsAowQfm49D5GY4SnhsFKrh42cHGfryNSa+aTXzHiMzxeZVI/W6nNul5X9PkecA5pava9od34Z1u+0m/j8u7s5mhkXnGQcZGeoPUHuCDVGvpITjUipwd09UeI1Z2YdsdulWbm7+26fb2ksMTJDJLKHKZcs+3cST/uD9arVpXOnRQaDp96rOZbiaaNlJG0BAmMcf7R/Sm7DMc6fbMNrxl0PVDI4B/I1oeH9C+26pY2Gm28aXdzMLeEgYYtIQoBbrjnHJqvXqfwX0+DQbbWvHuoxh7PQoitojdJrxxiNR9MgnjjcD2rzcfiVg8PKrFXltFd5PSK+baLppzlZjfjzew23iew8NWbD7D4dsorFRGfkaXAaRwOxJIBz3WvNKkurua/uprm4kaa4mdpJJG6sxOST9Sajq8DhvqeGhQvdpavu92/m7sVSXPJyAdaeOtMHJGOTW3p2gNMBJcZRDyEH3j9fSu1tLcm13oUbOymvH2xrx3Y9B+NdFY6VFZAMR5kv95h0+lW4okhQJGoRR2UYp9YudzZRSCiigDNTcsMZrubyyRdMuoo3E0cJKLIvRgOARXFpHmu70mIto06MMN5atj6qCP51LYmeXaYduutEf4gwFdbb2eSOK5exkitfGUPnIZEdnjCg/xMpCn8GIP4V6PaWI4yKzrztYuhG6ZXs7DOOK3LOwxjAqe0sunFbNraDjivNlO56EYkNpY9OK2LW0xjipLa2xjitGGEDtXM5G6Q2C3wOlXY4sUsceKsKuPrWTZokCJipVWkUYqQCoZQdKWiikCCiiigYUUUUAFFFFABRRRQAUUUUAFFFFABSMwRSzHCgZJ9KWuW+I2tto/h2RYmxPdN5KkHkAg7j+XH4iqjFzkoomUuVNs8p8Tav/buu3d4M+W74jB7KOB+grA1GTMtvDz8zBiCOvOBz+dXFBJAAyTWQkv2rVA46FuOMcDp/KvdaUUoo8latyZ9p/Be0msvhjoUcyeW7RvKASD8ryOyn8VYH8a7auf+H4CeBPDgHH/Eutz/AOQ1rfzTZyi0UUUCDrUbQRt96ND9VFSUUAQfYoO0YH04o+yIPuvIv0c1PRQBB5Dj7txIPrg/0qK4ScGL98G/eD7yf4VcqG46w/8AXQfyNABuuR/zyb8x/jR5046wKf8Adf8A+tU1FA7kX2ph1t5B9MH+tAvE/iWRP96M1LRmlYLkQvrc/wDLVR9eKkWeN/uyK30YUuc9eaY0ET/eiQ/VRQBL1oqv9it+0YX/AHSR/Kl+xr/DJKv0kNAWJ6Kg+zyD7txJ/wACAP8ASjy7hekyt/vJ/gaLhYnoqDNyO0TfiRR5s46wA+6uP60xFjJo3VXNyy9YJR9AD/WlN5Gv3g6/VD/hQMsbqXIqst7A3/LVR9TipBKjdHU/Q0rBcloplLk0WHcdRSbqNwpWAWijNFGoWCiiii4WPzpJx1pjNupCSetJXpGNgooooGFFFFABRRRQAV5/rUAt9VuUHA3lh+PP9a9Arj/F8OzUUk7SIPzH+RTRMtjCoooqiAooooAKKKKACiiigAooooAKKKKACiiigAoooqrgFOBzTaAcUDH0UUUFBQDiiigQ6lHWkB4oqSR9Phmktpo5YpGiljYOjocMpHIII6GmDpRS30ZZ6r8VNPHjTw7pnxHsVT/TQlnrEMan9zeIMF8DIVXUIQPcdS1eW12vww+IKeErq70zVke98K6rG1vqNkOTgjAlT0dTg59vXBEnjj4WXfh2M6ro83/CQeFZctBqtoN6qMn5ZQPuMO+eP5D5/B1f7Pn9Qru0f+Xb6OPSF/5o7JdY2avrbaa9ovaR+f8AmcNVuXUpZ9OtbJlQRW7ySIQDuJfbnPP+yP1qpXX+GfhtqvjS104aHZzXd1PNLHO3SKFVMYVmOPlHznP04Fe9Vq06EHUqyUYrdvRIyScnZGR4W8L6j4y1210jSoPPvLhsKCcKo6lmPYAck12/xc1yw02Cw8DaC5fSNEZjcThsi7vCMPJ+HKj0yR0xVzXtb0v4QafqHhzwteDUvEV0pg1PX1XaIo+9vByccj5mz1HrjZ5QteFQU8xrxxc1alH4E9G29OdrpppFPXVt9LaO1Nci3e/+X+Y5asWtpLeSbIl3HuegFXtO0GSfEk+Y4+oXuw/pXQQwpbxiONQiDoBXuSnbYzUblXTtIhscMf3k394jp9K0N9NorFu5psO30Ak/SkC5qVVJ6VI0Crmpo4s06KGr0FrnHFQ5WNFG5HBb7u1dl4fke4juEkO4iJVHHYKAP0ArFtbPOOK6HRI44r4RofmaDLjB4O5v6YrOMruxc42ieT36xW/jSxM7eXD9qj8xsgbV3DJ59q9ltbPpxXi/xBi8jWXOOjZ/WvoGztsIuSGOOq8g1OLdlFlYXVyQlraYxxWrb2wGOKW3gAxV+GIDFeS2emkLDDircaYpI0FToKybLSFVcVIopBTwaRQtOFNozipAfRTcmjJoFYdRTcmjJoCw6im7qN1AWHUU3dRuoDUdRSbqNwoDUWikyKMigLi0UmaWgLhXjPxM1kap4jaGNiYbNfJ9t+fmP8h/wGvVtf1RdF0a7vWIBijJUN0Lfwj8Tivn6SZ7iaSWRi8jsWZj1JPJNehhIXbmcmInoole8kEVpKx6kbRkHkn/AOtk/hWbpa7rxfYE1Jq0oaRIxg7Rk465Pb/PrWj4D0xNZ8VabYylhFc3EUDFCAwDuqnBPGea7r3mjl2ifd1rbR2drDbwoscUSCNERQqqoGAAB0HtUtNyaXdVHGLS5NN3UZFADt1LuptFKw7jsilplFAD6r3Rw0H/AF0H8jUuTUN0fmg/66D+RoAs0U3dS7hQAtFJmlouFgooopiCiiigAzS7jSUUALupdwptFKw7js0U2jNFguOIB6jNRm2hbrEh/wCAin7jRuo1DQi+xQ9k2/7pI/lSfZAPuySr/wADNT5FFF2FiD7PIPu3D/8AAgD/AEo2XA6So3+8n/16noouFiDNyP4Ym/Eil86cdYM/7rj/AOtU1FO4EP2tx1glz7Af40VNRQB+c9FFFegZhRRRQAUUUUAFFFBOKADpXO+MYd9rBLj7jlc/Uf8A1q6AnNZ3iCHz9IuB3UBx+BoB7HC0UUVZkFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRTuA4Hilpo606mUgooooGAODTqbSg0mSx69KWmr1p1IaCui8HfEDX/Alw8ui6lLaLJjzYOGil/3kOQfTOM4J55rnaUdayq0adeDpVoqUXumrr7ik3F3TPUj8cYrgNLeeAvCV3eHpOdPwDxxuXPOPqOOKyfFPxn8SeKdGi0gyW2kaUm4Gy0mL7NFICANrgHlQAAB0rha6a28JCTRtPvpDJGZ5ZkkRuMhQm3Axx945z7V51PKcBQkqipK62vd29L3t8jT2tSStcwbS0lvX2RIWPc9h9a6bTtEiscO372YfxHoPoKu29tHaxCOJAijsKlrvlO+xKjYKKKKzKClVc0AZNTRx5pN2KSBI81Zihz2p0MJNaNtbe1ZSlY1jEZb2vqK1bWyzin2ln04rYtbTpxXLOZ0xiNtLPpxVq1hNvr0Bx8skWAfcE5/mKv2tr04qPUSYdX0peNv7z/2WpoyvOw60f3Z5B8VYPL1OUjjk17b4Oke58MaRNIWZ3tIizNySdg5/GvIvi/BtvmPrXqXwpuX1LwDo0z43CIxceiMVH6AV0Yv+FF+Zhhf4jXkdbFVuNulV0jIOKlVSprxmeqi0rd6estQLmkfI5qRlsS04Sis/wA0qad52aLDuXxKKcJPes4T4NSrPmlYLl4PShqqLLUiyZ96Vh3LGRS1EGpwakMfRSA5paACiiigAooooAKKKKACiimyOsSM7sFRQSWPQCgDzn4ua0NtrpaE5z58v6hR/M/lXmwIUEsQoHUntV7X9Xk13V7m9kyPMb5VP8KjgD8qyL+XyrRsHBf5Rg4Pv+mR+Ne5Tj7OmkeTOXPO5l3M32ieSTkBjkAnOB2H5V2nwY06TUviFokcRUMt5FMd3A2od7fjhTXDV6n+znbNL8SNMdY2dY/OZyBkKPJYAn05YD6kUofETP4WfXtFFFanIFFFFABS5pKKAFyaXdTaKAHbhUNyfmg/66D+RqSobgZeD/rp/Q0AWaKZS5NADqKbupd1ADsmjdTciloHcduFGabRSC4+imUuTQGg6im7qXcKAFopKWi4WCiiimIKKKKADNLupKKAF3UuRTaKVh3HUU2iiwXPzpooor0TMKKKKACiignFAATim0UUAFMmjE0MkZ6OpU59xT6KAPNWUoxVhgg4IpKu6zD9n1S5QcDeWH48/wBapVZkFFFFABRRRQAUUUmRQAtFJupN1A7DqKQHNLQIKKKKACiiigAooooAKcOlNpVppjQ6iiimUFAODRRQA8dadTAeKfUiQVNa2k15KEhQse5HQfWtDS9AlvcSS5ig/wDHj9K6e2tIrOMJEgRe+ByfrWbnbYtRuZ+m6BFZgPNiab35UfSt6W+klsYLUhRHC7upA5JbbnP/AHyKr1duLKOLSLO6BbzJpJUYE8ALsxj/AL6NYtt7mqSRSopM0tIApVXNKq5qeOKpbHa41I81chhzTobfOK0be15HFZSkbRjcbb2/TitW0tOnFPtbPpxWta2vtXLKZ0xiJbWvTita1tunFLbWvTitS3t+nFcspG6QW9v04rP8TwCOfS5+flmKe3Iz/wCy10MMOO1YvjePy7LT5P7t2o/NW/wp0X+8RNZfu2eYfGOD97u9RXe/AmRLn4dWSqwZopZY2Gc4O8n8OCK5D4vw7raN8dVBrf8A2bWLeDtQT+Fb9yD9UT/CvRxWtD5nBhn+++R6n5PtTvKqwEFKF9q8K57NiuIsUvl5GKsbfajb7UXHYoTW5wcVW5Bx3rXKA9RVSa3w2R3ppiaKZXIpquVNWTHimPFnkVVxCpJmp0eqqDBqwnWkwLCtUoOagSpUqWUSA07NMpwOakYu6l3U2igB26jdTaKAHbhRkU2igB+RXIfE3Wl03w61srET3h8tcH+EYLH8uP8AgVdZXjPxH1k6r4jlhVw1vaDykweN38R+uePwrpw8OeovIwrS5YHK1mapLvmCA8IPXIyf8j8q09yoNznCDk464rBkcyOztjLEk4GK9Wb6HnRG17j+yxHnxfeN6WEh/wDIkQrw6voz9lS0jI1y4MamVI4UVyPmAYyEgH0O1fyFTDcmp8J9CUU2jJrQ5h1FJuo3UALRRkUUAFFFFABUU/34P9/+hqWop/vwf7/9DQBLRRRQAUUUUAFFFFAC5NG6kooAdupc0yigB9FNoyaAHUZpN1GRQA7dS7qbRSsO47IpaZRQFx9FNyaN1AaDqKTIpaLhYKKKKLhY/OmiiivRMwooooAOlNJzQTmigAooooAKKKKAOP8AF8Jj1GOTs6fqD/8AqrCzXV+MoN1rBLjlXK59iP8A61cnVIze4uTRmkopiCiiigAoozSbqAFopN1Jk07DsOpQcU0GlpDH5zRTKcGoFYWiiigQUUUUAFFFFAD6KQdKWmigoorU0vQJr8CR8wwHkMRy30H9aG0txlC1t5bqURxIXc9hXU6XoEdpiSfEsvBAxwv+NaFpZQ2MXlwoEXqe5JqeueU77FpWF3UZNJRWZYZqxLfSS2NvakKI4Xd1IHJLbc5/75FQBc1oTafHFpNndAsZJpJUYE8ALsxj/vo0BYoKtSKmaekWatRW+e1Q2aJEUcPNXoLbPapoLXpxWlbWeccVhKZtGBBbWmccVrWtn04qe2s8Y4rUt7TpxXLKZ0RiRW1p04rVtrTjpUlva4xxWlBbdOK53I3SGW9t04rQhgxT4YMdqtxRYrFs0SEihxWJ48iUeH95xmOaNhx33Y/qa6VErE8dwmTwre7Rkrsf8A6k/pV0n+8j6k1VeEvQ8y+KUfnaNA/+wKf+zJcuYfEVqx/dpJDIox0JDg/+gj8qPHJ8/wAOwnrhaofs33aw+I9cs8HdLbrKD7K2D/6GK9iur4eS/rc8ig7Vonv9OAxTR1p1fPnvBRRRSAKR13ClooArmL2qJk29auEUxk3VVxWKbR+gpUGKnKYOKbs5pisCDipUpgFSLSGOpVpKBwakY6iiigAooooAKKKKAMzxLq66Fol1eN95Ewg9WPA/U14FuLszMSzE5JPU16H8W9bZri20qNvkVRNLg9SchR+AyfxFedrXr4WHLDm7nm15c0rditqUpjtwoyC5x04wOvP5Vk1b1KbzbnaF2+WNnTBJzzn+X4CqlXJ3ZktAr6l/Zf01IPC+qXwZjJNOkBB+6AiBhj3/AHh/SvlrrX1/+ztp8ll8PfMcrturuSaPaedoCpz75Q/pVw6mdTY9PoooqznCiiigAooooAMml3UlFAC7qinOXg/66f0NSVBP/rIP9/8AoaALNFNoyaAHUUm6jdQAtFGRRQAUUUUAFFFFABRRRQAUUUUAFLk0lFADt1G4U2igB9FMpcmgB1FN3Uu6gB2TRSZooA/OyiiivQICkJpScCm0AFFFFABRRRQAUUUhOKAM7xFD5+kXA7qA4/A5rg69InjE8MkZ5DqVOfevNnVkYq3DA4IqkS0LmjIptFVYVhd1JmiimAUUUUDCiiigAoBxRRQA4HNFNpwOakBQcU4HNMooFYfRSA5paCQooooAVetTQW8l1KI4kLuewq5pegz6gQ7DyoMj5mHJHt611tlYQ6fEI4Vx6sep+prOU0jSKuZuleHI7XElxiWUcgdl/wAa2qKKwcr7miQUUUClcdgAzTwKAM1KkeeKGykhqITWgZ5JbK3tWVfLhd3Ugc5bbnP/AHyKiihz2rZ/stItLtLkbjJLJIrAngBQuMf99GsnI0SuZ0NtmtC3tM9qmt7XOOK1ba06VzymdEYEFtZdOK1baz9qmt7XpWnbW3TiuaUjdRIraz6cVp29rjHFSQW/tWhDBgDisHI1SI4LYDHFXooPanRQ1ajjrJs0SGxxYqwiUqpUgXNSVYFWs3xXFv8ADOpjGcW7t+Qz/StYDFV9TgW5027hb7skTofoQRTi7STFJXi0eM68PP8ADCey1z3wHnS2+I0sbMFM1rIig/xEFWx+QJ/CuhmPneGiD2FcZ8MX+y/FTSSTjMkifnGwr6GavSmvJng03apF+aPqIHFLupKK+aPoRd1G6kooAMmjJoooAM0UUUAIRmk206igQ3bSgYpaKACiiigYZozRRQAZNGTRRQAZNMuLlLS3lmlYJFGpd2PYAZJp9cd8UNaOm6B9mjcLNeN5ZGedg5Y/yH41cI88lEiUuVNnlesak2satd3r5zNIXAbqB2H4DA/CqjOIo3c9FGeRx7D8TgfjTVqpqcoEaRjBJOT6j/P9K9z4Y6Hk7vUzutFFFYFj4V3TRj1YCvtP4KQPB8MdFV0aNisr4YYJBlcg/iCCPbFfGFku67iH+1mvuPwJNHB4J0CMlhiwg5KnB/dr0Naw2ManQ6SiokuYn+7IpP1qQHNWYC0UUUAFFFFABRRRQAVBP/rYP9/+hqeoJ/8AWwf7/wDQ0AT0UUUAFFFFABRRRQAZNLupKKAHZFFNooAdRTcml3UALRRuFGaACiiigAooooAKKKKACiiigAooooA/O+iikY16BAh5NFFFABRRRQAUUUUAFMJzSsaSgArz/WoBb6rcoOBv3D8ef616BXHeL4SmpJJjh4xz7gn/AOtVR3EzDoooqxBRRRQAUUUUAFFFFABRRRQAUUUUAKDmlptOBzUgFOBptael6FPqRDY8qDPLsOv09aTdtwtcpwQSXMgSJGkc9lGa6fS/DEdviS6xLJ2QcqPr61p2GnQadEEiQA45c/eb6mrVYynfY0UEtwAAAAGAO1FFFZmgUUUUgCnKuaVUzU0ceam40hI48mrcUOaWGHOKvwQdOKzlI1URsEHtWxEzy2cFsVXZEzOpA5JbGc/98iore26cVvJpiR6da3AzvkeRWB6YXbj+ZrnlI3jGxUtrXGOK07e16Utvb9OK07e36VyykbpCW9t7VowQUQwVfiixisWzVIWGHGOKuRR0kUdWUSs2y0KiVOi0iLUgHapKFAqRRSKtOqWPyCkIyCD0paKQzxKOMxaXdW7/AHo2ZD9QcV5xpTfZPHujy5xsvoWznH8Yr0zUlMGpavCcjbcSde43HFeUa7Ht1At6NnivqYe8vU+bl7r9D6/oqK2m+0W8UvHzoG4ORyM1LXyx9IFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAV4j8QdZGseJJ9hJht/3CZPBweT+efyFereLdZOg+H7u7THmqu2MH+8TgflnP4V4KzFmLMSzE5JPU134WGrmcWIloogtZd9MJ7hiD8q/KvPp/icn8a0ZpfJhdwcEDjBwc9sVjV2zfQ5IhRRRWZRa0xd14ntk/pX33Z2sdlZwW8SLHFDGsaIgwqgDAAHpXwx4H01NY8UadZSFljuZ44WKfeAZ1Xj35r7traOxz1NxrRo/3lDfUVH9ki7Lt/3SRU1FUZEPkEfdmkH1Of50oWdekqt/vJ/hUtFAEQknXqiN/util+0sPvQuPcYNSUUAR/bIu5Kn/aUinrPG/wB2RT9DS0xoY3+8it9RQBNUE4zLB/vn+Rpv2SIfdUp/usRUcsLLNBtmkHzHqQf4TQBdoqDE46SI3+8uP60eZOOsSt7q/wDiKAJ6Kg+0kfehkH0Gf5UfbIe77f8AeBH86AJ6KYsqP911b6Gn0AFFFFABRRRQAUUUUAFFFFABml3UlFAC7qXNNooAdRTc0u6gBaKTdS0AFFFFAH53E4pKD1or0CAooooAKKKKACkJoJxTaACiiigArnfGUIa2t5e6uU/MZ/pXRVm+IoTPo9wB1UB/yOT+maa3A4SiiitCQooooAKKKKVwCiiikAUUUUAFFFFUAU+GJ55VjjUu7HAUd60NI8P3OrEOo8u3zgysOPwHeuy07RoNMj2wp8xA3OeS1Yymo6FqLZi6V4WWMCW8w7f88h0H1PeuiAAAAGAO1OKYpuMVg5X3NErBRRRQMKKKUDNACdaeiU5EqzFFz0qGykhkcXrVyKDNPhg6cVfgt89qxcjVRI4LfpxWlb2vTin29r04rTt7bGOK55SOiMRlvbY7VsR7pLWGAgBI2ZgR1y2M/wAhTILbpxWymnqljbzDO+R3Ug9ONuP51zuRqkVoLbpWhDBSwwZq9FD0rFs1SEhhxjirccVLHFVhExWZdhUTFTKtCrUoGKkoAMU9RSBaeBikMWiiipAKKKKBnj/i9PJ8Vaog43FW/NAf615X4iixdnPevYPiLCIfFIYADzrdWJHfkj+leVeJ4sTZ96+mw7vCL8j56srTkvM+i/Ac4uPBeiODn/Q4l/JQP6VvVwnwWvVu/AVrGDk20skTcYwd27+TCu7r5+tHlqSXme5SfNCL8gooorE1CiiigAooooAKKKKACiiigAooooAKKKKACiiorm4jtLeWeZgkUal2Y9gBk0AeX/FzWhcX9tpkbHFuPMlA6bmA2j6gf+hVwNWNU1KXV9SuLyY/vJnLEenoPwGB+FMtLWW+uobaBDLPM6xxovVmJwB+Zr3KcOSKieRUlzycjN1GXhIwePvHn8Bx+f51Rrb8a2cWm+KtSsYYvJWzl+ykb9+5owEZs4H3mUt7ZrEqHuC2CiiikM7f4NafJqXxC0WOLaGS7ilJY4G1Dvb8cKa+1K+Rf2drdpfiRprqjOqeczkDIUeS4BPpyQPqRX11W8dkc1T4gooopmYUUUUAFFFFABRRRQAVFN/roP8AeP8A6CalqKb/AF0H+8f/AEE0AS0UUUALk0ZpKKAGtDE/3o1J9Sopv2WP+Esv+6xFSUUAR+Q4+7O4/wB4A0EXC9Gjf6gipM0u6gCLzJl6whv91/8AHFH2nH3opF/4Dn+VTbqM0ARfa4e8gX/e4/nUiur/AHWDfQ0pAPXmo2tYX6xr+AxQBLRUH2RB91nT/dc0eTIB8s7f8CUGgCeiof8ASF7xv+BX/GjzZV6w5/3WBoAmoqH7Uo+8kifVT/ShbqFv+Wij6nFAE1FIrBhkEEe1LQAUUUUAGaKKKAPzvNFB60V6BAUUUUAFITilpD0oAb1ooooAKKKKACo54hPBJEejqVP4ipKKAPMmUqxBBBHBB7UVc1mD7Pqt0nbeWH0PP9ap1ZIUUUUAFFFFABRRRQAUUV0fhTwFqni2TdbxeRaDk3UykIecELx8x68D05IqZSUVeQ1FydkYFvbS3c6QwxtLK5wqKMkmu50L4eGILNqQ3PgEW4PC/wC8e/0/nXpGg+AtP8Mw7beIyTnO64lAMh9s44HsKvSadknjNefPE30idscPbWRyf2DaAAMAcACmmyNdS2m+1RtpvB4rD2hr7M5WS0ODxUD2xHaunl04gdKrNp5yeK0UyXA5025B6Un2c+lbjWJyflpDYcfdqucjkMMQH0qVLc1rLYe1TJYH0pOY1BmXFan0q5Da+1aMVgfSrsNh04rNzNFAoQWnTitK3s+nFXIbLHar8Np7YrCUzZRK0Fr04rRgtfbNTwWvtV6G3xjisHI1SIoLfGK1E3PbxQkDajMwPfnGf5UkMGMcVpfY1SzglGdzs6n04x/jWTZaRWihq3HFSxx1YRKi5oIiVMq0KtSgYqRgBinAUAU8DFIewAYpaKKkAooooGFFFFAHnXxUj2XumS/3ldc/Qg/1rybxPFkE17R8VIs6RZy90uNv5qf8K8h8QpuiJ9q9/CO9JHh4pWqs7r9n6/36dq1kcfu5UmHPXcCDx/wEfnXrVeC/Ai8e38V3Vtu/dz2zEqe5VgQf1P5171Xm4yPLWfmehhXekvIKKKK4jsCiiigAooooAKKKKACiiigAooooAKKKKACuH+K2tCy0RLFCRLdtzg9EXBP5nA/Ou4rwrx3rba34juWDZggYwxAHjCnk/icn8q6cPDmnfsc9aXLD1OfHWvRvgR4bGv8Aj+2llQPbaejXThlyCw4QfXcQ3/ATXnI619Ofs7+HP7I8GvqUgxNqUhcZTBEakqoz3ydx9ORXrnlSdkfNXxDfzPH/AIlb11O5P/kVq5+pbq4ku7qaeWRpZZXLvI5yzEnJJJ6k1FXK9zdbBRRRSA9u/Zbjz4vvG9LGQ/8AkSIV9O18+/sqWkZGuXBRTKkcKK+PmAZpCQD6HaufoK+gq6lsjln8QUUUUyAooooAKKKKACiiigAqGb/X2/1P8jU1QTf8fFv9T/KgCeiiigAooooAKKKKACiiigAooooAKXdSUUAO3UZptFAD6KZml3UAOpGUMMEAj3o3UUARNawt/wAs1H0GKPsyj7ryJ9GJ/nU1FAEPlSr0mz/vKDRm4HURt9CR/jU1FAEHnTf8+5/BxRU9FAH530UUV6BAUUUUAFNanUjUANooooAKKKKACiiigDjvF0Hl6kkgGBIg59SOP5YrDrq/GUINtbzd1cp+Yz/SuUqlsSwooopgFFFFABU1nZXGoXKW9rBLc3EhwkUKF3bvwBya6bwF8NdX+IN062SLDZxMBNeS52JnsP7zY5wPbJGa+k/BXww0fwLbgWcPn3hBD3swBlbPYHsOBwPTnNcdbEwpabs6aVCVTXZHl3gX4DmHyr7xEQ7gq6WMbZUcdJDjnnsOOOpzivV4tKhtYUhghSGFBtSONQqqPQAdK6E2/tUbW3tXizrTqO8merClGmrROeex6nFV20/Pauke1yOlRG0HpUcxdjnG0/8A2aiewwp4rpTZ1HJZ8dKfMLlOVlsOOmarNp4wflrqpLLPaoXseOlUpE8pyn9nD0oOnDHSum/s/wBqP7P9qrnJ5Tlxpoz0qZdOx2roRp/tUgsB6Uc4+UwY7DHarUdj7VspYj0qdLP2qHMaiZUVljtVyK0x2rQS09qsJbe1Q5FpFKK19qtx2+O1WkgqZIcVFykiGOHFXAzNBHEQNqEsPXnH+FCx47Vba2VLWGUZLOzA+nGP8aVxlZUqVVpwT1pwFQUAGKcBQBTwMUD2ADFLRRUgFFFFAwooooAKKKKAOa+IkXmeE7tv7jI3/jwH9a8X1ZPMts+1e9eJoDc+HtRjAyTA5AxnJAz/AErwq6XfaH6V7WCfuNeZ5GMXvp+Rm/Di8XT/AB9pUjtsVpvKyPVgVH6mvpqvklLl9N1aC5QAvDKsihuRkHPNfWkcgljV1+6wBH0rLMI+9GRrgn7sojqKKK8o9IKKKKACiiigAooooAKKKKACiiigAooooAwvGutDQ/Dl1MGKzSKYYsdd7A4I+nJ/CvBq774ta0bnVINNjcGK3XzJAD/y0Pr9Fx/30a4GvWw8OWF+55teXNK3YuaRplxrWp2thaJ5lzcyLFGvuTjn2r7Q2WnhPwxtDGKx02z+8ckrHGnXjk8Cvnv9nPw4NV8YXGpyLui02Hcpz0lfKrx3+UP+le7/ABFfy/h/4mb/AKhlz/6Kauo4paux8MUUUVyHSFFFFAH0/wDsv6aYPDmq3+/PnzRwbNvTYu7OffzenbHvXtW415b+zpZS2nw/d5E2pPeSSRnP3lCImfzVh+Feo11nJLcduo3Cm0UEj80UyloAdRTcml3UALRSbhS5oAKgm/4+Lf6n+VT1DMM3EH1P8qAJqKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAXJo3UlFADsilplFAD6KbuNFAHhOp+BdA1fJudKtyx6vEvlt+a4PauR1P4G6ZPk2N9cWjH+GUCVf6H17969LoryIVqkPhke3KlCW6PB9T+C+v2YZrY29+o6LHJtY/g2B+tcnqfhzVNGLfbtPuLZVOC7xnZ+DdD+dfUlBAIweRXXHHVF8Suc8sJB7Ox8lU1q+m9U8D6DrO43Wl27O3JkjXy3P/AAJcGuR1X4G6Xc7msb24s3PRZAJUH4cH9a6446m/i0OaWFmttTxGivQNU+CmvWQdrV7e/QH5VjfY5H0bA/WuS1Twzq2iF/t2nXFsqHBkeM7M+zdD+BrsjVpz+FnNKnOO6MyiiitTMKKKKTAzfEUJm0ecDqoDfkcn9K4SvSbmIT28kR6OpU/iK82IKkgggjgg1URMKKK6zwD8M9Z+IV5tsIfLso5AlxeyYCRZ59cscdh6jOAc0SkoLmk7IIxcnZHLQwyXMyRRI0ssjBURBlmJ4AAHU17t8Of2cZJTHf8AiwGNMtjS425Ydi8itx3O0c9MkcivU/h58KdG+Hlur2sf2rU2j2TX8gO5+ckKuSEHsPQZJxXZ4FeLXxrl7tPRdz1aWFUdahStLCDT7WK2tYkgt4lCRxRjCqo6ACpTFmrBUU3ZXlXO8rmL2phiq1spCtMLFRoaYYParpT2puwUXCxSMFRvB7VoGOmtHzTuBmNbc9Kie2Gelapipph56U7isZf2Uen6UfZRjpWn5HtR5HtRzBYyxaj0p4tfatHyPalEOKLhYzxbe1SLb+1XhFSiKlcdiosHtUqw1YEftThHSuBCsWKeI6lCgU4LQOxGEqYyloUiwNqEkevOP8KTbU7W6raxSDO52YHPtj/GgCvtpwFOxS1Nx3EAxS0UUgsFFFFAwooooAKKKKACiiigBkqCWN0PAYEV4BNC0azRONroxUg9iK+gq8O8RWxtPEOpwnp5zMOexOR+hr08C9ZI83GLSLPOdXj2XBr6X8Aah/angzR7jcXJt1RmbqSvyn9VNfOOvxbZSa9o+BV81z4NkgbGbe5dFwP4SA3P4k11Y2N6SfZmGElao13R6NRRRXhHshRRRQAUUUUAFFFFAgooooC4UUUUBcKr6hex6bYz3UxxFChdsegFWK4D4ua0bXSoNOQjddNvk9lUgj8zj8jWlOPPJRInJRi2eX316+o39xdSZ3zOznJzjJzioKRa1/CmgyeJ/Emm6VHuzdTrGzJ1VM/M34Lk/hXubHkt6XPpn4GeGv8AhH/ANpK6oLjUD9rdl5JVh8gJ/wB3H5mrHxwvptP+FfiCWB/LdokiJwD8ryKjDn1ViPxrt4okgiSONQkaAKqqMAAdBXnP7Q1zHB8KNWR5FRppII0VjgufNVsD1OFJ+gNJ7GC1Z8f0UUVynWFOjXdIo9SBTamtF3XUQ/2hTW4H2T8EVC/DHRyOp84n/v8APXc1g+AIxH4G8PAf9A+A/nGD/Wt6uo42FFFFAgooooAKKKKACiiigBaikP7+H6n+VSVFJ/rofqf5UAT7qMim0UAPoplLk0AOopN1GRQAtFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAeT0U3Jo3GvCPobDqKTdRuoCwtFJkUbhQIWggEYPIpMigmgDE1XwRoWtbzd6XbvI5y0qLscn13Lg/rXI6t8DdKufMexvLiycnKq+JUX2xwfzNek7qTrW0a1SHwyM5UoS+JHhWp/BTXLQyNay219GPuhXKOwx6EYH51yep+FdY0Yt9s064gUclyhKd/wCIcdj3r6goIBGDyK6o42oviVzCWEg9nY+SW6VwOpWcn9tTW0MbSyyS4jjRcsxboAB1PIFfbmqeDtE1rcbvTLeV2BBkCbX7/wAQwe5rN8P/AAw8OeGtUl1Gz05DeuQVnn/eNFgEfIT93g4yOT3NdSx8UttTneDlffQ8c+GH7OkmoxQan4qElvA4LLpgykhHYyHqv+6OemSORX0NY2FtplpFa2kEdtbRKFSKJQqqPQAVPRXl1a06zvJnoU6UaStFCEUmDTqKxNhtFOowKVxDaKCMUUBYTAo2iloosFhuymlSKkopARbaTYPSpcUYFO4iHZ7UuwelS4FGBRcCLYPSjZ7VLgUYFFwI9vtRtqTFFK4DNtKEp9FFxjdtLtFLRRcNRMVI0paFIyBtUkj15x/hTKleELaxSAnc7MD6cY/xoFYiooopDCiiigYUUUUAFFFFABRRRQAUUUUAFeQ/EG2Nv4unbPE8aOPy2/8AstevV5l8VrYR6tp9z3kiMZ/4Cc/+zV24N2q27nHilemeU+I4upruP2fdRCX+r2DOcyRpMqHp8pIJ/wDHh/kVyfiCLdGTU/wdvmsviBZIMbJ1kibIz/CSMfior2K8eejJHl0ZctWLPpCiiivmj3rhRRRQIKKKKACiiigAooooAKKSjcKAFrwPxprQ17xHd3MbFoARHFn+6vGR9Tk/jXrfjrXDofhu6mjcJcSARReu49SPoMn8K8Ir0MLDeZyV5fZFXpXtf7NXhwT6rqOuShgtsgtoT/CzNy/5AL/33Xio6V9L/Da0bwn4Ss7NlCXD5mnwP429cdSBtXPtXoHDN6HrG8HvXj37UjgfD6wHc6nH/wCipa7ePXmHU15H+0p4gNzoOjWG3IluXnL56bF24x7+Z+lTLZmUfiR8/UUUVzHWFWdOGbyP8f5VWrZ8I6b/AGx4hsbEOIjcSpCHIzt3MFzj8aqO6E9j7m0yxj0zTbSzhXZDbwpCik5wqqABnvwKs0ZorpOMKKKKACiiigAooooAKKKKACopP9dD9T/Kpahl/wCPiD/gX8qAJqKKKACiiigAooooAKXJpKKAHbqXNMooAfRTc0bqAHUUm6loAKKKKACiiigAooooAKKKKACiiigDyLNGTUQanb68I+hJN1G6mb6UMDQA/IoyKZkUtAXHUU2igdx1FNyaMmgLjqKbk0u6gYtFJupcigAooyKMigAooopXAKKKMipACM02lJpKpAFFFFMAooooAKKKKVgCiiipAKKKKACiiigAooooAKKKKACntMWhSMgbUJI9ecf4UypXhC2sUgJ3OzA+nGP8aYiKiiikMKKKKACiiigAooooAKKKKBXCiiigVwrhPizbhtMsLjHzRzlAfZlz/wCyiu7rl/iTbibwncsQCYnRx7HcB/U1vQdqsWYVlenI8a1dN9vn2rl9FvF0rxJp125wlvdRyk4zgBgeldbdr5lp+FcPqC7J2xX0sdVZnhN21Pr8EEAg5BpayvCl+2p+GdKumGHlto2bAwM7RnHtmtWvlGrOx9EndXCiiikMKKKQnFAC0mRSE5pKB2F3UbjSUUDsFFFVNW1BNK0y6vJOVgjaTGcZwOB+PSmlfQNjyz4r60L7W4rGMnZaL83PBdsH9Bj9a4in3V1Je3c9xKcyzO0jkdyTk0yvbpx5IqJ5U5czbNvwdpY1bxFYwSLuhDiSXK7hsXkg+xxj8a95fXYY+MgAV5L4BhFlYXN64w8pEaFkwdo6kN6E8H/dqfUtXk3na5rtp0uc4KtSzPU01+Fv4h+deWfHe+S8fRArA7RMT+Oz/Cs1dcuEb75rmPGF++oX8DOSSsQH6mlXo8kGxUanPNIwaKKK8w9AK6z4XQvJ430ho13NHdxSEZ7K4Yn8Aprk67X4TyLb+LLSZuFUvz/2zb/GtIK8kTL4WfW0euKepqymsoe4rz6LV436PVpL8EcP+tdFmch3yalG3ep0u0bvXBJqDDo1WYtVdcc0gO4EinvTsg965GLW2HU1dh10HqaAOhorKi1hG71aTUI270AW6KiW5Q96eJVPegB1Qy/8fEH/AAL+VShge9RSn/SYP+BfyoAmooooAKKKKACiiigAooooAKKKKACiiigAooooAXJpd1NooAfmimUuaAHUUm6lzQAUUUUAFFFFAHiwk96cJKpiWnCWvEPfuXA9LvFVBL708S0hlnd70u73qsJKcJPekBY3Gl31AH96XfQBPvo3VCHpwYUDJcilqLNLupASUUwPShqAHUUmRS0XC4UUUUDuGaKKKYwooooAKKKKACiiigAooopAFFFFSAUUUUAFFFFABRRRQAUUUUAFPaYtCkZA2oSR684/wplSvCFtYpATudmB9OMf40xEVFFFIYUUUUAFFFFAgooooFcKKKKBBRRRQAVl+J4PtPh3UowNxNu5AA6kAkfyrUpsiCRGRujDBqouzTE1dWPnxfntSK4vWo9szV3CwtA88D/ejYqfqDiuR8QRYcmvqYvU+dZ7l8Er9LzwDaxKctbSyRMMYwd27+TV3teOfs8aiWt9YsTjCtHMvryCD/Ja9jr53Ex5a0ke5QlzUosKQtSE0lc50WFyaSiikUFFFFABRRRQAV558XtaENjbaWjESTMJpAP7gyAD9Tz/AMBr0MnAyeBXgHjDWjr3iG7ud4eEOY4cdNinAx9ev4104ePNO/Y560rRt3MdetPjjaV1RFLuxAVVGST6CmL1rQ0VGN8siNteEeYpywII6EEdCCQfw/CvXiuZ2R5snyptm5FffZbSO2j27IxjKZwx7nnnk8/j2qtJO0hprIVPNNr3oxUVZHhyk5O7Cud11t19j0UCuirl9abdqUvtgfoK48Z/Dt5nXhFep8ipRTaK8Sx69h1dH4UuGsy0qHB5GfyrmgcV0ehri0B9f8TXTho3qo5sQ+Wm2dlb+KJ4+rVqW/jR1xkmuLor23Si+h5CqSR6Ta+NlOMtWvbeLonxlxXkKyMvQ1Kl5InRjWTw8XsaKs+p7VD4jhfHzj86vRavG/R68Pi1ieMj5jWhb+J548fNWDwz6GirLqe1x6iOMPVqPU2HRq8dt/Gbrjca1rXxqDjLVi6EkaKpFnqqau471Yj1tgetec23i6J8ZcVow+I4Xx8w/OsnBovmTO/i131NWF1hXmiJPTNcNFq8T9GFWkvlYghqmzKO+j1NG71YS7Ru9cFHqBHRqtRaq696kDtxKrd6eCDXIxa2w6mrcWuDuaAOjorFTW1PerEerI3cUAaVFVUv0bvUy3Ct3FAElFIHB70uaACiiigAooooAKKKKACiiigAooooAXNLuptFADsiim0UAeAienib3rMWf3qRZ68ex7tzSE1PEtZouKkWf3pWA0RL704S1QE1PE3vSsO5eElPElUhLTxLSsO5cElOD1UElPElKwy0G96cHqsJKcJKQFkMDS5qAPTg3vQBNk0oaoQ9OD0DJg1LuqLIoBpWAlzS1FupQ1KwWJKKbupQ1Goai0UUUXC4UUUUh3CiiigYUUUUAFFFFABRRRQAUUUUAFFFFABT2mLQpGQNqEkevOP8KZUrwhbWKQE7nZgfTjH+NMRFRRRSGFFFFArhRRRQSFFFFABRRRQAUUUUAFFFFAHh3iG3+yeKNUi6Dz2YfQnI/nXHeI4upxXoXxEtxbeMZX/57Ro/6bf/AGWuJ1+LMZNfS0ZXhF+R4NRWm0XPgXfpZeOjCxwbm2kiXjqQQ2Pb7pr6IJzXyl4K1BtJ8a6RcLjC3KK2f7rHaf0Jr6srzcdG1RS7o9HBu8GuwUUUV5p6AUUUUgCiiigAooooA5n4ia0NG8M3GCRNc/uI8HBGRyfwGa8MHSuz+K2tHUfEIs1wYbJdgI7uwBb+g/A1xg6V6tCHLC/c82tLml6Dh1ruPCulKuhG4YAtO5OQT0HABHTru/OuKt4XubiOGMbpJGCKM4yTwK9ZvI0sLGG2jJKwxrGCxyTgY5r0KK965w1naNjkr6IKxxWfV++fcx5qhXsx2PIluFcnqTb7+c/7ZH5V1lcfdNuupmHQuT+tcGNfupHfg17zZFRRRXkHqhXUaSu2yj+grl662xTZbIPQV3YNXqHFi3amWKKKK9o8cKKKKACiiigApyyMvQ02igCdLyROjGrEWsTxn7xqhRSaTHdo37fxPNH/ABVt2PixzaTuWPyFf1Jrhav2n/IKv/rH/M1lKnF9DSM5I7i18ag4y1a9t4ujfGWFeRh2XoalS8kToxrN4eL2LVZ9T2mHxHE/8Yq7DrEb9GFeIx6xNH/Eav23iaaMjLVi8M+hoqy6ntUd+G6N+tTpeMOjV5NaeMWXGWNa9t4zU4y1YOjJGqqRZ6VHqLqfvVai1h17159b+LI3xlhWlB4gifHzCsnBou6Z3cWuepq7FrSnqa4SPVY3H3hVmO/U9HqLMZ3seqI2OasJeI3euDjvyMYarMeqOv8AFSA7cTqe9ODg964+PWWHerCa2fWgDqsg96K56LWwepq5Fq6N3oA1aKpx6gjd6nW5Ru9AEtFNEinvTsigAooooAKKKKAPl9bipBc+9ZS3GKctxk15lj2bmutwPWpVm96yEnzUyTe9Kw7mqs2O9SLPWWtxUqT1Nh3NRZ6lWasxZvepFmx3pWHc01lFPWX3rOWf3qRZs1Nh3NES09ZKoLL71KstIq5dEtPEmapLJUgkpAXA/vTg9VQ9PElKwyyGzTg1Vw1PD0gJw9OBzUIOacDigCSnBqYGpaBjwacGqMHFOpDH0UgOaWpJCiiigpBRRRQMKKKKACiiigAooooAKKKKACntMWhSMgbUJI9ecf4UypXhC2sUgJ3OzA+nGP8AGmIiooopAwooooJCiiigAooooAKKKKACiiigAooooA8x+LVuI9U024xy8TR5/wB05/8AZq4HWI98BPtXqHxcgDaTYz4GY59mf95Sf/Za81vF8y1/CvewrvSR42IVqjPPbweXOT6HNfXelXyanplpeRtuS4hSVTjGQwB/rXyTqse2Y19IfCTUW1LwBpbPjfErQnH+yxA/TFRj43hGRrgnaUonYUUUV4h64UUUUAFFFFABVLWtVi0TSrm+m+5Cm7HqegH4kgfjV2vOPjBrZitbXS4nGZT5syg87R90fQnJ/wCA1pCPPJIicuWLZ5dNM9xNJLKxeSRizMepJOSaQdKbTh0r2Tyjqfh7ZGbWWujkJaoTkEfebgAjvxu6eldLrN3knmovCWnnTPDiysF826PmnAGQuMKMjr6+2TVDVJSXNejh4aHnV5amZcPuaoaVjkmkr0jgAnAri2O5iT1JzXYzNshkYdQpNcbXlY5/CvU9PBL4mFFFFeYekKq7mA9TiuwgGIlrkrUbrmIf7Qrr4xiNfpXpYJe82efjH7qQ6iiivWPKCiiigAooooAKKKKACiiigArQsx/xJtR/3ov5tWfWjZ/8gbUf96L+bVMthx3M6iiiqEFFFFACgkdDThM69DTKKALCXsqdGNW4dbmjx85rMopOKY02jooPFMydWrTtvGTjqTXFUoJHes3Siy1Ukj0u18ZqcZatS38WRtj5hXkQmdehqVb6VOjH86xeHi9jRVme0weIYpMfMKuxarG/Rq8Th1uaMj5zWhb+KJo/4qxeGfQ1VZM9lS9U9GqdLwjo1eTW/jFlxljWra+MlOMtWLoSRoqkWemR6g6/xVai1d1715/b+K43xlq0IfEMT/xCsnBou6O8h1sjqauRa0D1NcJFq8b/AMVW49QU9GqLMZ3ceqow61YW/Ru9cIl+R0arCak4/ipAdv8AakPcUVyC6q2OtFAHzibipEn96yVn3HOanSauNo9S5qpLnvUqzECs1JsU77RziosVc1EnqZJ81lJPU6S+hqWh3NVJvepVnrLWfAqRZ81Nirmok2amWWstJs1OkuKmw7mkktTJNWckuamWSpsVc0FkzUqyVQSSp0kzU2GXVepFfNVFeplbNIosq1Sq1VlbNSqaQycHFSA5qFTT1NSBKDing1HT17UAOpVNJSjrQUPHWnUwdafUsTCiiikCCiiigoKKKKACiiigAooooAKKKKACntMWhSMgbUJI9ecf4UypXhC2sUgJ3OzA+nGP8aYiKiiikSFFFFABRRRQAUUUUAFFFFABRRRQAUh6UtI3SgDl/iPbmfwldkDJjZH4/wB4A/oa8lHz2n4V7f4jtmu9A1GFQS727hQO52nArw+0O6AivZwb9xo8zFr30zitcj2yk167+zzqKyaFqtjzvguRMSehDrj/ANk/lXlviGLDGut/Z/1FrfxTfWfGy4tt/vuVhj9Ca6sTHmoSOfDy5aqPfqKKK+cPeCiiigAooooARmCKWY4UDJPpXz14o1j+3tevL0Z8uR8Rg9kHA/QV618TNaOkeGZY0x5t4fs49lIO4/lx+IrxCu/DQ0cjiry1UQq3pdi+pX9vapndK4TKru2jPJx7Dn8KqV2Xw6sc3NzfOuViTy0LJkbj1IPYgD8mr0Iq7scUnyq51+qSRwRCKMKkaDaqqMAAfSuQvZdzGtnWLrJPNc5O+5q9mlGyPHqO5FRRRXQYlfUDtsbg/wCwR+lclXU6u2zTpj7AfqK5avGxz99LyPWwa9xvzCiiivNO8saeM3kf1J/SusAwAK5jSE33o9hXUV7GBWkmeXjHrFBRRRXpnnBRRRQAUUUUAFFFFABRRRQAVo2f/IG1H/ei/m1Z1aFqwGjX49XiH/oVS9hrcz6KKKoQUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAZIp6ysvQ0yigCyl9InRjViLWpo/4jWdRSsmNNo6G38TzJ1Y1qW3jBlwCxriqUMR3rN0ostVJI9It/GQOMtWrbeLI36tXkglYdDUsd7JH0Y1i8PF7GirM9oj8RxFQdworyFNZmVcbjRWf1Yv2xgRyVZjkzWfG1WFk2D3ryGj2ky9523vwKRJuetUHm6KD9afHJip5R3NOOarKS+9ZiPnFTiXgCs2i7mgJ/epUlzWasnNWI3qWhpmgklWI5aoRtmrEbYqGiy+j1YjfP1qlG1WIzzUMpF1GqdGqqlWEqRlqM5qdDUEY4FTxioZRMnWplqJBUyCkUSp2qRetMUVIgqGMfT1HSmAZqRaAFpy02njigoVadSAYFLUEhRRRQUFFFFAwooooAKKKKACiiigAooooAKe0xaFIyBtQkj15x/hTKleELaxSAnc7MD6cY/xpiZFRRRSJCiiigAooooAKKKKACiiigAooooAKaTmlJwKbTQ0NdBIjI3Rhg14FBC1tcT2743xuyHHqDivf68P8QW/2LxZqcQIIM7OMdg3OP1r08G9Wjgxi0izkfEcPDGq/wz1BdL+IOjStna03k5UA/fBTv/vflWr4ghJjJriort9N1O3uY8eZDKsi7hkZByK9e3NBx7nlp8sk+x9jUVHbzC4gjlX7rqGH0IzUlfKH0oUUUUAFFFZ/iDVV0TRby9YqDDGSoboW/hH4nAppXdhN21PJPihrY1XxK0EbEw2S+Tjtvzlj/If8Brj6dLM9zNJNKxeSRizMepJOSabXsxjyxSPKlLmbYV6loOnNo/h2CN08ueTMsgOQcnoCD0IGB+FefeHtPGq61aWxClHfLhiQCo5Ycc9Aa9P1i4ABAPArroxu7nJWlZWOa1KTLnmshjkmrt7LuY1Rr2YqyPKluFFFFUSZ+utt09h6sBXNV0PiE4s0HrIP5Guerw8Y71fkezhFamFFFFcB2GloSbron0A/z+ldHWD4eX945+n9a3q9zBK1O/mePi376QUUUV3nEFFFFABRRRQAUUUUAFFFFABV63/5BF7/ANdIv/Z6o1et/wDkEXv/AF0i/wDZ6TGijRRRTEFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQBkpTvMySewqJmwAo6mmSvgBfXrXzdj6K9h4k3sTU8bVVjqxHQwRcjbAz2qRHzyarA8YqdOgrNo1RYjJq1HVWIVciWs2NFmOrMY5qCJatRLWbNETxCrUQyahjWrcSVmy0TRirEa1HGtWokqWUiRBVhBgUyNKnRazKHqtTIKYi1MopFDlFSAYFIq4p4GakBVFPoAxSgZoGhQKcBSAZp9JgFFFFSCCiiigoKKKKACiiigAooooAKKKKACiiigAp7SloUjIG1SSPXnH+FMqZ4FWzjlydzOykduMf40yGQ0UUUgCiiigAooooAKKKKACiiigAooooAa1JTm6U2qRSCvIPiHbi28Zu4z+/iSQ/lt/9lr1+vMPixCE1jTJ8cvEyE/Q5/wDZq7MK7VDlxSvTOO1u33W2cdq811RNkrCvW7+DzbDOO1eXa/FsuGr3YM8SR9M/DHUl1XwDok65wtuIef8AYJT/ANlrp68y/Z81BrvwM8DY/wBFunjXA/hIDc/iT+lem183Xjy1ZLzPoKMuanF+QUUUVgbBXmHxi1xSLXSY2JYHz5cHp2UH9T+VemySLEjO7BUUElj0Ar508Qau+vazd37jaZnyF9FAwo/ICumhG8r9jmrytG3coDpS0DpRXp9DgO5+HFgES81Et0HkKoP0YkjH+7jn19q0tXnJJFaenWR0fw/Z2rZEix5cFgcMeWGRx1Jrn9Tlyxr06EbI82tK7Mmd8tUVOk+9Ta9E4QooooAx/EbYjgX1JNYVbHiRsyQL6An+VY9fP4p3rM9zDK1JBRRRXIdJueHl/dufc/0rZrM0FcWufX/GtOvoMKrUkeJiXeqwooorrOUKKKKACiiigAooooAKKKKACr1v/wAgi9/66Rf+z1RrRgA/sK6OOfOj/k1JjRnUUUUxBRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAYSnJLGot29y3btT5DhMdzRGlfPHvkkYqygwM1HGlWFXJxUNmiQ6JMmrUac02OPAq1FFWTZokPijq5FHTYYqtxx1k2WkLGmauRR4pIoqtxRZrNs0SFijz2q3GlJFHVmOPNQ2ULFHmrUaUkcdWESs2yhUT8qmRaESplXFSUgValVaRVqQCpGAFSKMUKMUtACgZpwFAFOAxSGAGKWiipDcKKKKBhRRRQMKKKKACiiigAooooAKKKKACiiigQVI07NAkRA2qxYHvz/wDqqOpngVbOOUE7mdlI7cY/xpokhooopAFFFFABRRRQAUUUUAFFFFABRRRQAjdKbStSVSKQVwPxdgU6dptxj5o5ygOezLk/+giu+rkfilbibwnI5HMMySD89v8A7NW9B2qRMa6vTkcTGvnab+FeX+KYdkzcV6lpH73TyPavPfGUG2VuO9fQQ3PCZ2H7Nl/tutesWk5YRTJGW9NwYgf8CXP4V7pXzR8BL5LL4i+U7bTdWskSj1Iw2P8Ax2vpevFxsbVm+56+Ed6S8gooorgO0474p62NL8NvbKxWe9Plrj+6MFz9Mcf8CrxOuu+J2tnVvE0sKOGt7MeUmDxu/jP1zx/wGuRHWvUox5YI82tLmkOrc8F6edQ8RWow2yE+e5UgEBeR198fnWHXoPw+042em3GoOADcHZGcDO0E5OevJ7cfdHWuuK5mkc03yps3tXuvvc1yV5LuY1r6rcZJGa5+d8mvapRsjyKjIScmiiitzEKKKKAOe8Qtm8Qdgg/may60NdbdqDDPRQKz6+cxDvVke/RVqcQooornNjp9HXbZJ7gVeqtp6bLSMe1Wa+koK1OKPArO9RhRRRW5iFFFFABRRRQAUUUUAFFFFABWjB/yAbr/AK7J/I1nVowf8gG6/wCuyfyNSyomdRRRVEhRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAYBXc5P4Cp446KK+cZ9Ci1HHgdKsxRY+tFFZNmqLkUVXIoaKKyZaLcUXarkUVFFZs0LcUWe1W446KKzZRZjjq1HHRRUMtFhEqdEooqWNEqrUqrRRUsokAqRVoopALTwKKKRQ4DFLRRUkhRRRVIsKKKKGAUUUVIBRRRQAUUUUAFFFFABRRRQAUUUUCYVI07NAkWBtViwPfn/9VFFBJHRRRQAUUUUAFFFFABRRRQAUUUUAFFFFADW60lFFUUFYfji3Fz4S1RCMgQl/++SG/pRRWkPiRM9Ys828Lt5lqR7Vyfjm32u5xRRX0S3Pnuhy/wAPNR/sj4i6FcEZU3IhPOMB/kJ/DdmvrmiivMzBe/F+R6WBfuyXmFZXijWk8P6HdXrn5kXEY/vOeFH50UV5sFeSTPQk7RbPnhmLsWYlmJySTyTSDrRRXsHlMkjjeaRURS7sQqqoyST0AFeyR6amnaXbWcckYMUYVuNm5scn05NFFdVHe5zVuiOb1WzuUyxhcp/eUZH5isJzljRRXrU3dHl1FZjaKKK1MwooooA5bWDu1KY+4H6CqdFFfM1f4kvVn0NP4I+gUAZIHrRRWZodnEu2NR6CnUUV9RFWSR83J3bYUUUVQgooooAKKKKACiiigAooooAK0ImC6HcD1nQfo1FFJjRn0UUUxBRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAf//Z" width="900" height="600" alt="機材の側面に置いた終点を選んだところ。点から 3 色の移動の矢印が伸び、そのまわりに黄色い回転の輪がある">
@@ -684,7 +830,7 @@ figure.photo svg { background: none; }
   <li>「つなぐ先」を入れた端では、移動と回転のハンドルが出て、つなぐ先そのものが動きます（<a href="#terminal">3 章</a>）。</li>
 </ul>
 
-<h3>中間点</h3>
+<h3 id="points-3">中間点</h3>
 <p>「中間点」の「Scene でクリックして追加」を押し、経路を寄せたい所をクリックします（何度でも置ける。<kbd>Esc</kbd> でやめる）。始点と終点を置いたあとに使えます。置いた点は、いちばん近い区間のあいだに入ります。</p>
 <div class="table-wrap"><table>
   <thead><tr><th>色</th><th>種類</th><th>意味</th></tr></thead>
@@ -748,6 +894,9 @@ figure.photo svg { background: none; }
     <tr><td>巻き始めの向き (度)</td><td>棒のまわりの、どの向きから巻き始めるか。最初は、ひとつ前の点のほうを向く</td></tr>
   </tbody>
 </table></div>
+<details class="more">
+<summary>くわしく：巻きつけの決まりと、出るメッセージ</summary>
+<div class="more-body">
 <ul>
   <li>巻きつけた部分は、なじませても動きません。動くのは巻きの前後だけです。</li>
   <li>保存したあとの「編集」でも、機材を動かしたあとの合わせ直しでも、巻きつけは残ります。</li>
@@ -758,12 +907,14 @@ figure.photo svg { background: none; }
   <li>長さが自動なら、巻きに要る長さも足されます。全長を手で入れていて足りないときは、「ケーブルが短すぎます」と表示されます。</li>
   <li>「別の形にする」を押すと、ばらつきの出方も変わります。</li>
 </ul>
-
+</div>
+</details>
+<nav class="ch-nav" aria-label="前後の章"><a class="prev" href="#flow"><span>前の章</span>1. 基本の流れ</a><a class="next" href="#terminal"><span>次の章</span>3. つなぐ先</a></nav>
 </section>
 
 <!-- ============================================================ -->
-<section id="terminal">
-<h2>3. つなぐ先（機材を動かしても作り直せるケーブル）</h2>
+<section id="terminal" class="chapter">
+<header class="ch-head"><span class="ch-num" aria-hidden="true">3</span><div><h2><span class="vh">3. </span>つなぐ先<small>機材を動かしても作り直せるケーブル</small></h2><p class="ch-lead">機材の側の目印に端をつなぎ、機材を動かしたあとに合わせ直す。</p></div></header>
 <p>このツールには、名前の似た 2 つのものがあります。</p>
 <div class="table-wrap"><table>
   <thead><tr><th>呼び名</th><th>何か</th><th>どこにあるか</th></tr></thead>
@@ -773,9 +924,14 @@ figure.photo svg { background: none; }
   </tbody>
 </table></div>
 <p>つなぐ先は、使わなくてもケーブルを作れます。使うのは、機材を動かしたあとでケーブルを合わせ直したいときだけです。機材の子に置いておくと、機材と一緒に動きます。ケーブルは、合わせ直すまで元の場所に残ります。</p>
-<p>機材の端子の位置に空のオブジェクトを置き、始点・終点の枠の「つなぐ先」に入れると、その端はつなぐ先に従います。始点・終点をクリックで置くときは、目印の近くをクリックすれば、自動で入ります。クリックした物（とその親 3 段まで）の子で、Transform だけを持つ子の無い空オブジェクトが、クリックした面の点から 3 cm 以内にあれば、いちばん近いものが入り、位置と向きも目印に合います。</p>
+<p>機材の端子の位置に空のオブジェクトを置き、始点・終点の枠の「つなぐ先」に入れると、その端はつなぐ先に従います。始点・終点をクリックで置くときは、目印の近くをクリックすれば、自動で入ります。クリックした物（とその親 3 段まで）の子で、Transform だけを持つ子の無い空オブジェクトが、クリックした面の点から 3 cm 以内にあれば、いちばん近いものが入り、位置と向きも目印に合います。自分の機材に目印を作る方法は、<a href="#custom-port">8 章</a>にあります。</p>
+<details class="more">
+<summary>くわしく：つなぐ先に従う端の動き</summary>
+<div class="more-body">
 <p>つなぐ先に従う端は、つなぐ先と一緒に動きます。ウィンドウで「始点」「終点」のボタンを押して端を選ぶと、Scene ビューに移動と回転のハンドルが出て、動かすとつなぐ先とケーブルの端が一緒に動きます。「位置」の欄に数値を入れても同じです。ヒエラルキーでつなぐ先を選んで Unity の移動・回転ツールで動かしても、ウィンドウで編集中のケーブルはその場で付いてきます。編集中でないケーブルは、合わせ直すまで元の位置に残ります（Scene ビューに、離れた距離がオレンジで出ます）。つなぐ先に従う端は、必ずつなぐ先の +Z の向きに出ます。全長が短くて向きどおりに出せないときは、必要なぶんだけ全長が自動で延び、延びた長さがウィンドウに出ます。</p>
 <p>Scene ビューでケーブルかつなぐ先を選ぶと、つなぐ先に水色の輪と名前が出ます。ケーブルの端と離れているときは、輪がオレンジになり、「ケーブルの端と N cm」と点線が出ます。</p>
+</div>
+</details>
 <figure>
   <svg viewBox="0 0 640 200" role="img" aria-labelledby="fig-term-t">
     <title id="fig-term-t">横から見た図。機材の面に置いたつなぐ先。位置が端点、+Z がケーブルの出ていく向き、+Y が端子の上</title>
@@ -793,6 +949,9 @@ figure.photo svg { background: none; }
   </svg>
   <figcaption>つなぐ先の決まり。位置＝端子が機材の面に当たる点、+Z＝ケーブルが機材から出ていく向き、+Y＝端子の上。</figcaption>
 </figure>
+<details class="more">
+<summary>くわしく：つないだあとの表示と、外し方</summary>
+<div class="more-body">
 <ul>
   <li>クリックで自動につながったときは、ウィンドウの下に「始点を「Port_Outlet1」につなぎました。機材を動かしても、最初の画面で合わせ直せます（つながないときは「外す」）。」と出ます。つながった端の枠には、「つなぐ先と一緒に動きます。機材を動かしても、あとで合わせ直せます」と小さく出ます。つなぎたくないときは「外す」を押します。3 cm 以内に目印が無ければ、今までどおり面の上に置くだけです。</li>
   <li>入れられるのは、シーンの中のオブジェクトだけです（プレハブのアセットは入れられません）。</li>
@@ -802,6 +961,8 @@ figure.photo svg { background: none; }
   <li>保存すると、つなぐ先の場所（シーンの中の階層パス）がケーブルのアセットに記録されます。</li>
   <li>外すときは、欄の右の「外す」を押します（欄を空にしても同じ）。ケーブルの形は今のまま残ります。外して保存したケーブルは、つなぐ先が動いても、合わせ直しの対象になりません。</li>
 </ul>
+</div>
+</details>
 
 <h3 id="props">同梱の小物（電源タップ、家庭用タップ、ケーブルリール）</h3>
 <p>つなぐ先の付いた小物が 3 つ入っています。最初の画面の「小物を置く」のボタンを押すと、Scene ビューの中心に置かれます。置いたあとは、Unity の移動・回転ツールで好きな場所へ動かします。</p>
@@ -817,6 +978,9 @@ figure.photo svg { background: none; }
     <tr><td>ケーブルリール</td><td>差し込み口 <code>Port_Outlet1</code>〜<code>Port_Outlet4</code>（円盤の面）、引き出したコードの先 <code>Port_Cord</code></td></tr>
   </tbody>
 </table></div>
+<details class="more">
+<summary>くわしく：コードの引き方、マテリアル、置くときの注意</summary>
+<div class="more-body">
 <ul>
   <li>差し込み口をクリックして置くと、近くの <code>Port_Outlet1</code> などが自動でつなぐ先に入ります。ヒエラルキーから「つなぐ先」の欄に入れてもかまいません。</li>
   <li>タップとリールのコードは、根元だけがモデルに付いています。先は、種類「延長コード・リール（接地 2P プラグ）」のケーブルで、<code>Port_Cord</code> から引きます。家庭用タップのコードは細い（直径 8 mm）ので、種類「電源ケーブル（標準）」にして、壁側の端子を「電源プラグ 平行 2P」にします。</li>
@@ -825,6 +989,8 @@ figure.photo svg { background: none; }
   <li>プレハブは、ツールのフォルダの <code>Props</code> にあります（<code>PowerStrip.prefab</code>、<code>HomePowerStrip.prefab</code>、<code>CableReel.prefab</code>）。Project ウィンドウからシーンにドラッグしても置けます。このときのマテリアルは Standard です。</li>
   <li>シーンに残るのは Transform・MeshFilter・MeshRenderer だけです。当たり判定は付いていません。</li>
 </ul>
+</div>
+</details>
 
 <h3 id="realign">機材を動かしたあとに合わせ直す</h3>
 <figure>
@@ -852,6 +1018,9 @@ figure.photo svg { background: none; }
   <li>端が 1 cm 以上動くケーブルがあると、「FloodL：終点が 136 cm 動きます」のような一覧がダイアログに出る。内容を確かめて「上書きする」を押す。Enter で選ばれるのは「やめる」で、やめれば何も変わらない。</li>
   <li>結果は 1 本 1 行で Console に出る。失敗したケーブルがあれば、ウィンドウの下にも出る。</li>
 </ol>
+<details class="more">
+<summary>くわしく：動いた量による違い（形を作り直すかどうか）</summary>
+<div class="more-body">
 <p>合わせ直しは、つなぐ先がどれだけ動いたかで 1 本ごとに変わります。</p>
 <div class="table-wrap"><table>
   <thead><tr><th>つなぐ先の動き</th><th>すること</th></tr></thead>
@@ -866,15 +1035,22 @@ figure.photo svg { background: none; }
   <li>長さが自動のケーブルは、形を作り直すときに長さも決め直します。全長を手で入れたケーブルは、その長さのままです。</li>
   <li>確認が出たときは、機材ではなくつなぐ先だけが意図せず動いていないかを先に確かめてください。動かしたつもりがないのに「動きます」と出たら、やめて下の「保存した端とつなぐ先が離れていたら」を見ます。</li>
 </ul>
+</div>
+</details>
 
 <h3 id="restore">元に戻す</h3>
 <p>合わせ直しと上書き保存は、その場でアセットを書き換えます。Undo（Ctrl + Z）では戻りません。代わりに、書き換える前のファイルを控えておき、最初の画面から戻します。</p>
+<details class="more">
+<summary>くわしく：控えの決まり</summary>
+<div class="more-body">
 <ul>
   <li>最初の画面の「直前の保存：…」の「元に戻す」で、直前の 1 回ぶん（まとめて合わせ直したときは、その全部）が元に戻ります。</li>
   <li>控えは 1 回ぶんだけです。次に上書き保存や合わせ直しをすると、前の控えは消えます。</li>
   <li>控えはプロジェクトの <code>Library/TokageWorks/CableBackup</code> に置きます。Library を消すと控えも消えます。</li>
   <li>戻るのはケーブルのアセットだけです。動かした機材やつなぐ先は戻りません。</li>
 </ul>
+</div>
+</details>
 
 <h3 id="mismatch">保存した端とつなぐ先が離れていたら</h3>
 <p>保存したケーブルの端とつなぐ先は、同じ位置・同じ向きにあるのが正しい状態です。つなぐ先だけを動かした、機材を動かしてまだ合わせ直していない、といったときに離れます。</p>
@@ -887,16 +1063,22 @@ figure.photo svg { background: none; }
   </tbody>
 </table></div>
 <p>「つなぐ先を寄せる」はシーンの Transform を動かすので、Undo で戻せます。</p>
+<details class="more">
+<summary>くわしく：名前や親を変えたとき</summary>
+<div class="more-body">
 <p>シーンのケーブルをまとめて調べるには、最初の画面の一覧を見ます。離れているケーブルに、オレンジで量が出ます（名前を押すと、そのケーブルが選ばれます）。</p>
 <ul>
   <li>Transform を別の親へ移したり名前を変えたりすると、記録した場所で見つからなくなります（「始点のつなぐ先が見つかりません」と出る）。そのケーブルを一覧の「編集」で開き、「つなぐ先」を入れ直して上書き保存してください。</li>
   <li>同じ親の下に同じ名前の Transform がいくつもあるときは、並び順で区別して記録します。並び順を変えたときも、入れ直してください。</li>
 </ul>
+</div>
+</details>
+<nav class="ch-nav" aria-label="前後の章"><a class="prev" href="#points"><span>前の章</span>2. 両端と経路</a><a class="next" href="#stiffness"><span>次の章</span>4. 太さと硬さ</a></nav>
 </section>
 
 <!-- ============================================================ -->
-<section id="stiffness">
-<h2>4. 太さと硬さ</h2>
+<section id="stiffness" class="chapter">
+<header class="ch-head"><span class="ch-num" aria-hidden="true">4</span><div><h2><span class="vh">4. </span>太さと硬さ</h2><p class="ch-lead">直径と硬さで、曲がり方がどう変わるか。</p></div></header>
 <p>ケーブルの曲がり方は、直径と「硬さ（曲がりにくさ）」の 2 つで決まります。「種類」を選ぶと、両方がまとめて入ります。</p>
 <ul>
   <li>太いほど曲がりにくくなります（同じ硬さなら、直径の 2 乗で曲がりにくくなる）。</li>
@@ -909,7 +1091,7 @@ figure.photo svg { background: none; }
   <figcaption>机から床へ降ろした 4 本。手前から 4 mm・硬さ 0.25（RCA）、8 mm・0.5（IEC C13）、11 mm・0.75（接地 2P）、18 mm・0.9（C 型 30A）。細く柔らかいほど縁のすぐ先で真下に垂れ、太く硬いほど弧を描いて降り、床でも大きくうねる。</figcaption>
 </figure>
 
-<h3>宙に保てる長さ</h3>
+<h3 id="stiffness-1">宙に保てる長さ</h3>
 <p>詳細にすると、「1 ケーブルの種類」の下に「宙に突き出して保てる長さの目安」と「いちばんきつい曲げ半径」が出ます。机の縁からこの長さくらい突き出すと、自分の重さで垂れ始めます。硬さを決める手がかりにしてください。</p>
 
 <figure>
@@ -940,6 +1122,9 @@ figure.photo svg { background: none; }
   <div class="bar-row" role="listitem"><span class="name">幹線 C 型 30A <small>18 mm</small></span><span class="track"><span class="fill" style="display:block;width:100%"></span></span><span class="num">40 cm</span></div>
 </div>
 
+<details class="more">
+<summary>くわしく：種類ごとの数値と、「種類」が入れる値</summary>
+<div class="more-body">
 <div class="table-wrap"><table>
   <thead><tr><th>種類（画面の名前）</th><th class="r">直径</th><th class="r">硬さ</th><th class="r">宙に保てる長さ</th><th class="r">きつい曲げ半径</th></tr></thead>
   <tbody>
@@ -959,19 +1144,22 @@ figure.photo svg { background: none; }
   <li>端子を入れるのは、名前に端子が書いてある種類だけです。そのほかの種類を選んでも、付けてある端子は変わりません。</li>
   <li>直径・硬さ・粒子の間隔を自分で変えると、「種類」は「カスタム」に戻ります。保存済みのケーブルを読み込んだときも「カスタム」です。新しいウィンドウを開いたとき、「種類」は「電源ケーブル（標準）」です。</li>
 </ul>
+</div>
+</details>
 
-<h3>ループと蛇行が設定より大きくなるとき</h3>
+<h3 id="stiffness-2">ループと蛇行が設定より大きくなるとき</h3>
 <p>太く硬いケーブルは小さく巻けないので、「ループの半径」と「蛇行の細かさ」に下限があります。設定がその下限より小さいときは、実際に使う値が「宙に突き出して保てる長さの目安」の下に表示されます（詳細のみ）。</p>
 <figure>
   <img src="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAUDBAQEAwUEBAQFBQUGBwwIBwcHBw8LCwkMEQ8SEhEPERETFhwXExQaFRERGCEYGh0dHx8fExciJCIeJBweHx7/2wBDAQUFBQcGBw4ICA4eFBEUHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh7/wAARCAK8BXgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDMooorIAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKYBRRRSAKKKKdwCiiimAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAIRSU6kIpWASiiikAUUUUAFFFFABRRRQAUUUUAOooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooopgFFFFMAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigApCKWikA2ilIpKQBRRRQAUUUUAFFFFADqKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiincAooopgFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFACUZpaKACik6UZpALSYpaKYDaKdSEUrAJRRRSAKKKKAHUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUU7gFFFFMAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigApCKWigBtLmgikpAOoptLmi4ARSU6iiwDaKKKQDqKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiincAooopgFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFACEUlOpCKVgEpc0lFIBc0UlFO4DqKKKQBRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFMAooopgFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAIRSU6ikA2ilIopALRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUU7gFFFFMAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKkAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiiqAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAXFGKBRSATFGKWiiwCUUtFFgEopcUYosAlFGKKQBRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRTAKKKKQBRRRTuAUUUUwCiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigBaKKKACiiigAooooAKKKKACiiigAoxRRQAYpMUtFKwCUUtFFgEopcUmKLAFFFFIAooooAKKKKACigUYoAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooop3AKKKKLAFFFFABRRRTAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAWiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAxRiiikAmKKWiiwCUooxRQAUUUUwDFJilopWASiloxRYBKKXFJikAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRTAKKKKYBRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAtFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUYoooATFFLRSsAlFLijFFgEooopAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFMAooopgFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAtFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAGKSlopWASiloxRYBKBRRSAMUUtFOwCUUuKTFFgCiiikAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFO4BRRRTAKKKKACiiigAooooAKKKKACiiigAooooAKKKKAFooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAxRRRQAUUUUAFGKKKAExRS0UrAJRS4pKQBRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUVQ1DVILSQW6K1zdkZW3hIL49SM8D3P4ZoAv0VlLFrd2hM1xBpwPRYF81+vdmGP0/+sraKr8yalqjH1F0yf+g4pgalFZg0gIB5WpakpA4JuC/Pr82c/jSLaaxACYtVS454W5gHT0ymPzoA1KKy/wC0L63cre6XIUzgS2zeYuMZyRww/I1asNQs75N9rcLJ6jow+oPI/GkBaooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKYBRRRTAKKKKACiiigAooooAKKKKACiiigAooooAWiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAMUmKWilYBKKWjFFgEooopAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFR3E0dvbyTyttjjUsx9AKAKOqXk4nTTtPCm7lXcXYZWBP77ep9B3NT6bYQ2ERWMs8jnMsrnLyH1Y96reHIJ0smu7z/j7u282Uf3AfuoPYDA/OtSmAUUUUgCiismS6udSleDTJkit0yst3t3ZP92PnGf9rkD3oAsX2qWtrL5GXnuSMrbwrvkP4dh7nA96zryzv9XVZHsrWxPG2SXLzKMdRtICnnjk/h21NN06006Ex2sW3cxZ2JLM7HqSTySat0wOdudM8QxmM22uPNGvDxsiIzD2baefr+lOtZr4uYU1Z0usfLb31uoJ/FMbh7jNdBUV1bW91F5VxCkqdcMM80XAz21O4s2xqtp5MOcfaYm3x/Ujqv6/WtRGV0DowZWGQQcgislrbUbAYtnbULXGDBO48wDj7rnr34b86p295b2Nw89pIy2m4C6tXG1rYk48wA9Fz17dxQB0dFIpDKGUggjII70tIAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooopgFFFFMAooooAKKKKACiiigAooooAWiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAoxRRQAlFLRilYBKKMUUgCiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigArK8T/PpyWuMi5uIoSPUFxu/QGtWsvxFgRWTnOEvYScD1bH9aaA1KKKKQBSEgDJOBS1hys2u3T28bEaVEcSyKf+Plu6A/3B3I69PWgBJg/iLdCjvFpAOHkQ4a6PdVPaP1P8Xbjk7UMccMSRRIqRoAqqowAB2FORVRAiKFVRgADAApaACiiigAooooAKpapplpqUWy5RgwBCyI211B64I9s/nV2igDm9HvptJjl06/R3trJhGLoYOFPK7gOg2kDPtz6no0ZXQOjBlYZBByCKzIkC+JrobcrNZxl8jIJDOP5Gkeyn09jNpY3RFt0loxwp9Sh/hPfHQ+3WmBq0VWsL63vUcwsd0bbZI2GHQ+hHarNIAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooopgFFFFMAooooAKKKKACiiigBaKKKVwCiiimAUUUVIBRRRTuAUUUUXAKKKKLgFFFFMAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigBMUUtFKwCUUuKSkAuKSilpgJRS4pKQBRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABVTWLZrzTLi2RirunyEdmHIP5gVbooAr6bcreWMNyvG9fmH91uhH1ByPwqxWRvbTNWYPgWN425Wwf3cxwMH0Ddfrn1o1Oea/uX0ixkMZA/wBLuFPMKkcKv+2f060wG3TyazI1nayNHZI224nQ48z1jU/zP4VrQxxwxLFEipGgCqqjAAHYU21ghtbdLe3jWOKMYVVHAFS0gCiiigAooooAKKKKACiioL+6isrOW6nOEjXJ9z2A9ycAfWgClZN53iLUJADthiihzjv8zEA/RlrUqhoVq9tY750CXNw5nnA7O3UcenA/Cr9MCneWEc8qzxu0FwvSWPqfYjow9jUMN/JbutvqiLE5wFnX/VSHOMf7J6cH14JrSpksaSxtHKiujDBVhkGgB9FZLWt9pxL6e5ubfOTayNyOedjHp/unj6VesryC7VvKJDodrxuMMh9xQBYooopAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFMAoooosAUUUUAFFFFMAooooAKKKKAFoooqQCiiigAooooAKKKKACiiigAooooAKKKKACiiigAooop3AKKKKLgFFFFABRRRTAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAMUnSlopAFFFFMAxSUtFKwCUUuKSkAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFQ311DZWct3cPsiiUsx9qAKPiCYPANMjVJLm8BRVYZCr/E59h+pxUWnmPRFFnc5EUspKXJyd7sSTvJzhs9z1qxo9rIDJqF4gF5cYyCOYk/hQfTqffNXp4o54XhmRXjcYZSOCKYD6KyhaX+nKBp7i5gBJNvO+GX2R+w68HP4VLa6vaSuIpi1pOTjybgbGJ9B2b8CaANCiiikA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f8iloopAFFFFIAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKdwCiiimAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFGKKKAEopaMUrAJRRRSAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigDK8SgtBZRj+K/gz6YDgn+VatZernfquk24UnM7yn2Cxtz+bAfjWpTAo61dPb2gjtyPtVwwigB/vHv9AMk/Sp9PtYrKyhtIBiOJAq+/vWbpqtqOry6q/wDqIN0FoMdRxvk/EjA9h71s0AFFFFIAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKAFooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKzde0a11aFRIWinj/wBVMn3l9vcH0NaVFAHjXijTJdO1O3guYwkpkyCo+SQY+8p/mK6f4T3doG1G1aYC6kn3BD/EoUdPXqeKufFHJg0sY4+0nJ9PlNcFplpJJBNdBJIsXRWO4H3d4CkKSPunkEH8ulXugPb6K5Hwl4qWfbp2rv5V4pCrI3Al7AH/AGv5/pXXVLAKKKKQBRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRTuAUUUUAFFFFFwCiiimAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABSUtFIBKKUikpAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABVK+1O1tZPIy89yRlbeFd0h/DsPc4HvVO7vLu/v5NN0uRYkhIF1dFc7CR9xOxf1Pb61f06wtdPg8m1iCAnLHqzn1J7mmBVW61mYgw6XDAhGQbi4+b8VUHH5055dcjQsLSxmI/hWdlJ/Na0qKAM6PVo1fy76CaybO0NKB5bHjo44798VoAgjIORQyqylWUMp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iiigAooooAKKKKACiiigAooooAZcRia3kiPR0Kn8RXkfhqX7L4i0KeX5WWU27cZwzApj82r1+vH/ABEjadq16UXc1nf+eg5HBO8D9RzVRA9gopsbrJGsi/dYAj6GnVIBQQCMEZFFFAHn/jDw4tgGurSMnT3OXRR/x7N/eX/Z9u306SeBdeNk66LqUv7sn/RpWPAHZM+np6dPSu8YBlKsAQRgg96868aaCmnyCSFCLGVvkOOIHP8ACf8AZP6dPSqTvowPRaK47wFr7SL/AGPqUv8ApMZxA7nl1/uk9yO3qPoa7Gk1YAooopAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUU7gFFFFMAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAoIoooASilpKQBRRRSAKKKKACiiigAooooAKKKKACsy3H2XXriLaqpdoJUwp5dflb26bTWnVLV7WS5tw9swS6hbzIHIBw2CMH2IJB+tMC7RWcmtaetn9ourhLQhjG8czAMjjquPXv8ATnpUX9p3tycadpcrIek103koR6gYLH8QP5ZLAa1FZYs9WnB+1aosIJ+5awgcem5sn+VJ/YOnOD9pWa7JOSbiZn/QnH6UAWbrVNNtSBcX1vGx6KZBk/h1qv8A2ykuPsVje3eTgMsWxPzfHH0zV23s7S3AEFtDFt6bEAxU9AGXt1y5UbntdPB6hMzOPoSAPXse340dU0y2sns7397cTi9iBknkLkBm2nHYdc8DsPbHQsQqlmIAAySe1cvr96+sWYhshIlj58ayXXKMxLjHlfQ87unHFCA1r3Una5NhpqCa7H33Kkxwe7n19F6/SpdL09bPfJJNJc3Uv+tnkxub2AHAHsKnsrWGztlt4E2ovqcknuSe5PrU9IAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigBa4j4pamfIg0GB8SXR8ycg/djB6fiR+hrt68b1q9l1nXry7hKu1xOLSz54K52r+fX8aqK1A6n4ZaaJJJtYdMRoDb2v0H32/Pj8DXd1X02zh0+wgsrddsUKBF/Dv9asUm7gFFFFIAooooAKKKKACiiigAooooAKKKKACuV+IGkiazOrQKPNtkPnKFH72PjOf90ZP511VDAMpVgCCMEHvTWgHnvw61Q2mpHSJX3W9wC9uxJ4brj05GfxHvXoVeSeJLKXSdbnt4cxtA4ubVgB9wnIx9GBH4V6doOoLqmkW1+oCmVAWUHIVujD8DmnLuBdoooqQCiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACvNfiJalPEFwdgC3Vorgjuykg/jgL+lelVxnxMhQSaXdHIbzHgPoQy5/wDZf1NVHcDa8EXQu/CenS7y5WERsT1ynyn+VbNcf8KJmbQrm2fH+j3bKuB/CQD/ADLV2FJ7gFFFFIAplxDFcQPBPGskTjaysMgin0UAeXeKdFm06+MShxGTutJs8kddhPZh2Ptmuy8G+IF1m1aGYbL2ADzRjAYdNw/qO35Vqazp0GqafJZ3GQr8qy9UYdGHuK8xuRf6JrLTIWju7V/3mOBKmeG/3WHX/EVW6A9ZoqnoupW+radHe22Qj5BU9VYdQf8APvVypAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKYBRRRQAUUUUwCiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKAEIopaCKVgEooopAFFFFABRRRQAUUUUAFZUt7d30jQaT5YjXh7x/mVT6Kv8R98gD3pl076vdy6fBI0dpA227kXgu2AfLU9uD8x/DvWrDFHBEsUMaxxoMKqjAApgYp0Bbe4Go2czSagPvvcMWEo44Pp04I6fTirlrq9s8v2e6zZ3WceVMcbucfKejZ9q0aiube3uY/LuYI5k/uuoYfrQBLRWb/ZCRuWtb2+tsjARZtyD6BsimjTb7oddvSvYeXFn89tAGpWbcaxarKbe1D3tz/zygw2P95vur+J/Om/2JbO2bu4vLwEY2zTnb/3yMD9K0YYooUEcMaRoOiooA/SgDLbT7nUSG1doxCOVtIWbbn/bbjf9MAfWneIVzb2UCABXvYQQB2Dbsf8AjtatZmofvdd02AP/AKsSTsvqAu0fq9AGnRRRSAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAz/ABPeNYeHb+7T78cDFP8AexgfqRXnPw+tFm8TafCQCttA9wQfXhR+RYH8K6/4oyhPCckPH+kTxxjJx/Fu/H7tZPwuhLapqlwR8sccUKnP1J4/AVS2A76iiipAKKKKACiiigAooooAKKKKACiiigAooooAKKKKAOS+JtoDp1vqSqubaXZIefuPwf129f8A9dT4XXhQ32kuxOxhNEC38J4OB6fdP/Avz6/VbRb/AE25sn4WeJo8+mRjNeWeFrp7DxJp08pEe5zbTgjPJ+XB9Occ+1UtUB65RRRUgFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFc58R4t/heSbbua3mjlHGSPmCk/kx/DNdHWf4lgN14e1CBfvPbSBfrtOP1poDkPhjKI9c1a13/61I5VXPYEgkD/AIEP0rv68t8C3Ii8Y2LYP+l2rRZHThd3P/fFepU5bgFFFFSAUUUUAFYXjDRv7SsxcQA/bLZWaID/AJaDHKH64GPQ/jW7RQB5d4W1c6FqoDhvsN0wWQMceUc4yc9Nvf2+leoqQyhlIIIyCO9cB490Zba6N5CgW2u2/e4B+SY5O72Dfz+taXw51j7RZHR7j5bizUBMkfPHnAAH+zwPpiqeuoHW0UUVIBRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUU7gFFFFMAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigApKWikAlFBFFIAooooAKpa1dtZ6e8kZXz3IigB/ikbhR+dXazNTBl1fTISMxhpJmHuq4H6tn8KALOl2i2NhFahi5QfM7HJdjyWPuTk1aoooAKKKKACiiigAooooAKydKb7VrWpXYwUiZbWM/7oy/6tj8Kta1efYNMmuFG6QDbEvXc54UfiSKXSLU2emwW7kGRVzKw/ic8sfxJJpgW6KKKQBRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFAHH/FfJ0ewXHBvlJP/AHpvwrA+zao2Bk3QGf+Aip/ilGX8PQSAkeVeRuePZl/rVT4VyDdq8G7lZkfGOmQRn/x39KroB29FFFSAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFeS+NLNrLXtQijJj3MLqIqSCN3Uj0+bNetVwfxPtsahp92FG2VHt3b9VH6t/k1UdwOy0e8W/0q1vVBHnxK+D2JHIq1XLfDC6E/hr7MSxe1meM7vQncMe3zY/CuppMAooopAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUjqrqVYZUjBHqKWigDx3RGew17RzwzQ3v2ZjnHVthP6mvYq8c1r/AEDWrp5OFttTMvGeF37h+lex1UgCiiipAKKKKACiiigCDUbO3v7KWzuoxJDKMMv6g/UHBryidrzRNZ89T/pdhMElAOBKvYn2Zf5169XHfEiwQQw6qsfAIhuCMD5G6E9zhsDr3qosDrLK5hvLOG7gbdFMgdDjHBGalriPhlqRQ3GhTtzETLB7qT8w/Mg/8CPpXb0mrAFFFFIAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiimAUUUUwCiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKCKKKAEopSKSpAKzb3Ca7pzlgN6Sx9epwGx/46TWlWdr8UrWS3FuMzWsizKAASQPvAZ9VyKaA0aKjt5oriFJoZFkjcZVlOQRUlIAooooAKKKKACiisnU7ma7uW0nT3Kvj/SbhcEQKe3+8ew7daAGQkavrBm+9ZWD4j44kmxyw9lBI+pPpWzUVrbw2ttHbwRrHFGu1VA6VLQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAYfj+3+0eEb4Dho1EoOM42sGP6A1y3w2uPL8S3EGPlubUPnPdSP/AIo/lXoF9bpd2U9rL9yaNo2+hGD/ADryXRZ30jXbGeZgptbg29wd2ABkqxOR0AJPPp2qlsB7BRRRUgFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABXM/Eq383ww04XLWs0cox1HO0/oxrpqoeJLc3fh/ULZcbpLZwuTjnacfrTQHIfC+42arqdkXGHRJkX6EhiPzX9K76vK/AVysXiuxc5Aurdosg8Zxu5/75/lXqlOW4BRRRUgFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAeQ+PFA1vW0xj94jfnGtetWrb7WJ8Y3IDj8K8p+ICMviPWtwwHWJl9x5aj+YNeo6U5fS7RzjLQITj/dFU9kBZoooqQCiiigAooooAKivbaG8s5rS4XdFMhRx7EYqWigDyBmn0LWobh/3k2nT+XKV6uvTI57qT+deuxOksSSxsGR1DKR3B6V5/8AEiw8vWI7lVwl7CUYhf8AlonQk+pBA/4DW98OL/7b4YhiY5ktGNuw9hyv/jpA/CqequB0lFFFSAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUU7gFFFFMAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigBKKWkIpAY4J0Wdg5J0xzkMR/wAe7E8g/wCwc5yen8tdSGUMpBBGQR3odVdSjqGVhggjIIrMOnXNmXbSZ441Yg/Z5gWjH+7jlfp0oA1KKyzqV7CQt1o9zknG63ZZF/mD69vSnHV0xxp+pMfQWrD+dFgNKkYhVLMQABkk9qy/t2qzj/RdIMWT967mVMfgu40z+xnu5PM1i7a8HUQKuyFT/u5+bnoSSRQASX0+pMbfSf8AUE7ZL4EFF9Qn94+/QVoWFpBZW4gt02rksSTksx6sT3J9anUBVCqAABgAdqWkAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFAC15l8QNO+z6/MQhEV9H5qHPHmLww/kfxr02sTxppb6po7CBS11A3mwgdyOo6gcjjmmnZgL4K1JtT8O280mPOjHlS4I+8vGeOmRg4962q8y8Easmm6yqO5FnfYA6kK5OB3wPc16bQ1YAooopAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFBAIwRkUUUAeNof7I1uFsmJbDUCjZPSMPzyexXPNeyV5V4+tPK8RajHyRPGlwoI9tp/VTXo3h67+3aFZXeMGSBSwznBxz+uaqQF+iiipAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooA8j8fs3/CS63liQBEBk9B5amvU9KQppdohxlYEBx/uivJfHUgbWtckHTzVT8kA/pXsMKeXCkY/hUD8qp7IB1FFFSAUUUUAFFFFABRRRQBznxFtvO8ONcKu6S0lSZfUDOG/Qk/hWF8Mbryta1HTi3yyxrOi49Dgn/x5fyrtNctheaNe2rDiWB149SpxXmfgi4aPxdpUgKhbiJ43J/3CR+qiqWwHrFFFFSAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRTAKKKKYBRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAIRRS0EUrAJRRRSAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKAFopaSgDzbxxogsL9polxZ3jllJP+rmOSV+hHP510XgLWxfWA0+5fF7bLtweroMAH3Pr/APXrf1Oyt9RspLS6QPHIMe4PYj3FeYXlrqOhaujZUX1v88bgfLMnIyPwyCKpaoD1eisnwxrttrdl5keI504lhJ5U+o9vetapAKKKKACiiigAooooAKKKKACiiigAooooAKKKKAOJ+J1sBLp19wAWe3f33DI/9BP51Y+Ft0H0SewJAe0nYY3Z+VvmBx253flWv4ysWv8Aw3eQx581U82PB6sp3AfjjH41xPw/vBb+KlXfiK/gIAx1cfMOfwb86rdAem0UUVIBRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFUPEV39g0G+vB96KB2X/AHscfrigDyaIrf67GVBZb3Vt3BzlTLnPHsa9orybwDZ+f4p02LjbawvcOCM542j9WB/CvWaqQBRRRUgFFFFABRRRQAUUUUABAIwRkV434eItNf0YM/8Aq7zyd2OuW2/rmvZK8YsFZtf0sKpY/wBqqcAdhKCTVRA9noooqQCiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiincAooopgFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAEUlLRSASiiikAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQA+iiiqAMVmeItHh1ix8h3MUyHfDKvVG/qPUf/WrTooA8kmg1PRdVEyIba/iySo5SZc8lfUH0/ka9A8M+IbPWoAEZYrtVzJATyMdSPUf41c1vSrXVrTyLlSGXmOReGjb1H+Fec6zpN/pF9HJI4guA2YLqPhJSPX+62O386e4HqlJXH+HfGkbsLLXQLW4HSc8Rt9f7v16denSuyBBGRyDU2AbRTsUmKLAJRS4oxSASiiigAooooAKKKKACiiigAIBGCMivINbs30bVpoYFIaxuFmt9442ZDL9QDxn2Nev1xvxJ0/5bfVlUbE/cXHAztY/Kc+x4/4FVReoHWWFzHeWUF3CQY5ow6kehGamrivhjqASK40SaQ+ZE5khBxjYeoHrySfxrtaTVgCiiikAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFcf8VLsLo1vpqsN95OuVzzsX5ifpnb+ddhXlHjzVBd+IrqVZd1vYJ5Mfpv/AI/14/4DTjuBufCq2Ek+qalnI3rbJ7bRuP8ANfyru6yfCGmHSfD1rZyKomC75tvd25P+H4VrUPcAooopAFFFFABRRRQAUUUUAMuZVht5JmOFjQsT7AZrx/wXGG8Q6DCf77Pj6Ix/pXpHjy5Fr4R1F8EmSLyQB/tnZ/7NXG/De1MvioyAfJZ2mD14ZiAP0DVS2A9NoooqQCiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooopgFFFFMAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACkNLRSASigiikAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFAD6KKKoAooooAKjuYIbmBoLiJJYnGGVhkGpKKAOC8QeEJoVLWKteWuSfKJ/exf7p/iHsefrWPoutatoalbR/t1mpw0EmQ0fqB3X+XtXqtZesaFp+pkyyRmK5xhZ4+HHpn1HsadwIPD3ifStaPlwSNDcgZMEow34dj+B+uK268z13wte2pMstublFORc2i4ce7J1/LNR6Z4j8Q6cqtHcR6taKB8r8uB/vdc/XNFuwHqFFc3o/jTRb90hllaynb+CcYGfTd0/lXRRukiK8bq6MMhlOQRSAdRiiigBMUYpaKVgEpKdRRYBtFLijFFgEqK9toby0mtZ13RTIUcexGKmpKQHkE4u9F1hZhg3enTbX7b17HvgMpx9Gr1qyuYry0iuoGLRSoHUkY4Ncz8QNKMtuurW8QZ4FIuQMDdFjJPuV/kTWR4B1cadenSLmRRaznfbyEn75wAv0P8/rVPVXA9CoooqQCiiigAooooAKKKKACiiigAooooAKKKKACiigkAZJwKAMbxnrH9iaDNdIR9of93bqecyHpx3xyfwrz7wVo/wDaOtW9tKC8Npi5uiTnc2flU/U8/gad4x1sa1q5mi+ewsiUt9uT5znq3v6D2+td34I0d9I0ZRcD/TLg+dcezEcL+A4+ufWq2QG7RRRUgFFFFABRRRQAUUUUAFFFDEKpZiAAMkntQBwnxUvQ82naQrDljczDPIVeF/Akt/3zVr4VWhXSrrU3UBryc7D6onyj/wAe3VxesXtxr2s3F3bgu93KLayUjH7vOFPtnqfTJr1vSbKPTtMtrCLlIIljBPU4HU+561T0QFqiiipAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKYBRRRTAKKKKACiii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ABFeqPbwPjfBE2OmUBqNtPsGbc1jbMT3MS/4UXA8uOu+K8YbxPAB7Rw/0So5Na1xgfO8WYz12BR/Ja9WSxskzss7dc9cRAf0qZERBhEVR6AYouB49/Zuo3oMct3r1+HADDbK4IPrnjH1q3Y+DLxj+50NlH9+5mVB+Qyf0r1iii4HD2Hgm72/6VfW9qMfctIsn/vpv8K3dP8AC2jWbrJ9m+0zKQRJcN5hyO4B4B78AfyrbopXAaqhVCqAABgAdqKdSYpWASilpKQBRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFUAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUhpaKQCUUGikAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAPooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKdwCiiii4BRRRTAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAoxRRQAmKSnUUrANopcUlIAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooopgFFFFABRRRTAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigApDS0UgEooNFIAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigB9FFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRTuAUUUUXAKKKKACiiii4BRRRTAKKKKACiiigAooooAKKKKACiiigAooooATFJTqKVgG0UuKSkAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRVAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABSGlopAJRQaKQBRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAPooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooop3AKKKKYBRRRQAUUUUAFFFFABRRRQAUUUUAFFFFACYpKdRilYBtFLSUgCiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAoooqgCiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigApDS0UgEooNFIAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAfRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFMAooopgFFFFABRRRQAUUUUAFFFFABRRRQAUmKWigBKSnUhpAJRRRSAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKoAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKQ0tFIBKKKKQBRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFAH/2Q==" width="1400" height="700" alt="上から見た図。1 m 離れた 2 点の間に 5 m のケーブルを置いた比較。左の太い幹線は大きくうねって外へ広がり、右の細いケーブルは小さな輪を重ねて収まる">
   <figcaption>上から見た図。1 m 離れた点の間に 5 m を置いた比較。左は 18 mm の幹線、右は 4 mm の細いケーブル。緑と赤の四角が始点と終点。</figcaption>
 </figure>
 <p>狭い場所に長い幹線を置くと、指定した点の間からはみ出して広がります。収めたいときは、中間点で経路を決めるか、硬さを下げます。</p>
+<nav class="ch-nav" aria-label="前後の章"><a class="prev" href="#terminal"><span>前の章</span>3. つなぐ先</a><a class="next" href="#connectors"><span>次の章</span>5. 端子</a></nav>
 </section>
 
 <!-- ============================================================ -->
-<section id="connectors">
-<h2>5. 端子</h2>
+<section id="connectors" class="chapter">
+<header class="ch-head"><span class="ch-num" aria-hidden="true">5</span><div><h2><span class="vh">5. </span>端子</h2><p class="ch-lead">ケーブルの先に付くプラグの種類と、機材への挿し方。</p></div></header>
 <p>始点・終点の枠の「端子」で、それぞれの端に端子を付けられます。</p>
 
 <div class="conn-grid">
@@ -999,14 +1187,19 @@ figure.photo svg { background: none; }
     <tr><td>幹線（C 型 30A、太い）</td><td>C 型 30A</td><td>なし</td></tr>
   </tbody>
 </table></div>
+<details class="more">
+<summary>くわしく：「種類」の一覧での端子の表示</summary>
+<div class="more-body">
 <p>「種類」の一覧と欄には、端子のことが出ます。</p>
 <ul>
   <li>端子の付かない種類は、一覧で「電源ケーブル（標準）　— 線だけ・端子なし」のように出ます。対象は、電源ケーブル（標準）、電源ケーブル（太・硬い）、マイク・音響ケーブル (XLR)、細いケーブル (USB・RCA)、太い多芯ケーブルです。</li>
   <li>「機材の電源ケーブル（平行 2P → IEC C13）」には「— 両端に端子」、「延長コード・リール」と「幹線」には「— 片側だけ端子」と付きます。</li>
   <li>「種類」の欄のすぐ下に、小さい字で「始点：電源プラグ 平行 2P（コンセントに挿す側）」「終点：IEC C13（機材の電源入口）」のように、どちらの端にどの端子が付くかが出ます。端子が無いときは「端子は付きません（線だけ）」と出ます。</li>
 </ul>
+</div>
+</details>
 
-<h3>端点と端子の位置</h3>
+<h3 id="connectors-1">端点と端子の位置</h3>
 <figure>
   <svg viewBox="0 0 640 210" role="img" aria-labelledby="fig-seat-t">
     <title id="fig-seat-t">横から見た拡大図。端点は端子が機材の面に当たる位置で、端子の先は機材の面の中に入る</title>
@@ -1036,7 +1229,7 @@ figure.photo svg { background: none; }
   <figcaption>ノート PC（左）の USB-A から、DJ コントローラー（右）の USB-B へつないだ例。両端とも機材の面に端点を置き、向きを面に垂直にしている。</figcaption>
 </figure>
 
-<h3>端子に関わる設定</h3>
+<h3 id="connectors-2">端子に関わる設定</h3>
 <div class="table-wrap"><table>
   <thead><tr><th>欄</th><th>場所</th><th>内容</th></tr></thead>
   <tbody>
@@ -1046,90 +1239,23 @@ figure.photo svg { background: none; }
     <tr><td>端子のマテリアル（詳細）</td><td>枠の下</td><td>端子のマテリアルを差し替える。空なら色の輪の色に合わせる。端子を付けたときだけ出る</td></tr>
   </tbody>
 </table></div>
+<details class="more">
+<summary>くわしく：端子のメッシュとマテリアル</summary>
+<div class="more-body">
 <ul>
   <li>端子のテクスチャとマテリアルは全種類で共有で、ツールのフォルダの <code>Connectors</code> に入っています。</li>
   <li>端子はケーブルと同じメッシュの 2 つ目のサブメッシュになり、マテリアルは「ケーブル、端子」の 2 つになります。</li>
   <li>ケーブルが両端の端子を合わせた長さより短いと、端子は両端とも付きません。</li>
   <li>端子には当たり判定がありません（なじませるときは、端子の部分もケーブルとして扱います）。</li>
 </ul>
+</div>
+</details>
+<nav class="ch-nav" aria-label="前後の章"><a class="prev" href="#stiffness"><span>前の章</span>4. 太さと硬さ</a><a class="next" href="#grab"><span>次の章</span>6. 一部だけ直す</a></nav>
 </section>
 
 <!-- ============================================================ -->
-<section id="shape">
-<h2>6. 形を変える設定（詳細）</h2>
-<p>かんたんでは「種類」と「置き方」がまとめて決めている値です。詳細にすると、1 つずつ変えられます。</p>
-
-<h3>1 ケーブルの種類</h3>
-<div class="table-wrap"><table>
-  <thead><tr><th>欄</th><th class="r">既定</th><th>内容</th></tr></thead>
-  <tbody>
-    <tr><td>長さを自動で決める</td><td class="r">ON</td><td>ON：点を順に結んだ長さ（ガイドの中間点も通る）に余りを足し、1 cm 単位に切り上げる。向き指定に要る長さは下回らない。全長は表示だけになる。OFF：全長を数値で入れる</td></tr>
-    <tr><td>余り (%)</td><td class="r num">20</td><td>長さが自動のときに足す割合（0〜200）。大きいほど、たるみやループが増える</td></tr>
-    <tr><td>全長 (m)</td><td class="r num">5</td><td>長さが自動でないときの全長（0.05〜200）</td></tr>
-    <tr><td>直径 (mm)</td><td class="r num">8</td><td>直径（1〜200）</td></tr>
-    <tr><td>硬さ（曲がりにくさ）</td><td class="r num">0.5</td><td>0〜1。<a href="#stiffness">4 章</a></td></tr>
-    <tr><td>粒子の間隔 (m)</td><td class="r num">0.02</td><td>なじませるときの粒子の間隔。小さいほど細かく曲がるが重い（粒子は最大 5,000 個）</td></tr>
-    <tr><td>マテリアル</td><td class="r">CableRubber_Black</td><td>ケーブルのマテリアル</td></tr>
-  </tbody>
-</table></div>
-<p>保存済みのケーブルを読み込んだときは、保存したときの設定のままです（このツールの古い版で作ったケーブルは、長さの自動が OFF）。</p>
-
-<h3>3 置き方（初期形状の作り方）</h3>
-<div class="table-wrap"><table>
-  <thead><tr><th>欄</th><th class="r">既定</th><th>内容</th></tr></thead>
-  <tbody>
-    <tr><td>乱数の種</td><td class="r num">12345</td><td>同じ値なら同じ形になる。「別の形にする」で変わる</td></tr>
-    <tr><td>蛇行の強さ</td><td class="r num">0.55</td><td>うねりの強さの上限。小さいと余った長さがループへ回り、大きいとうねりで使う</td></tr>
-    <tr><td>蛇行の細かさ (m)</td><td class="r num">0.9</td><td>うねり 1 つぶんの長さの目安</td></tr>
-    <tr><td>ループの量</td><td class="r num">0.3</td><td>余った長さのうち、ループにまわす割合の目安。余った長さに合わせて本数は増減する</td></tr>
-    <tr><td>ループの半径 (m)</td><td class="r num">0.12</td><td>ループの大きさ</td></tr>
-    <tr><td>ループを 1 か所に巻く</td><td class="r">OFF</td><td>ON：ループを 1 か所に、同じ向きで束ねて置く（余りを束ねて置いた形）。巻き数は「ループの量」と余った長さで決まる。OFF：ループを全体にばらして置く</td></tr>
-    <tr><td>巻き癖の強さ</td><td class="r num">0.25</td><td>大きいほど、初期形状が同じ向きに丸まり続ける</td></tr>
-    <tr><td>広がる範囲 (m)</td><td class="r num">0.6</td><td>点を順に結んだ経路から、この距離までに収まる形を選ぶ</td></tr>
-  </tbody>
-</table></div>
-<p>「きれいめ」「無造作」「束ねて置く」は、このうち蛇行の強さ・ループの量・ループを 1 か所に巻く・巻き癖の強さ・広がる範囲をまとめて変えます。太さと硬さは変わりません。3 つの違いは、<a href="#style">1 章の「置き方」</a>の図を見てください。</p>
-
-<h3>4 物理・衝突（なじませ方）</h3>
-<div class="table-wrap"><table>
-  <thead><tr><th>欄</th><th class="r">既定</th><th>内容</th></tr></thead>
-  <tbody>
-    <tr><td>形を保つ強さ</td><td class="r num">0.6</td><td>なじませたあとに、初期形状の曲がり（蛇行・ループ・巻き癖）を残す強さ。0 にすると重力でほどける</td></tr>
-    <tr><td>重力 (m/s²)</td><td class="r num">9.81</td><td>重力</td></tr>
-    <tr><td>摩擦</td><td class="r num">0.6</td><td>床・家具・ケーブル同士の摩擦（0〜1.5）</td></tr>
-    <tr><td>減衰</td><td class="r num">0.5</td><td>大きいほど早く静まる</td></tr>
-    <tr><td>ケーブル同士の衝突</td><td class="r">ON</td><td>ケーブル同士が貫通しないようにする</td></tr>
-    <tr><td>シーンとの衝突</td><td class="r">ON</td><td>シーンの Collider と衝突させる。OFF にすると、クリックで Collider の面に置くこともできなくなる</td></tr>
-    <tr><td>衝突レイヤー</td><td class="r"></td><td>既定は Default / Environment / Walkthrough。クリックで置ける面も、このレイヤーで決まる。「シーンとの衝突」が ON のときに出る</td></tr>
-    <tr><td>仮の床を使う</td><td class="r">OFF</td><td>Collider がない所に、水平な床を置く</td></tr>
-    <tr><td>仮の床の高さ (m)</td><td class="r num">0</td><td>仮の床の高さ。「仮の床を使う」が ON のときに出る</td></tr>
-    <tr><td>サブステップ数</td><td class="r num">8</td><td>1 ステップを何回に分けて解くか（1〜32）。多いほど安定する</td></tr>
-    <tr><td>最大ステップ数</td><td class="r num">900</td><td>ここで打ち切る</td></tr>
-  </tbody>
-</table></div>
-<p>既定の衝突レイヤーは VRChat のワールド向け（Environment は 11、Walkthrough は 17）です。ほかのレイヤーに床や家具があるプロジェクトでは、ここに足してください。</p>
-
-<h3>仕上げ</h3>
-<div class="table-wrap"><table>
-  <thead><tr><th>欄</th><th>内容</th></tr></thead>
-  <tbody>
-    <tr><td>なじませる／止める</td><td>重力と衝突でなじませる。なじませているあいだは「止める」になり、押すとその時点の形で止まる</td></tr>
-    <tr><td>形を作り直す</td><td>初期形状を作り直す（なじませる前の形になる）</td></tr>
-    <tr><td>初期形状に戻す</td><td>なじませる前・つまむ前の形に戻す</td></tr>
-    <tr><td>設定や点を変えたら、自動で形を作り直す</td><td>既定は ON。OFF にすると「形を作り直す」を押すまで作り直さない</td></tr>
-    <tr><td>保存先フォルダ</td><td>既定は <code>Assets/GeneratedCables</code>。「…」でフォルダを選べる（Assets の中だけ）</td></tr>
-  </tbody>
-</table></div>
-<ul>
-  <li>なじませているあいだは、ボタンの下に「N / M ステップ、最大の速さ X mm/s」と出ます。止まると「落ち着きました（N ステップ）」、最大ステップ数で打ち切ったときや自分で止めたときは「停止（N ステップ）」と出ます。</li>
-  <li>「保存」を押すと最初の画面に戻り、いちばん下に「「Cable」を保存しました。」と出ます（<a href="#bake">8 章</a>）。</li>
-  <li><b>設定や点を変えると、形は初期形状から作り直されます。</b>なじませた形や、つまんで直した形は残りません。直した形を保ちたいときは、「自動で形を作り直す」を OFF にしてから設定を変えます（端子の回転、マテリアル、重力・摩擦・減衰、「5 メッシュ」の設定は、形を作り直さずに変えられます）。</li>
-</ul>
-</section>
-
-<!-- ============================================================ -->
-<section id="grab">
-<h2>7. 一部だけ直す（つまんで修正）</h2>
+<section id="grab" class="chapter">
+<header class="ch-head"><span class="ch-num" aria-hidden="true">6</span><div><h2><span class="vh">6. </span>一部だけ直す<small>つまんで修正</small></h2><p class="ch-lead">なじませた形の一部だけを、つまんで動かす。</p></div></header>
 <figure>
   <svg viewBox="0 0 640 190" role="img" aria-labelledby="fig-grab-t">
     <title id="fig-grab-t">ケーブルの 1 点をつまんで持ち上げると、動かす範囲の中だけが一緒に動く</title>
@@ -1159,13 +1285,14 @@ figure.photo svg { background: none; }
   <li>始点・終点・固定の中間点・巻きつけた部分は、もともと固定されています。</li>
   <li>つなぐ先につないだ端は、近くをつまんで動かしても動きません。端を動かすときは、つなぐ先を動かします。</li>
   <li>「初期形状に戻す」（詳細）で、なじませる前の形に戻ります。</li>
-  <li>直した形は、設定や点を変えると作り直されて消えます（<a href="#shape">6 章</a>の「仕上げ」）。形を直すのは、設定を決めたあと、保存の直前にしてください。</li>
+  <li>直した形は、設定や点を変えると作り直されて消えます（<a href="#shape">10 章</a>の「仕上げ」）。形を直すのは、設定を決めたあと、保存の直前にしてください。</li>
 </ul>
+<nav class="ch-nav" aria-label="前後の章"><a class="prev" href="#connectors"><span>前の章</span>5. 端子</a><a class="next" href="#bake"><span>次の章</span>7. 保存と再編集</a></nav>
 </section>
 
 <!-- ============================================================ -->
-<section id="bake">
-<h2>8. 保存と再編集</h2>
+<section id="bake" class="chapter">
+<header class="ch-head"><span class="ch-num" aria-hidden="true">7</span><div><h2><span class="vh">7. </span>保存と再編集</h2><p class="ch-lead">保存したものの中身と、保存したケーブルの直し方。</p></div></header>
 <figure>
   <svg viewBox="0 0 640 190" role="img" aria-labelledby="fig-cycle-t">
     <title id="fig-cycle-t">保存と再編集の流れ。ウィンドウで作り、保存するとシーンにケーブルができる。最初の画面の一覧で「編集」を押すとウィンドウで直せて、「上書き保存」する</title>
@@ -1186,7 +1313,7 @@ figure.photo svg { background: none; }
   <figcaption>保存したケーブルは、あとから何度でも開いて直せます。</figcaption>
 </figure>
 
-<h3>保存</h3>
+<h3 id="bake-1">保存</h3>
 <p>「仕上げ」で名前を決め、「保存」を押します。</p>
 <pre class="tree" aria-label="保存で作られるもの">Assets/GeneratedCables/   <span class="c">← 保存先の既定（詳細の「保存先フォルダ」で変えられる）</span>
   Cable.asset          <span class="c">← 設定・点・形</span>
@@ -1196,27 +1323,37 @@ figure.photo svg { background: none; }
   Cable                <span class="c">← シーンのいちばん上にできる。原点は始点の位置</span>
     MeshFilter
     MeshRenderer       <span class="c">← マテリアルはケーブル（端子があれば、端子も）</span></pre>
+<details class="more">
+<summary>くわしく：保存先と名前の決まり</summary>
+<div class="more-body">
 <ul>
   <li>保存先のフォルダが無ければ作ります。保存先にできるのは Assets の中だけです。</li>
   <li>同じ名前のアセットがあれば、「Cable 1」のように連番を付けます。既存のアセットは上書きしません。</li>
   <li>保存すると最初の画面へ戻り、保存したケーブルが選ばれます。いちばん下に「「Cable」を保存しました。」と出ます。続けて直すときは、一覧の「編集」を押します。</li>
 </ul>
+</div>
+</details>
 
-<h3>保存したケーブルを直す</h3>
+<h3 id="bake-2">保存したケーブルを直す</h3>
 <ol class="steps">
   <li>最初の画面の一覧で、直したいケーブルの「編集」を押す。保存した設定と形が読み込まれる。</li>
   <li>直したら「上書き保存」を押す。確認のあと、アセットとメッシュを更新し、最初の画面へ戻る。</li>
 </ol>
 <p>上書き保存は Undo（Ctrl + Z）では戻りません。戻すときは、最初の画面の「直前の保存」の「元に戻す」を使います（<a href="#restore">3 章の「元に戻す」</a>）。</p>
+<details class="more">
+<summary>くわしく：上書き保存と別名で保存</summary>
+<div class="more-body">
 <ul>
   <li>読み込んでいるあいだ、元のオブジェクトは Scene ビューでだけ隠れます（二重に見えないようにするため。シーンは変わりません）。</li>
   <li>上書き保存では、アセットの名前とオブジェクトの位置は変わりません。保存すると、最初の画面のいちばん下に「「名前」を上書き保存しました。」と出ます。</li>
   <li>別のケーブルとして残したいときは、名前を決めて「別名で保存」を押します。</li>
   <li>保存したオブジェクトは、シーンの中で移動・回転できます。読み込むと、そのときの位置と回転に合わせて点と形が読み込まれます。</li>
 </ul>
+</div>
+</details>
 <p>機材を動かしたあとに両端を合わせ直す方法は、<a href="#terminal">3 章</a>にあります。</p>
 
-<h3>新しく作る・やめる</h3>
+<h3 id="bake-3">新しく作る・やめる</h3>
 <p>最初の画面の「＋ 新しいケーブルを作る」を押すと、新しいケーブルを作り始めます。</p>
 <ul>
   <li>消えるもの：点、形、つなぐ先の指定。名前は「Cable」に戻り、「長さを自動で決める」は ON に戻ります。</li>
@@ -1225,14 +1362,257 @@ figure.photo svg { background: none; }
 <p>同じ種類のケーブルを続けて何本も作るときは、設定がそのまま使えます。</p>
 <p>作るのも直すのも、上の帯の「やめる」でやめられます。保存せずに最初の画面へ戻り、保存済みのケーブルは変わりません（変更があれば、捨ててよいか確かめます）。</p>
 
-<h3>ライトマップ</h3>
+<h3 id="bake-4">ライトマップ</h3>
 <p>「5 メッシュ」の「ライトマップ UV を作る」を ON にすると、保存のときに UV2 を作り、オブジェクトを Contribute GI にします。OFF（既定）なら Light Probe や Light Volume で照らします。</p>
 <p>あとで OFF にして上書き保存しても、オブジェクトの Contribute GI は外れません。外すときは、Inspector の Static から外してください。</p>
+<nav class="ch-nav" aria-label="前後の章"><a class="prev" href="#grab"><span>前の章</span>6. 一部だけ直す</a><a class="next" href="#custom"><span>次の章</span>8. 自分で用意する</a></nav>
+</section>
+
+<div class="part" id="part-3"><span class="part-no">第 3 部</span><span class="part-title">自分で用意する</span><span class="part-desc">自分の機材やマテリアルを使う、スクリプトで作る。</span></div>
+
+<!-- ============================================================ -->
+<section id="custom" class="chapter">
+<header class="ch-head"><span class="ch-num" aria-hidden="true">8</span><div><h2><span class="vh">8. </span>自分で用意する<small>ユーザーカスタマイズ</small></h2><p class="ch-lead">自分の機材に差し込み口を作る、マテリアルを替える。</p></div></header>
+<p>同梱のもののほかに、自分の機材に差し込み口（つなぐ先）を作ったり、マテリアルを替えたりできます。</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>したいこと</th><th>方法</th><th>説明</th></tr></thead>
+  <tbody>
+    <tr><td>自分の機材に差し込み口を作る</td><td>機材の子に、空の GameObject を置く</td><td class="r"><a href="#custom-port">下</a></td></tr>
+    <tr><td>差し込み口の付いた小物を、何度も置けるようにする</td><td>差し込み口ごとプレハブにする</td><td class="r"><a href="#custom-prefab">下</a></td></tr>
+    <tr><td>ケーブルや端子の色・質感を変える</td><td>自分のマテリアルを入れる</td><td class="r"><a href="#custom-material">下</a></td></tr>
+    <tr><td>たくさんの配線をまとめて作る</td><td>スクリプトから作る</td><td class="r"><a href="#script">9 章</a></td></tr>
+    <tr><td>種類（プリセット）や、端子の形を増やす</td><td>今の版ではできない</td><td class="r"><a href="#custom-limits">下</a></td></tr>
+  </tbody>
+</table></div>
+
+<h3 id="custom-port">自分の機材に差し込み口（つなぐ先）を作る</h3>
+<p>ミキサーやスピーカーなど自分の機材にも、同梱の電源タップと同じ「つなぐ先」を付けられます。つなぐ先は、<b>機材の子に置いた空の GameObject</b> です。特別なコンポーネントは要りません。</p>
+<pre class="tree" aria-label="つなぐ先を付けた機材のヒエラルキー">Mixer              <span class="c">← 機材（親）</span>
+  Body             <span class="c">← 見た目のメッシュと Collider</span>
+  Port_Power       <span class="c">← つなぐ先：空の GameObject（Transform だけ、子なし）</span>
+  Port_MasterL
+  Port_MasterR</pre>
+<ol class="steps">
+  <li><b>空の GameObject を作る</b>：Hierarchy で機材を右クリックし、<code>Create Empty</code> を選ぶ。機材の子にできる。名前は <code>Port_Power</code> のように、何の口かわかる名前にする（<code>Port_</code> で始めるのは決まりではなく、見分けやすくするため）。</li>
+  <li><b>位置を合わせる</b>：差し込み口の穴の入口の中心、つまり<b>端子が機材の面に当たる点</b>に置く。</li>
+  <li><b>向きを合わせる</b>：Scene ビューのツールハンドルを <code>Local</code> にして回し、<b>青い矢印（+Z）を機材の外へ</b>（ケーブルが出ていく向き）、<b>緑の矢印（+Y）を端子の上</b>へ向ける。</li>
+  <li><b>確かめる</b>：ケーブルを作り、その差し込み口の近くをクリックして端を置く。ウィンドウの下に「始点を「Port_Power」につなぎました。」と出れば、つながっている。</li>
+</ol>
+<figure>
+  <svg viewBox="0 0 640 230" role="img" aria-labelledby="fig-port-t">
+    <title id="fig-port-t">つなぐ先の向きの合わせ方。左：機材の側面の差し込み口では、+Z を面の外へ水平に、+Y を上へ。右：上面の差し込み口では、+Z を真上へ、+Y を機材の奥へ</title>
+    <rect class="device" x="30" y="50" width="150" height="120" rx="3"/>
+    <text x="105" y="115" text-anchor="middle" font-size="14">機材</text>
+    <line x1="180" y1="110" x2="250" y2="110" stroke="#3f7fff" stroke-width="3"/>
+    <path d="M250 103 L265 110 L250 117 Z" fill="#3f7fff"/>
+    <text x="214" y="135" text-anchor="middle" font-size="13">+Z</text>
+    <line x1="180" y1="110" x2="180" y2="54" stroke="#4ce666" stroke-width="3"/>
+    <path d="M173 54 L180 39 L187 54 Z" fill="#4ce666"/>
+    <text x="192" y="50" font-size="13">+Y</text>
+    <circle class="pt start" cx="180" cy="110" r="7"/>
+    <text x="150" y="205" text-anchor="middle" font-size="14" font-weight="700">側面・前面の口</text>
+    <text x="150" y="224" text-anchor="middle" font-size="12" class="muted">+Z は面から水平に外へ、+Y は上</text>
+    <line class="floor" x1="350" y1="171" x2="630" y2="171"/>
+    <rect class="device" x="380" y="120" width="220" height="50" rx="3"/>
+    <text x="490" y="152" text-anchor="middle" font-size="13">電源タップなど</text>
+    <line x1="470" y1="120" x2="470" y2="55" stroke="#3f7fff" stroke-width="3"/>
+    <path d="M463 55 L470 40 L477 55 Z" fill="#3f7fff"/>
+    <text x="480" y="60" font-size="13">+Z</text>
+    <line x1="470" y1="120" x2="412" y2="120" stroke="#4ce666" stroke-width="3"/>
+    <path d="M412 113 L397 120 L412 127 Z" fill="#4ce666"/>
+    <text x="404" y="108" font-size="13">+Y（奥へ）</text>
+    <circle class="pt start" cx="470" cy="120" r="7"/>
+    <text x="490" y="205" text-anchor="middle" font-size="14" font-weight="700">上面の口</text>
+    <text x="490" y="224" text-anchor="middle" font-size="12" class="muted">+Z は真上、+Y は端子の上にしたい向き（水平）</text>
+  </svg>
+  <figcaption>横から見た図。青が +Z（ケーブルが出ていく向き）、緑が +Y（端子の上）。緑の点が、つなぐ先の位置。</figcaption>
+</figure>
+<p>クリックで自動につながるのは、次の条件をすべて満たす目印です。満たさないときも、ヒエラルキーから始点・終点の枠の「つなぐ先」へドラッグすれば使えます。</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>条件</th><th>理由・注意</th></tr></thead>
+  <tbody>
+    <tr><td>コンポーネントは Transform だけ</td><td>MeshRenderer や Collider が付いた物は、目印とみなさない</td></tr>
+    <tr><td>子が無い</td><td>見た目のメッシュは、目印の兄弟に置く</td></tr>
+    <tr><td>クリックした物の子孫（親を 3 段までさかのぼる）</td><td>機材の Collider から遠い階層に置くと見つからない</td></tr>
+    <tr><td>クリックした点から 3 cm 以内</td><td>いちばん近いものが選ばれる。口が密集しているときは、狙う口をよく寄ってクリックする</td></tr>
+    <tr><td>アクティブ</td><td>非アクティブの目印は探さない</td></tr>
+  </tbody>
+</table></div>
+<details class="more">
+<summary>くわしく：作るときの注意</summary>
+<div class="more-body">
+<ul>
+  <li>機材に Collider が無いと、クリックした点が機材の面に乗らないので、自動ではつながりません。Collider を付けるか、ヒエラルキーから入れます。</li>
+  <li>ケーブルは、つなぐ先をシーンの中の階層パス（例：<code>Booth/Mixer/Port_Power</code>）で覚えます。同じ親の下に同じ名前の目印を並べないでください。</li>
+  <li>保存したあとで目印の名前や親を変えると、そのケーブルからは見つからなくなります（「つなぐ先が見つかりません」と出る）。「編集」で入れ直すか、スクリプトの <code>RewritePaths</code>（<a href="#script">9 章</a>）で書き換えます。</li>
+  <li>目印は空の GameObject なので、ワールドに残しても見た目と描画の負荷は増えません。</li>
+  <li>上面の口では、+Y の向きが端子の上になります。四角い端子（電源プラグなど）の刃の向きは、目印を +Z のまわりに回して合わせます。</li>
+</ul>
+</div>
+</details>
+
+<h3 id="custom-prefab">差し込み口ごとプレハブにする</h3>
+<p>目印を付けた機材をプレハブにすれば、何台置いても差し込み口が付いてきます。同梱の電源タップも、この作りです（<code>Props</code> フォルダの <code>PowerStrip.prefab</code> などが見本）。</p>
+<ul>
+  <li>プレハブは、Project ウィンドウからシーンへドラッグして置きます。ウィンドウの「小物を置く」に出るのは、同梱の 3 つだけです。</li>
+  <li>「つなぐ先」に入れられるのは、シーンに置いたほうの目印です。プレハブのアセットの中の目印は入れられません。</li>
+  <li>同じプレハブを同じ親の下に並べるときは、<code>Mixer (1)</code> のように名前を変えておきます（階層パスで区別するため）。</li>
+  <li>最初の画面の「シーンのケーブルのマテリアルを切り替える」は、自分のプレハブのマテリアルは変えません。</li>
+</ul>
+
+<h3 id="custom-material">ケーブルと端子のマテリアルを替える</h3>
+<div class="table-wrap"><table>
+  <thead><tr><th>替えるもの</th><th>場所</th><th>注意</th></tr></thead>
+  <tbody>
+    <tr><td>ケーブル</td><td>「1 ケーブルの種類」の「マテリアル」</td><td>どのシェーダーでもよい。メッシュには UV が付いている</td></tr>
+    <tr><td>端子</td><td>詳細の「端子のマテリアル」（<a href="#connectors">5 章</a>）</td><td>端子は同梱の <code>Connectors</code> のテクスチャに合わせた UV なので、同梱のマテリアルを複製して色や質感を変えると崩れにくい</td></tr>
+  </tbody>
+</table></div>
+<p>自分で入れたマテリアルは、最初の画面の「シーンのケーブルのマテリアルを切り替える」でも変わりません（<a href="#material-kind">1 章</a>）。</p>
+
+<h3 id="custom-limits">今の版でできないこと</h3>
+<div class="table-wrap"><table>
+  <thead><tr><th>したいこと</th><th>今できる代わりの方法</th></tr></thead>
+  <tbody>
+    <tr><td>「種類」の一覧に、自分の種類を足す</td><td>「＋ 新しいケーブルを作る」を押しても、直径・硬さ・端子・置き方は残る（<a href="#bake">7 章</a>）ので、同じ設定のまま続けて作れる。スクリプトでは <code>diameter</code> などで上書きできる（<a href="#script">9 章</a>）</td></tr>
+    <tr><td>自分で作った端子のモデルを使う</td><td>端子はツールが計算で形を作るので、自分のモデルは付けられない。同梱の 10 種類から近いものを選び、マテリアルで見た目を寄せる</td></tr>
+  </tbody>
+</table></div>
+<nav class="ch-nav" aria-label="前後の章"><a class="prev" href="#bake"><span>前の章</span>7. 保存と再編集</a><a class="next" href="#script"><span>次の章</span>9. スクリプトから作る</a></nav>
 </section>
 
 <!-- ============================================================ -->
-<section id="mesh">
-<h2>9. メッシュの細かさ（詳細）</h2>
+<section id="script" class="chapter">
+<header class="ch-head"><span class="ch-num" aria-hidden="true">9</span><div><h2><span class="vh">9. </span>スクリプトから作る</h2><p class="ch-lead">たくさんの配線を、スクリプトでまとめて作る。</p></div></header>
+<p><code>CableAutoRouter</code>（<code>Editor/CableAutoRouter.cs</code>）で、スクリプトからつなぐ先どうしをつなげます。たくさんの機材をまとめて配線するときに使います。</p>
+<p>Editor 専用です。呼び出すスクリプトは <code>Editor</code> フォルダに置いてください。</p>
+<pre class="tree"><span class="c">// 作ったケーブルを入れる親（null ならシーンのいちばん上にできる）</span>
+Transform parent = GameObject.Find("Booth/Cables").transform;
+
+string result = TokageWorks.CableAutoRouter.ConnectAll(new[] {
+    new TokageWorks.CableConnection {
+        name = "Pwr_Strip_Mixer",
+        fromPath = "Booth/PowerStrip/Port_Outlet1",   <span class="c">// つなぐ先の階層パス</span>
+        toPath = "Booth/Mixer/Port_Power",
+        preset = "機材の電源ケーブル",            <span class="c">// 種類の名前（前方一致）</span>
+        slack = 0.2f },                          <span class="c">// 余り。length を入れると全長を固定</span>
+}, "Assets/GeneratedCables", parent, true);
+Debug.Log(result);</pre>
+<p><code>ConnectAll</code> は、順に生成 → なじませ → 保存まで行い、結果を 1 本 1 行の文字列で返します。最後の引数が true なら、先に作ったケーブルの上に次のケーブルが重なります。</p>
+
+<h3 id="script-1"><code>CableConnection</code> の項目</h3>
+<div class="table-wrap"><table>
+  <thead><tr><th>項目</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><td><code>name</code></td><td>ケーブルの名前</td></tr>
+    <tr><td><code>fromPath</code>・<code>toPath</code></td><td>始点・終点のつなぐ先の階層パス</td></tr>
+    <tr><td><code>preset</code></td><td>種類の名前（前方一致）。「置き方: 余りを束ねて置いた」のように、置き方の名前も指定できる（古い名前「置き方: 余りを巻いて置いた」でも指定できる）。空なら既定の設定（直径 8 mm、硬さ 0.5）</td></tr>
+    <tr><td><code>slack</code></td><td>余り（0.2 で 20 %）</td></tr>
+    <tr><td><code>length</code></td><td>全長 (m)。入れると <code>slack</code> より優先する。経路や向き指定に足りないときは、足りる長さに引き上げる</td></tr>
+    <tr><td><code>waypoints</code>・<code>waypointPinned</code></td><td>中間点（ワールド座標）。<code>waypointPinned</code> を true にすると固定点になる</td></tr>
+    <tr><td><code>startConnector</code>・<code>endConnector</code></td><td>端子の種類の上書き。<code>Rca</code>、<code>UsbA</code>、<code>UsbB</code>、<code>XlrMale</code>、<code>XlrFemale</code>、<code>Phone</code>、<code>AcPlug2P</code>、<code>AcPlug2PE</code>、<code>IecC13</code>、<code>CType30A</code>、<code>None</code></td></tr>
+    <tr><td><code>connectorColor</code></td><td>色の輪の上書き。<code>Red</code>、<code>White</code>、<code>Yellow</code>、<code>Black</code></td></tr>
+    <tr><td><code>useFromDirection</code>・<code>useToDirection</code></td><td>つなぐ先の向きを使うか（既定は true）</td></tr>
+    <tr><td><code>diameter</code>・<code>seed</code></td><td>直径 (m) と乱数の種の上書き</td></tr>
+  </tbody>
+</table></div>
+
+<h3 id="script-2">そのほかの関数</h3>
+<div class="table-wrap"><table>
+  <thead><tr><th>関数</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><td><code>Connect(接続, 保存先フォルダ, 親, out メッセージ)</code></td><td>1 本だけ作る</td></tr>
+    <tr><td><code>RegenerateUnder(親)</code></td><td>親の下にあるケーブルを、すべてつなぐ先に合わせて作り直す</td></tr>
+    <tr><td><code>RewritePaths(ケーブル, 古いパスの先頭, 新しいパスの先頭)</code></td><td>つなぐ先を別の親へ移したあと、記録したパスを書き換える（形は作り直さない）</td></tr>
+  </tbody>
+</table></div>
+<ul>
+  <li>こうして作ったケーブルも、<a href="#realign">3 章</a>の「機材を動かしたあとに合わせ直す」で作り直せます（指定した内容から作り直します）。</li>
+  <li>ウィンドウで開いて上書き保存すると、以後はウィンドウで保存した設定と中間点から作り直すようになります。</li>
+  <li>棒への巻きつけ（<a href="#wrap">2 章</a>）は、スクリプトからは指定できません。ウィンドウで足します。</li>
+</ul>
+<nav class="ch-nav" aria-label="前後の章"><a class="prev" href="#custom"><span>前の章</span>8. 自分で用意する</a><a class="next" href="#shape"><span>次の章</span>10. 設定の一覧</a></nav>
+</section>
+
+<div class="part" id="part-4"><span class="part-no">第 4 部</span><span class="part-title">リファレンス</span><span class="part-desc">設定の一覧と、困ったときの対処。調べたいときに引きます。</span></div>
+
+<!-- ============================================================ -->
+<section id="shape" class="chapter">
+<header class="ch-head"><span class="ch-num" aria-hidden="true">10</span><div><h2><span class="vh">10. </span>設定の一覧<small>形を変える設定</small></h2><p class="ch-lead">ウィンドウの「詳細」で出る欄の、既定値と意味。</p></div></header>
+<p>かんたんでは「種類」と「置き方」がまとめて決めている値です。詳細にすると、1 つずつ変えられます。</p>
+
+<h3 id="shape-1">1 ケーブルの種類</h3>
+<div class="table-wrap"><table>
+  <thead><tr><th>欄</th><th class="r">既定</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><td>長さを自動で決める</td><td class="r">ON</td><td>ON：点を順に結んだ長さ（ガイドの中間点も通る）に余りを足し、1 cm 単位に切り上げる。向き指定に要る長さは下回らない。全長は表示だけになる。OFF：全長を数値で入れる</td></tr>
+    <tr><td>余り (%)</td><td class="r num">20</td><td>長さが自動のときに足す割合（0〜200）。大きいほど、たるみやループが増える</td></tr>
+    <tr><td>全長 (m)</td><td class="r num">5</td><td>長さが自動でないときの全長（0.05〜200）</td></tr>
+    <tr><td>直径 (mm)</td><td class="r num">8</td><td>直径（1〜200）</td></tr>
+    <tr><td>硬さ（曲がりにくさ）</td><td class="r num">0.5</td><td>0〜1。<a href="#stiffness">4 章</a></td></tr>
+    <tr><td>粒子の間隔 (m)</td><td class="r num">0.02</td><td>なじませるときの粒子の間隔。小さいほど細かく曲がるが重い（粒子は最大 5,000 個）</td></tr>
+    <tr><td>マテリアル</td><td class="r">CableRubber_Black</td><td>ケーブルのマテリアル</td></tr>
+  </tbody>
+</table></div>
+<p>保存済みのケーブルを読み込んだときは、保存したときの設定のままです（このツールの古い版で作ったケーブルは、長さの自動が OFF）。</p>
+
+<h3 id="shape-2">3 置き方（初期形状の作り方）</h3>
+<div class="table-wrap"><table>
+  <thead><tr><th>欄</th><th class="r">既定</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><td>乱数の種</td><td class="r num">12345</td><td>同じ値なら同じ形になる。「別の形にする」で変わる</td></tr>
+    <tr><td>蛇行の強さ</td><td class="r num">0.55</td><td>うねりの強さの上限。小さいと余った長さがループへ回り、大きいとうねりで使う</td></tr>
+    <tr><td>蛇行の細かさ (m)</td><td class="r num">0.9</td><td>うねり 1 つぶんの長さの目安</td></tr>
+    <tr><td>ループの量</td><td class="r num">0.3</td><td>余った長さのうち、ループにまわす割合の目安。余った長さに合わせて本数は増減する</td></tr>
+    <tr><td>ループの半径 (m)</td><td class="r num">0.12</td><td>ループの大きさ</td></tr>
+    <tr><td>ループを 1 か所に巻く</td><td class="r">OFF</td><td>ON：ループを 1 か所に、同じ向きで束ねて置く（余りを束ねて置いた形）。巻き数は「ループの量」と余った長さで決まる。OFF：ループを全体にばらして置く</td></tr>
+    <tr><td>巻き癖の強さ</td><td class="r num">0.25</td><td>大きいほど、初期形状が同じ向きに丸まり続ける</td></tr>
+    <tr><td>広がる範囲 (m)</td><td class="r num">0.6</td><td>点を順に結んだ経路から、この距離までに収まる形を選ぶ</td></tr>
+  </tbody>
+</table></div>
+<p>「きれいめ」「無造作」「束ねて置く」は、このうち蛇行の強さ・ループの量・ループを 1 か所に巻く・巻き癖の強さ・広がる範囲をまとめて変えます。太さと硬さは変わりません。3 つの違いは、<a href="#style">1 章の「置き方」</a>の図を見てください。</p>
+
+<h3 id="shape-3">4 物理・衝突（なじませ方）</h3>
+<div class="table-wrap"><table>
+  <thead><tr><th>欄</th><th class="r">既定</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><td>形を保つ強さ</td><td class="r num">0.6</td><td>なじませたあとに、初期形状の曲がり（蛇行・ループ・巻き癖）を残す強さ。0 にすると重力でほどける</td></tr>
+    <tr><td>重力 (m/s²)</td><td class="r num">9.81</td><td>重力</td></tr>
+    <tr><td>摩擦</td><td class="r num">0.6</td><td>床・家具・ケーブル同士の摩擦（0〜1.5）</td></tr>
+    <tr><td>減衰</td><td class="r num">0.5</td><td>大きいほど早く静まる</td></tr>
+    <tr><td>ケーブル同士の衝突</td><td class="r">ON</td><td>ケーブル同士が貫通しないようにする</td></tr>
+    <tr><td>シーンとの衝突</td><td class="r">ON</td><td>シーンの Collider と衝突させる。OFF にすると、クリックで Collider の面に置くこともできなくなる</td></tr>
+    <tr><td>衝突レイヤー</td><td class="r"></td><td>既定は Default / Environment / Walkthrough。クリックで置ける面も、このレイヤーで決まる。「シーンとの衝突」が ON のときに出る</td></tr>
+    <tr><td>仮の床を使う</td><td class="r">OFF</td><td>Collider がない所に、水平な床を置く</td></tr>
+    <tr><td>仮の床の高さ (m)</td><td class="r num">0</td><td>仮の床の高さ。「仮の床を使う」が ON のときに出る</td></tr>
+    <tr><td>サブステップ数</td><td class="r num">8</td><td>1 ステップを何回に分けて解くか（1〜32）。多いほど安定する</td></tr>
+    <tr><td>最大ステップ数</td><td class="r num">900</td><td>ここで打ち切る</td></tr>
+  </tbody>
+</table></div>
+<p>既定の衝突レイヤーは VRChat のワールド向け（Environment は 11、Walkthrough は 17）です。ほかのレイヤーに床や家具があるプロジェクトでは、ここに足してください。</p>
+
+<h3 id="shape-4">仕上げ</h3>
+<div class="table-wrap"><table>
+  <thead><tr><th>欄</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><td>なじませる／止める</td><td>重力と衝突でなじませる。なじませているあいだは「止める」になり、押すとその時点の形で止まる</td></tr>
+    <tr><td>形を作り直す</td><td>初期形状を作り直す（なじませる前の形になる）</td></tr>
+    <tr><td>初期形状に戻す</td><td>なじませる前・つまむ前の形に戻す</td></tr>
+    <tr><td>設定や点を変えたら、自動で形を作り直す</td><td>既定は ON。OFF にすると「形を作り直す」を押すまで作り直さない</td></tr>
+    <tr><td>保存先フォルダ</td><td>既定は <code>Assets/GeneratedCables</code>。「…」でフォルダを選べる（Assets の中だけ）</td></tr>
+  </tbody>
+</table></div>
+<ul>
+  <li>なじませているあいだは、ボタンの下に「N / M ステップ、最大の速さ X mm/s」と出ます。止まると「落ち着きました（N ステップ）」、最大ステップ数で打ち切ったときや自分で止めたときは「停止（N ステップ）」と出ます。</li>
+  <li>「保存」を押すと最初の画面に戻り、いちばん下に「「Cable」を保存しました。」と出ます（<a href="#bake">7 章</a>）。</li>
+  <li><b>設定や点を変えると、形は初期形状から作り直されます。</b>なじませた形や、つまんで直した形は残りません。直した形を保ちたいときは、「自動で形を作り直す」を OFF にしてから設定を変えます（端子の回転、マテリアル、重力・摩擦・減衰、「5 メッシュ」の設定は、形を作り直さずに変えられます）。</li>
+</ul>
+<nav class="ch-nav" aria-label="前後の章"><a class="prev" href="#script"><span>前の章</span>9. スクリプトから作る</a><a class="next" href="#mesh"><span>次の章</span>11. メッシュの細かさ</a></nav>
+</section>
+
+<!-- ============================================================ -->
+<section id="mesh" class="chapter">
+<header class="ch-head"><span class="ch-num" aria-hidden="true">11</span><div><h2><span class="vh">11. </span>メッシュの細かさ</h2><p class="ch-lead">ポリゴンの数と、曲がりのなめらかさ。</p></div></header>
 <p>「5 メッシュ」で変えます。</p>
 <div class="pair">
   <figure>
@@ -1253,113 +1633,175 @@ figure.photo svg { background: none; }
     <tr><td>サンプル間隔 (m)</td><td class="r num">0.01</td><td>メッシュ用に中心線を取り直す間隔。折れの上限を使うときは、ケーブルの半径より粗くならない（実際に使う値が下に出る）</td></tr>
     <tr><td>端の丸みの段数</td><td class="r num">2</td><td>端子のない端の丸みの段数（0〜6）。0 で平ら。両端に端子があるときは出ない</td></tr>
     <tr><td>端の丸みの高さ</td><td class="r num">0.5</td><td>端の張り出し（半径に対する比）。段数が 1 以上のときに出る</td></tr>
-    <tr><td>ライトマップ UV を作る</td><td class="r">OFF</td><td><a href="#bake">8 章</a></td></tr>
+    <tr><td>ライトマップ UV を作る</td><td class="r">OFF</td><td><a href="#bake">7 章</a></td></tr>
   </tbody>
 </table></div>
 <p>頂点と三角形の数は「仕上げ」の下に出ます。減らしたいときは、円周の分割数を 8 に下げるか、折れの上限を大きくします。</p>
+<nav class="ch-nav" aria-label="前後の章"><a class="prev" href="#shape"><span>前の章</span>10. 設定の一覧</a><a class="next" href="#trouble"><span>次の章</span>12. 困ったとき</a></nav>
 </section>
 
 <!-- ============================================================ -->
-<section id="script">
-<h2>10. スクリプトから作る</h2>
-<p><code>CableAutoRouter</code>（<code>Editor/CableAutoRouter.cs</code>）で、スクリプトからつなぐ先どうしをつなげます。たくさんの機材をまとめて配線するときに使います。</p>
-<p>Editor 専用です。呼び出すスクリプトは <code>Editor</code> フォルダに置いてください。</p>
-<pre class="tree"><span class="c">// 作ったケーブルを入れる親（null ならシーンのいちばん上にできる）</span>
-Transform parent = GameObject.Find("Booth/Cables").transform;
-
-string result = TokageWorks.CableAutoRouter.ConnectAll(new[] {
-    new TokageWorks.CableConnection {
-        name = "Pwr_Strip_Mixer",
-        fromPath = "Booth/PowerStrip/Port_Outlet1",   <span class="c">// つなぐ先の階層パス</span>
-        toPath = "Booth/Mixer/Port_Power",
-        preset = "機材の電源ケーブル",            <span class="c">// 種類の名前（前方一致）</span>
-        slack = 0.2f },                          <span class="c">// 余り。length を入れると全長を固定</span>
-}, "Assets/GeneratedCables", parent, true);
-Debug.Log(result);</pre>
-<p><code>ConnectAll</code> は、順に生成 → なじませ → 保存まで行い、結果を 1 本 1 行の文字列で返します。最後の引数が true なら、先に作ったケーブルの上に次のケーブルが重なります。</p>
-
-<h3><code>CableConnection</code> の項目</h3>
-<div class="table-wrap"><table>
-  <thead><tr><th>項目</th><th>内容</th></tr></thead>
-  <tbody>
-    <tr><td><code>name</code></td><td>ケーブルの名前</td></tr>
-    <tr><td><code>fromPath</code>・<code>toPath</code></td><td>始点・終点のつなぐ先の階層パス</td></tr>
-    <tr><td><code>preset</code></td><td>種類の名前（前方一致）。「置き方: 余りを束ねて置いた」のように、置き方の名前も指定できる（古い名前「置き方: 余りを巻いて置いた」でも指定できる）。空なら既定の設定（直径 8 mm、硬さ 0.5）</td></tr>
-    <tr><td><code>slack</code></td><td>余り（0.2 で 20 %）</td></tr>
-    <tr><td><code>length</code></td><td>全長 (m)。入れると <code>slack</code> より優先する。経路や向き指定に足りないときは、足りる長さに引き上げる</td></tr>
-    <tr><td><code>waypoints</code>・<code>waypointPinned</code></td><td>中間点（ワールド座標）。<code>waypointPinned</code> を true にすると固定点になる</td></tr>
-    <tr><td><code>startConnector</code>・<code>endConnector</code></td><td>端子の種類の上書き。<code>Rca</code>、<code>UsbA</code>、<code>UsbB</code>、<code>XlrMale</code>、<code>XlrFemale</code>、<code>Phone</code>、<code>AcPlug2P</code>、<code>AcPlug2PE</code>、<code>IecC13</code>、<code>CType30A</code>、<code>None</code></td></tr>
-    <tr><td><code>connectorColor</code></td><td>色の輪の上書き。<code>Red</code>、<code>White</code>、<code>Yellow</code>、<code>Black</code></td></tr>
-    <tr><td><code>useFromDirection</code>・<code>useToDirection</code></td><td>つなぐ先の向きを使うか（既定は true）</td></tr>
-    <tr><td><code>diameter</code>・<code>seed</code></td><td>直径 (m) と乱数の種の上書き</td></tr>
-  </tbody>
-</table></div>
-
-<h3>そのほかの関数</h3>
-<div class="table-wrap"><table>
-  <thead><tr><th>関数</th><th>内容</th></tr></thead>
-  <tbody>
-    <tr><td><code>Connect(接続, 保存先フォルダ, 親, out メッセージ)</code></td><td>1 本だけ作る</td></tr>
-    <tr><td><code>RegenerateUnder(親)</code></td><td>親の下にあるケーブルを、すべてつなぐ先に合わせて作り直す</td></tr>
-    <tr><td><code>RewritePaths(ケーブル, 古いパスの先頭, 新しいパスの先頭)</code></td><td>つなぐ先を別の親へ移したあと、記録したパスを書き換える（形は作り直さない）</td></tr>
-  </tbody>
-</table></div>
-<ul>
-  <li>こうして作ったケーブルも、<a href="#realign">3 章</a>の「機材を動かしたあとに合わせ直す」で作り直せます（指定した内容から作り直します）。</li>
-  <li>ウィンドウで開いて上書き保存すると、以後はウィンドウで保存した設定と中間点から作り直すようになります。</li>
-  <li>棒への巻きつけ（<a href="#wrap">2 章</a>）は、スクリプトからは指定できません。ウィンドウで足します。</li>
+<section id="trouble" class="chapter">
+<header class="ch-head"><span class="ch-num" aria-hidden="true">12</span><div><h2><span class="vh">12. </span>困ったとき</h2><p class="ch-lead">症状から、対処を探す。</p></div></header>
+<ul class="jump">
+  <li><a href="#tr-place">点を置く・クリック</a></li>
+  <li><a href="#tr-shape">長さ・たるみ・形</a></li>
+  <li><a href="#tr-settle">なじませ・衝突</a></li>
+  <li><a href="#tr-conn">端子と向き</a></li>
+  <li><a href="#tr-term">つなぐ先・合わせ直し</a></li>
+  <li><a href="#tr-save">保存・見た目</a></li>
 </ul>
-</section>
-
-<!-- ============================================================ -->
-<section id="trouble">
-<h2>11. 困ったとき</h2>
-<div class="table-wrap"><table>
+<h3 id="tr-place">点を置く・クリック</h3>
+<div class="table-wrap"><table class="trouble">
+  <thead><tr><th>症状</th><th>対処</th></tr></thead>
+  <tbody>
+    <tr><td>クリックした所ではなく、床の高さに点が置かれる</td><td>クリックした面に Collider がない、Trigger の Collider である、そのレイヤーが「衝突レイヤー」（詳細の 4）に入っていない、「シーンとの衝突」が OFF、のどれか</td></tr>
+    <tr><td>クリックしても点が置かれない</td><td>ボタンが「クリック待ち（Esc でやめる）」になっているか確かめる（Scene ビューの左上に案内が出る）。空を向いた所はクリックしても置けない</td></tr>
+  </tbody>
+</table></div>
+<h3 id="tr-shape">長さ・たるみ・形</h3>
+<div class="table-wrap"><table class="trouble">
   <thead><tr><th>症状</th><th>対処</th></tr></thead>
   <tbody>
     <tr><td>「ケーブルが短すぎます」と出て生成できない</td><td>全長が、固定点を順に結んだ長さより短い。「長さを自動で決める」を ON にするか、全長を延ばす</td></tr>
     <tr><td>「初期形状は全長より長めです」と出る</td><td>そのまま「なじませる」を押すと全長に合う。向きを指定した端があると出やすい</td></tr>
     <tr><td>「初期形状が全長より短めです」と出る</td><td>まず「なじませる」を押すと伸びる。足りないままなら、「余り (%)」を減らすか、詳細の「3 置き方」の「広がる範囲」を広げる</td></tr>
-    <tr><td>向き指定が使われない</td><td>余長が足りない（つなぐ先に従う端では自動で延びる）。「長さを自動で決める」を ON にするか、表示された長さだけ全長を延ばす</td></tr>
-    <tr><td>床の電源タップや機材の上面に、端子が挿さらない（寝てしまう）</td><td>上向きの面に置いた端は寝かせて置く。挿したい端は「面に垂直」を押す</td></tr>
-    <tr><td>端子が面に垂直に立ってしまう</td><td>寝かせたい端は「向きを指定」を OFF にする</td></tr>
-    <tr><td>クリックした所ではなく、床の高さに点が置かれる</td><td>クリックした面に Collider がない、Trigger の Collider である、そのレイヤーが「衝突レイヤー」（詳細の 4）に入っていない、「シーンとの衝突」が OFF、のどれか</td></tr>
-    <tr><td>クリックしても点が置かれない</td><td>ボタンが「クリック待ち（Esc でやめる）」になっているか確かめる（Scene ビューの左上に案内が出る）。空を向いた所はクリックしても置けない</td></tr>
-    <tr><td>家具を突き抜ける</td><td>家具の外側にガイドの中間点を置く。家具に Collider があり、そのレイヤーが「衝突レイヤー」に入っているか確かめる</td></tr>
-    <tr><td>Collider のない床をすり抜ける</td><td>「仮の床を使う」（詳細の 4）を ON にして、床の高さを入れる</td></tr>
-    <tr><td>なかなか止まらない</td><td>「止める」で止めても形は残る。減衰を上げる、最大ステップ数を下げる。太く硬いケーブルを狭い所に押し込むと長くかかる</td></tr>
     <tr><td>太いケーブルが点の間からはみ出す</td><td>硬さを下げるか、中間点で経路を決める（<a href="#stiffness">4 章</a>）</td></tr>
     <tr><td>たるみが多すぎる・足りない</td><td>「余り (%)」を変える</td></tr>
     <tr><td>つまんで直した形が消えた</td><td>設定や点を変えると、形は作り直される。「自動で形を作り直す」（詳細）を OFF にするか、形を直すのを最後にする</td></tr>
-    <tr><td>曲がりが角張って見える</td><td>円周の分割数を上げる、折れの上限を下げる</td></tr>
-    <tr><td>ポリゴンが多い</td><td>円周の分割数を下げる、折れの上限を上げる、間引きの許容ずれを上げる</td></tr>
+  </tbody>
+</table></div>
+<h3 id="tr-settle">なじませ・衝突</h3>
+<div class="table-wrap"><table class="trouble">
+  <thead><tr><th>症状</th><th>対処</th></tr></thead>
+  <tbody>
+    <tr><td>家具を突き抜ける</td><td>家具の外側にガイドの中間点を置く。家具に Collider があり、そのレイヤーが「衝突レイヤー」に入っているか確かめる</td></tr>
+    <tr><td>Collider のない床をすり抜ける</td><td>「仮の床を使う」（詳細の 4）を ON にして、床の高さを入れる</td></tr>
+    <tr><td>なかなか止まらない</td><td>「止める」で止めても形は残る。減衰を上げる、最大ステップ数を下げる。太く硬いケーブルを狭い所に押し込むと長くかかる</td></tr>
+  </tbody>
+</table></div>
+<h3 id="tr-conn">端子と向き</h3>
+<div class="table-wrap"><table class="trouble">
+  <thead><tr><th>症状</th><th>対処</th></tr></thead>
+  <tbody>
+    <tr><td>向き指定が使われない</td><td>余長が足りない（つなぐ先に従う端では自動で延びる）。「長さを自動で決める」を ON にするか、表示された長さだけ全長を延ばす</td></tr>
+    <tr><td>床の電源タップや機材の上面に、端子が挿さらない（寝てしまう）</td><td>上向きの面に置いた端は寝かせて置く。挿したい端は「面に垂直」を押す</td></tr>
+    <tr><td>端子が面に垂直に立ってしまう</td><td>寝かせたい端は「向きを指定」を OFF にする</td></tr>
     <tr><td>端子が付かない</td><td>ケーブルが両端の端子を合わせた長さより短い。全長を延ばす</td></tr>
     <tr><td>端子が機材に挿さって見えない</td><td>その端の「面に垂直」を押す。押せないときは、機材の面をクリックして置き直す</td></tr>
     <tr><td>四角い端子の向きが合わない</td><td>その端の「端子の回転」か、Scene ビューの回転の輪で回す</td></tr>
     <tr><td>「面に垂直」が押せない</td><td>Collider の面をクリックして置いた端でだけ押せる。置いたあとに点を動かしたときは、置き直す</td></tr>
+  </tbody>
+</table></div>
+<h3 id="tr-term">つなぐ先・合わせ直し</h3>
+<div class="table-wrap"><table class="trouble">
+  <thead><tr><th>症状</th><th>対処</th></tr></thead>
+  <tbody>
+    <tr><td>自分で作ったつなぐ先に、クリックで自動につながらない</td><td>目印に Transform 以外のコンポーネントや子がある、クリックした点から 3 cm より離れている、機材に Collider が無い、目印が非アクティブ、のどれか。ヒエラルキーから「つなぐ先」の欄へ入れてもよい（<a href="#custom-port">8 章</a>）</td></tr>
     <tr><td>「つなぐ先が見つかりません」と出る</td><td>つなぐ先の名前か親が変わった。「つなぐ先」に入れ直して上書き保存する。使わないなら「消す」を押す</td></tr>
-    <tr><td>一覧にケーブルが出ない</td><td>出るのは、このツールで保存したケーブルだけ。「更新」を押す</td></tr>
     <tr><td>「離れているケーブルを合わせ直す」が出ない</td><td>つなぐ先から離れているケーブルがない。つなぐ先を記録していないケーブルは対象にならない（<a href="#terminal">3 章</a>）</td></tr>
     <tr><td>合わせ直しで、動かしていない端が「動きます」と出る</td><td>つなぐ先だけが動いている。やめて、ケーブルを一覧の「編集」で開き、「つなぐ先を寄せる」を押す（<a href="#mismatch">3 章</a>）</td></tr>
     <tr><td>「端がつなぐ先と離れています」と出て保存できない</td><td>「2 両端と経路」のその端の枠で、「つなぐ先を寄せる」か「ケーブルを寄せる」を選ぶ（<a href="#mismatch">3 章</a>）</td></tr>
     <tr><td>「つなぐ先が動いていたので、形を合わせ直しました」と出て保存されない</td><td>保存の直前につなぐ先が動いていた。形を確かめて、もう一度保存を押す</td></tr>
-    <tr><td>上書き保存・合わせ直しを戻したい</td><td>Undo では戻らない。最初の画面の「直前の保存」の「元に戻す」を押す（<a href="#restore">3 章</a>）。戻せるのは直前の 1 回だけ</td></tr>
   </tbody>
 </table></div>
+<h3 id="tr-save">保存・見た目</h3>
+<div class="table-wrap"><table class="trouble">
+  <thead><tr><th>症状</th><th>対処</th></tr></thead>
+  <tbody>
+    <tr><td>一覧にケーブルが出ない</td><td>出るのは、このツールで保存したケーブルだけ。「更新」を押す</td></tr>
+    <tr><td>上書き保存・合わせ直しを戻したい</td><td>Undo では戻らない。最初の画面の「直前の保存」の「元に戻す」を押す（<a href="#restore">3 章</a>）。戻せるのは直前の 1 回だけ</td></tr>
+    <tr><td>曲がりが角張って見える</td><td>円周の分割数を上げる、折れの上限を下げる</td></tr>
+    <tr><td>ポリゴンが多い</td><td>円周の分割数を下げる、折れの上限を上げる、間引きの許容ずれを上げる</td></tr>
+  </tbody>
+</table></div>
+<nav class="ch-nav" aria-label="前後の章"><a class="prev" href="#mesh"><span>前の章</span>11. メッシュの細かさ</a><a class="next" href="#test"><span>次の章</span>13. 確認用のシーンとテスト</a></nav>
 </section>
 
 <!-- ============================================================ -->
-<section id="test">
-<h2>12. 確認用のシーンとテスト</h2>
+<section id="test" class="chapter">
+<header class="ch-head"><span class="ch-num" aria-hidden="true">13</span><div><h2><span class="vh">13. </span>確認用のシーンとテスト</h2><p class="ch-lead">開発用のシーンとテスト（リポジトリだけにある）。</p></div></header>
 <p>動作確認用のシーンとテストは、配布物には入っていません。<a href="https://github.com/khlizard/unity-cable-generator">GitHub のリポジトリ</a>を clone して Unity で開くと使えます。</p>
 <ul>
   <li>シーン：<code>Assets/CableGeneratorDev/TestScenes/CableTestCases.unity</code>（床・机・段差・照明スタンドと、保存済みのケーブル 4 本）。操作を試すのに使えます。</li>
   <li>テスト：Test Runner の EditMode にある、アセンブリ <code>TokageWorks.CableGenerator.Editor.Tests</code>。</li>
 </ul>
 <p class="meta">同じ内容のテキスト版：同じフォルダの <code>CableGenerator_Manual.md</code></p>
+<nav class="ch-nav" aria-label="前後の章"><a class="prev" href="#trouble"><span>前の章</span>12. 困ったとき</a></nav>
 </section>
 
 </main>
 </div>
+
+<script>
+(function () {
+  var KEY = "cablegen-manual-view";
+  var all = function () { return Array.prototype.slice.call(document.querySelectorAll("details.more")); };
+  var sw = document.querySelector(".view-switch");
+  function setMode(mode, save) {
+    all().forEach(function (d) { d.open = mode === "detail"; });
+    sw.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.mode === mode)); });
+    if (save) { try { localStorage.setItem(KEY, mode); } catch (e) {} }
+  }
+  sw.hidden = false;
+  sw.addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-mode]");
+    if (b) setMode(b.dataset.mode, true);
+  });
+  var saved = null;
+  try { saved = localStorage.getItem(KEY); } catch (e) {}
+  if (saved === "detail") setMode("detail", false);
+
+  // リンク先が、閉じた「くわしく」の中にあるときは開く
+  function reveal(id) {
+    if (!id) return;
+    var el = document.getElementById(decodeURIComponent(id));
+    if (!el) return;
+    for (var p = el.parentElement; p; p = p.parentElement) {
+      if (p.tagName === "DETAILS") p.open = true;
+    }
+    el.scrollIntoView();
+  }
+  window.addEventListener("hashchange", function () { reveal(location.hash.slice(1)); });
+  if (location.hash) reveal(location.hash.slice(1));
+
+  // 印刷するときは、すべて開く
+  window.addEventListener("beforeprint", function () { all().forEach(function (d) { d.dataset.wasOpen = d.open; d.open = true; }); });
+  window.addEventListener("afterprint", function () { all().forEach(function (d) { d.open = d.dataset.wasOpen === "true"; }); });
+
+  // 目次：今読んでいる章と小見出しを示す
+  if (!("IntersectionObserver" in window)) return;
+  var chapters = Array.prototype.slice.call(document.querySelectorAll("section.chapter"));
+  var tocItems = {};
+  document.querySelectorAll("nav.toc li.ch").forEach(function (li) { tocItems[li.dataset.ch] = li; });
+  var current = null;
+  function activate(id) {
+    if (current === id) return;
+    if (current && tocItems[current]) tocItems[current].classList.remove("active");
+    current = id;
+    if (tocItems[id]) tocItems[id].classList.add("active");
+  }
+  var visible = {};
+  var chObs = new IntersectionObserver(function (entries) {
+    entries.forEach(function (en) { visible[en.target.id] = en.isIntersecting; });
+    for (var i = 0; i < chapters.length; i++) { if (visible[chapters[i].id]) { activate(chapters[i].id); break; } }
+  }, { rootMargin: "-15% 0px -70% 0px" });
+  chapters.forEach(function (s) { chObs.observe(s); });
+
+  var subLinks = {};
+  document.querySelectorAll("nav.toc ol.subs a").forEach(function (a) { subLinks[a.getAttribute("href").slice(1)] = a; });
+  var activeSub = null;
+  var hObs = new IntersectionObserver(function (entries) {
+    entries.forEach(function (en) {
+      if (!en.isIntersecting) return;
+      var a = subLinks[en.target.id];
+      if (!a) return;
+      if (activeSub) activeSub.classList.remove("active");
+      activeSub = a; a.classList.add("active");
+    });
+  }, { rootMargin: "0px 0px -75% 0px" });
+  document.querySelectorAll("section.chapter h3[id]").forEach(function (h) { hObs.observe(h); });
+})();
+</script>
 </body>
 </html>
