@@ -57,6 +57,14 @@ Other buttons you will use often:
 | 突き抜け | Red mark in the Scene view where the cable passes through a collider |
 | ケーブル同士の衝突 | Collision between cables (on by default): a cable does not pass through itself, and a new cable rests on top of saved cables it crosses |
 
+A second window, `Tools > TokageWorks > Ports and Custom Connectors`, is for things you prepare yourself. You do not need it just to make cables.
+
+| Label | Meaning |
+|---|---|
+| 差し込み口（つなぐ先） / Scene でクリックして作る | Ports: click a face of your own equipment to create a socket marker there, so cable ends snap to it |
+| 名前 / 合う端子 | Rename a port, or set which plug fits it. Cables already connected to the port stay connected |
+| 登録した端子 / ＋ 新しい端子を登録する | Custom plugs: register your own mesh as a plug, with a preview for aligning it |
+
 Details are in the [manual](Packages/works.tokage.cable-generator/Manual/CableGenerator_Manual.md) (Japanese, with pictures).
 
 ### Bundled props

@@ -1372,6 +1372,39 @@ namespace TokageWorks
             return picked;
         }
 
+        /// <summary>
+        /// マウスの下の面（差し込み口を置く所）。見えているメッシュの面を先に取り、取れなければ Collider の面。
+        /// target は面の持ち主。何も無ければ false
+        /// </summary>
+        public static bool TryPickSurface(Vector2 mousePosition, out GameObject target, out Vector3 point, out Vector3 normal)
+        {
+            Ray ray = HandleUtility.GUIPointToWorldRay(mousePosition);
+            target = PickVisible(mousePosition);
+            if (target != null)
+            {
+                var filter = target.GetComponent<MeshFilter>();
+                if (filter != null && filter.sharedMesh != null &&
+                    RaycastMesh(ray, filter.sharedMesh, target.transform.localToWorldMatrix, 2000f, out point, out normal))
+                {
+                    // 裏から見えている面（片面のメッシュの裏など）でも、法線は見ている側へ向ける
+                    if (Vector3.Dot(normal, ray.direction) > 0f) normal = -normal;
+                    return true;
+                }
+            }
+            RaycastHit hit;
+            if (Physics.Raycast(ray, out hit, 2000f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            {
+                target = hit.collider.gameObject;
+                point = hit.point;
+                normal = hit.normal;
+                return true;
+            }
+            target = null;
+            point = Vector3.zero;
+            normal = Vector3.up;
+            return false;
+        }
+
         // HandleUtility.IntersectRayMesh（Unity の内部メソッド）。Collider の無い物でも、見えているメッシュの面を取れる
         private static System.Reflection.MethodInfo intersectRayMesh;
         private static bool intersectRayMeshSearched;

@@ -144,22 +144,154 @@ namespace TokageWorks
 
         /// <summary>
         /// 機材 parent の子に、つなぐ先を作る。position が差し込み口の位置、outward がケーブルの出ていく向き（+Z）。
-        /// 上（+Y）は、なるべく世界の上にする。名前は「Port_機材の名前 [端子]」で、同じ親の下で重ならない名前にする。Undo で戻せる
+        /// 上（+Y）は、なるべく世界の上にする。上や下を向いた面では世界の上を使えないので、upHint（Scene ビューで見て奥の向きなど）を面に寝かせて使う。
+        /// 名前は「Port_機材の名前 [端子]」で、同じ親の下で重ならない名前にする。Undo で戻せる
         /// </summary>
-        public static Transform Create(Transform parent, Vector3 position, Vector3 outward, CableConnectorType connector)
+        public static Transform Create(Transform parent, Vector3 position, Vector3 outward, CableConnectorType connector, Vector3? upHint = null)
         {
             if (outward.sqrMagnitude < 1e-8f) outward = Vector3.up;
             outward.Normalize();
-            Vector3 up = Mathf.Abs(Vector3.Dot(outward, Vector3.up)) > 0.95f ? Vector3.forward : Vector3.up;
+            Quaternion rotation = Orientation(outward, upHint);
             // 名前に機材の名前を入れる（Scene ビューの札で、どの機材の差し込み口か分かるように）
             string tag = TagOf(connector);
             string name = parent != null ? NAME + "_" + parent.name.Replace("[", "(").Replace("]", ")").Replace("/", "_") : NAME;
             var go = new GameObject(tag != null ? name + " [" + tag + "]" : name);
             if (parent != null) go.transform.SetParent(parent, true);
-            go.transform.SetPositionAndRotation(position, Quaternion.LookRotation(outward, up));
+            go.transform.SetPositionAndRotation(position, rotation);
             GameObjectUtility.EnsureUniqueNameForSibling(go);
             Undo.RegisterCreatedObjectUndo(go, "Create Cable Port");
             return go.transform;
+        }
+
+        /// <summary>
+        /// つなぐ先の向き。+Z が outward（面から出る向き）。+Y（端子の上）は、壁のような面では世界の上、
+        /// 上や下を向いた面（水平から 45 度くらいまで）では upHint を面に寝かせた向き（無ければ世界の +Z）
+        /// </summary>
+        public static Quaternion Orientation(Vector3 outward, Vector3? upHint = null)
+        {
+            outward.Normalize();
+            float vertical = Mathf.Abs(Vector3.Dot(outward, Vector3.up));
+            Vector3 up = Vector3.up;
+            if (vertical > (upHint.HasValue ? 0.7f : 0.95f))
+            {
+                up = Vector3.ProjectOnPlane(upHint ?? Vector3.forward, outward);
+                if (up.sqrMagnitude < 1e-6f) up = Vector3.ProjectOnPlane(Vector3.forward, outward);
+                if (up.sqrMagnitude < 1e-6f) up = Vector3.ProjectOnPlane(Vector3.right, outward);
+            }
+            return Quaternion.LookRotation(outward, up.normalized);
+        }
+
+        /// <summary>[ ] の中に書ける名前の一覧（「合う端子」の選択肢）</summary>
+        public static string[] TagNames()
+        {
+            var names = new string[TAGS.Length];
+            for (int i = 0; i < TAGS.Length; i++) names[i] = TAGS[i].text;
+            return names;
+        }
+
+        /// <summary>[ ] の中の名前から、代表の端子（作るときに渡すもの）。無ければ None</summary>
+        public static CableConnectorType TypeOfTag(string tag)
+        {
+            if (string.IsNullOrEmpty(tag)) return CableConnectorType.None;
+            string text = Normalize(tag);
+            foreach (Tag t in TAGS)
+            {
+                if (Matches(t, text)) return t.types[0];
+            }
+            return CableConnectorType.None;
+        }
+
+        /// <summary>
+        /// 差し込み口として一覧に出すものか。ケーブル生成ウィンドウがつなぐ先として見つける形（Transform だけで、子が無い）で、
+        /// 名前が Port で始まるもの。空のオブジェクトはほかの用途にも使われるので、名前で絞る
+        /// </summary>
+        public static bool IsPort(Transform t)
+        {
+            if (t == null || t.childCount > 0) return false;
+            if (!t.name.StartsWith(NAME, System.StringComparison.Ordinal)) return false;
+            return t.GetComponents<Component>().Length == 1;
+        }
+
+        /// <summary>開いているシーンの差し込み口（アクティブなもの）。階層のパスの順</summary>
+        public static List<Transform> FindInScene()
+        {
+            var found = new List<Transform>();
+            foreach (Transform t in Object.FindObjectsOfType<Transform>(false))
+            {
+                if (IsPort(t)) found.Add(t);
+            }
+            found.Sort((a, b) => string.CompareOrdinal(CableAutoRouter.GetPath(a), CableAutoRouter.GetPath(b)));
+            return found;
+        }
+
+        /// <summary>名前から [ ] の所を除いたもの（「Port_Mixer [HDMI]」→「Port_Mixer」）</summary>
+        public static string BaseName(string name)
+        {
+            int open = name.IndexOf('[');
+            int close = open >= 0 ? name.IndexOf(']', open + 1) : -1;
+            if (close <= open) return name.Trim();
+            return (name.Substring(0, open) + name.Substring(close + 1)).Trim();
+        }
+
+        /// <summary>名前の [ ] の中（合う端子の書き方そのまま）。無ければ空</summary>
+        public static string TagText(string name)
+        {
+            int open = name.IndexOf('[');
+            int close = open >= 0 ? name.IndexOf(']', open + 1) : -1;
+            return close > open ? name.Substring(open + 1, close - open - 1).Trim() : string.Empty;
+        }
+
+        /// <summary>同梱の小物の差し込み口など、名前を変えられないものか（プレハブの中の名前は、前の版のまま保つ）</summary>
+        public static bool IsNameFixed(Transform port)
+        {
+            return port != null && IsBundledOutlet(port);
+        }
+
+        /// <summary>
+        /// 差し込み口の名前を変える。ケーブルはつなぐ先を階層のパスで覚えているので、このつなぐ先を使っている保存済みのケーブルの記録も書き換える
+        /// （Hierarchy で名前を変えると、ケーブルからは見つからなくなる）。書き換えたケーブルの数を返す。Undo で戻せる
+        /// </summary>
+        public static int Rename(Transform port, string newName)
+        {
+            if (port == null || string.IsNullOrEmpty(newName)) return 0;
+            newName = newName.Replace("/", "_").Trim();
+            if (newName.Length == 0 || newName == port.name) return 0;
+            string oldPath = CableAutoRouter.GetPath(port);
+            Undo.RecordObject(port.gameObject, "Rename Cable Port");
+            port.name = newName;
+            GameObjectUtility.EnsureUniqueNameForSibling(port.gameObject);
+            EditorUtility.SetDirty(port.gameObject);
+            string newPath = CableAutoRouter.GetPath(port);
+            int count = 0;
+            foreach (GameObject cable in CablesUsing(oldPath))
+            {
+                string log = CableAutoRouter.RewritePaths(cable, oldPath, newPath, true);
+                if (!log.Contains("スキップ") && !log.Contains("変更なし")) count++;
+            }
+            return count;
+        }
+
+        /// <summary>合う端子を変える（名前の [ ] を書き換える）。tag が空なら [ ] を外す。書き換えたケーブルの数を返す</summary>
+        public static int SetExpected(Transform port, string tag)
+        {
+            if (port == null) return 0;
+            string name = BaseName(port.name);
+            if (name.Length == 0) name = NAME;
+            return Rename(port, string.IsNullOrEmpty(tag) ? name : name + " [" + tag + "]");
+        }
+
+        /// <summary>階層のパス path のつなぐ先を使っている、シーンの保存済みのケーブル</summary>
+        public static List<GameObject> CablesUsing(string path)
+        {
+            var found = new List<GameObject>();
+            if (string.IsNullOrEmpty(path)) return found;
+            foreach (MeshFilter filter in Object.FindObjectsOfType<MeshFilter>(true))
+            {
+                CableData asset;
+                if (!CableAssetBaker.TryFindAsset(filter.gameObject, out asset)) continue;
+                if (asset.fromPath == path || asset.toPath == path) found.Add(filter.gameObject);
+            }
+            return found;
         }
 
         /// <summary>

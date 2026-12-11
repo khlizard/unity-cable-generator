@@ -388,6 +388,7 @@ figure.photo svg { background: none; }
 </div>
 <ul>
   <li><strong>最初の画面</strong>（何も編集していないとき）：「＋ 新しいケーブルを作る」と、「シーンのケーブル」の一覧が出ます。一覧の名前を押すとそのケーブルが Scene で選ばれ、「編集」で開きます。ほかに、「離れているケーブルを合わせ直す」（3 章）、「マテリアル」（<a href="#c-マテリアルの種類シェーダー">付録 C</a>）、「小物を置く」（3 章）、直前の保存を「元に戻す」（3 章）が出ます。</li>
+  <li>最初の画面の下の「カスタマイズ」は、自分の機材に差し込み口（つなぐ先）を作ったり、自分のメッシュを端子として登録したりする別のウィンドウを開きます（3 章・7 章）。ケーブルを作るだけなら、使わなくてかまいません。</li>
   <li><strong>作っているあいだ</strong>：上の帯に「新しいケーブル」か「編集中：名前」と出ます。その下に「1 プリセット」から「4 仕上げ」まで並びます。</li>
   <li>「キャンセル」を押すと、保存せずに最初の画面へ戻ります。変更があれば、戻ってよいか確かめます。保存済みのケーブルは変わりません。</li>
   <li>一覧は、「更新」を押すか、ウィンドウをクリックしたときに測り直します。</li>
@@ -623,15 +624,39 @@ figure.photo svg { background: none; }
   </svg>
   <figcaption>つなぐ先の置き方。位置＝差し込み口の中心で、機材の表面の高さ。+Z（青）＝ケーブルが機材から出ていく向き。+Y（緑）＝端子の上。</figcaption>
 </figure>
+<p>つなぐ先は、ケーブル生成とは別の <strong>カスタマイズのウィンドウ</strong> で、機材の面をクリックして作ります。</p>
 <ol class="steps">
-  <li>Hierarchy で機材のオブジェクトを右クリックし、<code>Create Empty</code> で子に空のオブジェクトを作る。名前は自由（例：<code>Port_Power</code>）。ケーブルを作るときに、この名前が Scene ビューに出る。</li>
-  <li><strong>位置</strong>：差し込み口の穴の中心で、機材の表面の高さに置く（穴の底ではない）。端子はこの位置から機材の中へ入り、挿さって見える。</li>
+  <li><strong>ウィンドウを開く</strong>：Unity のメニューから <code>Tools &gt; TokageWorks &gt; Ports and Custom Connectors</code> を選ぶ。ケーブル生成ウィンドウの最初の画面の「カスタマイズ」からも開ける。上のタブは「差し込み口（つなぐ先）」にする。</li>
+  <li><strong>合う端子を選ぶ</strong>（任意）：その差し込み口に挿すケーブルの端子。決めないままでも作れる（下の「合う端子を決める」）。</li>
+  <li><strong>作る</strong>：「Scene でクリックして作る」を押し、Scene ビューで機材の差し込み口の所をクリックする。マウスを乗せると、できる位置に水色の丸が出る。クリックした物の子に、<code>Port_機材の名前</code> という空のオブジェクトができる。続けてクリックすれば、いくつでも作れる。Esc か「作るのを終える」で終わる。</li>
+  <li><strong>名前を付ける</strong>（任意）：一覧で選び、「名前」を <code>Port_Power</code> のように何の口か分かる名前に変える。ケーブルを作るときに、この名前が Scene ビューに出る。</li>
+  <li><strong>端子の上を合わせる</strong>（HDMI や USB など、上下のある端子のとき）：一覧で選ぶと、Scene ビューに黄色い輪と「上」の線が出る。輪を回して、端子の上を差し込み口の上に合わせる。</li>
+  <li><strong>確かめる</strong>：ケーブル生成ウィンドウでケーブルを作り、端を置くときに機材へマウスを乗せる。水色の丸が出るので、丸の中をクリックしてつなぐ。</li>
+</ol>
+<p>できる差し込み口の向きは、クリックした面で決まります。</p>
+<div class="table-wrap"><table>
+<thead><tr><th>クリックした面</th><th>ケーブルが出ていく向き（+Z）</th><th>端子の上（+Y）</th></tr></thead>
+<tbody>
+<tr><td>側面・前面（壁のような面）</td><td>面から外へ、まっすぐ</td><td>上</td></tr>
+<tr><td>上面・下面（水平から 45 度くらいまで。電源タップなど）</td><td>面から外へ、まっすぐ</td><td>Scene ビューで見て奥の向き</td></tr>
+</tbody></table></div>
+<ul>
+  <li>一覧に出るのは、シーンにある「名前が Port で始まる、Transform だけで子の無い、アクティブなオブジェクト」です。同梱の小物の差し込み口も出ます（名前と合う端子は変えられません）。</li>
+  <li><strong>名前は、このウィンドウで変えます。</strong> ケーブルはつなぐ先を名前（階層のパス）で覚えているので、Hierarchy で名前を変えると、つないであるケーブルからは見つからなくなります。このウィンドウで変えたときは、つないであるケーブルの記録も一緒に書き換わります。</li>
+  <li>位置は、Unity のふつうの移動ツールで動かせます。差し込み口の穴の中心で、機材の表面の高さに置きます（穴の底ではない）。端子はこの位置から機材の中へ入り、挿さって見えます。</li>
+  <li>機材に Collider が無くても、見えているメッシュの面をクリックすれば作れます。</li>
+  <li>作った差し込み口は、Undo で消せます。要らなくなったものは、Hierarchy で消します。</li>
+</ul>
+<p>手で作ることもできます。結果は同じです。</p>
+<ol class="steps">
+  <li>Hierarchy で機材のオブジェクトを右クリックし、<code>Create Empty</code> で子に空のオブジェクトを作る。名前は自由（例：<code>Port_Power</code>）。カスタマイズのウィンドウの一覧に出したいときは、<code>Port</code> で始める。</li>
+  <li><strong>位置</strong>：差し込み口の穴の中心で、機材の表面の高さに置く。</li>
   <li><strong>向き</strong>：+Z（青い矢印）を機材から外へ、ケーブルが出ていく向きにする。四角い端子では、+Y（緑の矢印）を端子の上にする。Scene ビューの上のツールバーで「Global」を「Local」に切り替えると、移動の矢印がオブジェクトの向きになるので、確かめやすい。</li>
   <li>このオブジェクトには、コンポーネントを付けず、子も置かない。ツールは「Transform だけで、子の無いオブジェクト」をつなぐ先として探す。</li>
   <li>ケーブルの端を置くとき、機材にマウスを乗せると水色の丸が出る。丸が機材の面に平らに張り付いて見えれば、向きは合っている。丸の中をクリックしてつなぐ。</li>
 </ol>
 <ul>
-  <li>ツールがつなぐ先を探すのは、マウスの下の物とその親 3 段までの下です。機材の階層が深いときは、つなぐ先を差し込み口のあるモデルの近く（同じ親の下など）に置きます。</li>
+  <li>ツールがつなぐ先を探すのは、マウスの下の物とその親 3 段までの下です。機材の階層が深いときは、つなぐ先を差し込み口のあるモデルの近く（同じ親の下など）に置きます。カスタマイズのウィンドウで作ったものは、クリックした物の子になるので、はじめから見つかります。</li>
   <li>機材に Collider が無くても、見えているメッシュにマウスを乗せれば水色の丸が出て、丸の中をクリックすればつながります（機材の奥に、床など Collider のある物が要ります）。ケーブルを機材の上に乗せたいときや、機材を突き抜けていないか調べたいときは、Collider を付けます（<a href="#b-collider-とレイヤー">付録 B</a>）。</li>
   <li>機材がプレハブなら、プレハブを開いて（Prefab モード）その中に置くと、同じプレハブのほかの機材にも付きます。シーンの機材にだけ足してもかまいません。</li>
   <li>ヒエラルキーからつなぐ先を、始点・終点の枠の「つなぐ先」の欄へドラッグしても、つながります。両端につなぐ先を入れれば、クリックで置かなくても形ができます。</li>
@@ -641,13 +666,14 @@ figure.photo svg { background: none; }
 <h3 id="合う端子を決める">合う端子を決める</h3>
 <p>つなぐ先の名前に <code>[HDMI]</code> のように端子を書いておくと、違う端子のケーブルをつないだときに知らせが出ます。</p>
 <ul>
-  <li>名前に自分で足します（例：<code>Port_In [RCA]</code>）。コンマで区切ると、いくつも書けます（<code>[RCA, フォーン]</code>）。</li>
+  <li>カスタマイズのウィンドウの「合う端子」で選ぶと、名前に入ります。作る前に選べば、作った差し込み口にはじめから付きます。一覧で選んで、あとから変えることもできます。</li>
+  <li>名前に自分で足してもかまいません（例：<code>Port_In [RCA]</code>）。コンマで区切ると、いくつも書けます（<code>[RCA, フォーン]</code>）。</li>
   <li>書ける名前：RCA、USB-A、USB-B、USB-C、XLR オス、XLR メス、フォーン、ミニプラグ、電源プラグ、IEC C13、IEC C14、C 型 30A、DC プラグ、HDMI、LAN、スピコン、DMX オス、DMX メス、BNC、VGA、DVI、D-sub 25、セントロニクス。書くのは、挿すケーブルの側の端子です。大文字と小文字、空白は区別しません。</li>
   <li>「電源プラグ」は平行 2P と接地 2P の両方、「ミニプラグ」「DC プラグ」はまっすぐと L字の両方に合います。</li>
   <li>同梱の小物の差し込み口（<code>Port_Outlet1</code> など）は、電源プラグ用です。</li>
   <li>[ ] の無いつなぐ先は、どの端子をつないでも何も出ません。名前から推測はしません（<code>Port_HDMI</code> と書いても、決めたことにはなりません）。</li>
   <li>違う端子をつなぐと、Scene ビューの札に「（HDMI 用。いまの端子と違います）」と出て、つないだあと、端の枠に「このつなぐ先は HDMI 用です。いまの端子は RCA です。」と出ます。右の「端子を変える」で、その端の端子を合うものに変えられます。つないだままでも、保存はできます。</li>
-  <li>すでにケーブルをつないであるつなぐ先の名前を変えると、そのケーブルからは見つからなくなります（下の「端とつなぐ先が離れていたら」）。[ ] は、ケーブルをつなぐ前に書きます。</li>
+  <li>すでにケーブルをつないであるつなぐ先の名前を Hierarchy で変えると、そのケーブルからは見つからなくなります（下の「端とつなぐ先が離れていたら」）。カスタマイズのウィンドウの「合う端子」と「名前」で変えれば、つないであるケーブルの記録も書き換わるので、つながったままです。</li>
 </ul>
 <h3 id="つないだ端の動き">つないだ端の動き</h3>
 <ul>
@@ -694,7 +720,7 @@ figure.photo svg { background: none; }
 <tr><td>ケーブルを寄せる</td><td>ケーブルの端が、つなぐ先へ動く（形を作り直す）</td><td>機材が正しく、ケーブルを合わせたい</td></tr>
 </tbody></table></div>
 <ul>
-  <li>つなぐ先の名前を変えたり別の親へ移したりすると、見つからなくなります（「始点のつなぐ先が見つかりません」と出る）。そのケーブルを「編集」で開き、「つなぐ先」を入れ直して上書き保存します。</li>
+  <li>つなぐ先の名前を Hierarchy で変えたり、別の親へ移したりすると、見つからなくなります（「始点のつなぐ先が見つかりません」と出る）。そのケーブルを「編集」で開き、「つなぐ先」を入れ直して上書き保存します。</li>
   <li>同じ親の下に同じ名前のオブジェクトがいくつもあるときは、並び順で区別して覚えます。並び順を変えたときも、入れ直します。</li>
 </ul>
 </section>
@@ -1131,13 +1157,18 @@ figure.photo svg { background: none; }
 <h3 id="自分の端子を登録する">自分の端子を登録する</h3>
 <p>一覧に無い端子は、自分で用意したメッシュを登録して使えます。保存のときにケーブルのメッシュへ合成されるので、シーンに残るのは MeshFilter と MeshRenderer だけのままです。</p>
 <ol class="steps">
-  <li>Project ウィンドウで右クリックし、<code>Create &gt; TokageWorks &gt; Cable Connector</code> で端子の定義を作る。</li>
-  <li>定義を選び、インスペクターでメッシュとマテリアルを入れる。</li>
-  <li>インスペクターのプレビューを見ながら、向き・ケーブルが入る位置・差し込みの長さを合わせる。</li>
-  <li>始点・終点の枠で「端子」を「登録した端子」にし、すぐ下の「端子の定義」に 1 の定義を入れる。</li>
+  <li>カスタマイズのウィンドウ（<code>Tools &gt; TokageWorks &gt; Ports and Custom Connectors</code>）を開き、上のタブを「登録した端子」にする。</li>
+  <li>「＋ 新しい端子を登録する」を押し、定義を置く場所と名前を決める。</li>
+  <li>下に出る欄で、メッシュとマテリアルを入れる。</li>
+  <li>プレビューを見ながら、向き・ケーブルが入る位置・差し込みの長さを合わせる。</li>
+  <li>ケーブル生成ウィンドウの始点・終点の枠で「端子」を「登録した端子」にし、すぐ下の「端子の定義」に 2 の定義を入れる。</li>
 </ol>
+<ul>
+  <li>プロジェクトにある定義は、このタブの一覧に出ます。選ぶと、同じ欄で直せます。</li>
+  <li>定義は、Project ウィンドウで右クリックし、<code>Create &gt; TokageWorks &gt; Cable Connector</code> でも作れます。選ぶと、インスペクターに同じ欄とプレビューが出ます。</li>
+</ul>
 <figure><img src="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAQDAwMDAgQDAwMEBAQFBgoGBgUFBgwICQcKDgwPDg4MDQ0PERYTDxAVEQ0NExoTFRcYGRkZDxIbHRsYHRYYGRj/2wBDAQQEBAYFBgsGBgsYEA0QGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBj/wAARCAGQArwDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD5booooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAoorV8Nf8jRa/wDA/wD0A1pRp+0qRhfdpfeRUnyRcuxlUV6bPp1hcl2ns4JGcYZyg3HjHXrWZN4T0mWQMnnwjGNsb5B9/mBr16mRVo/BJP8AA4YZlTfxJo4Wiumn8G3K7fs97FJ/e8xSmPpjOayptB1iCMO9jIQTj92Q5/JSa8+pgMRT+KD/AD/I6oYmlPaRnUUroySMjqVZTgqwwQfSkrkNwooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAK1fDX/ACNFr/wP/wBANZVbHheJ5PEsLouRGrMxz0G0j+ZFdOCV8RTt3X5mOI/hS9Gd9RRRX3p8yFFFFAEc0EFxGEuIY5VByFkUMM+vNZtz4c0i53H7N5Ltj5oTtx9B0/StaisqlCnV+OKZcKk4fC7HL3Pg2I5NpeuuF4WVd2T9RjA6djWXN4W1iKQKkUcwxndHIAB7fNiu8orz6uTYaeya9H/nc6oY+tHd3PLp7W5ttv2i3lh3fd8xCufpmoq9Wqlc6Ppl3kz2URJbcWUbWJ9yME159TIH/wAu5/f/AF+h1QzNfaiebUV2k/g+wcOYJ54mJyucMq89MdT+dZs/g+/QuYJ4JVAyucqzcdMdB+dcFTKcTD7N/Q6oY6jLrY52irtzo+p2mTPZSgBdxZRuUD3IyBVKuCdOUHaasdMZKSvF3CiiioKCiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAK6Dwf/AMhyX/rgf/Qlrn66Dwf/AMhyX/rgf/Qlrty7/eYepz4v+DI7aiiivuT5s9H+FP8AzF/+2P8A7PXnFej/AAp/5i//AGx/9nrzivmsr/5G+P8A+4f/AKSzzcL/AL3X/wC3fyCiiivpT0gooooAKKKKACiiigAqKe1trnb9ot4ptv3fMQNj6ZqWik4qSsxptao4HxJY2thqscNpF5aGIMRuJ5yR3+grHrb8VT+b4iaPbjyo1TOev8Wf/Hv0rEr4THKKxE1BaXPpMM26UXLewUUUVym4UUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFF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/GcriCzhDfIzMxGOpGAP5muorlPGn/Lj/wBtP/Za87NnbCTt5fmjrwP8eP8AXQ5Siiivij6EKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigCW2/4/Yf8AfX+ddHXN25C3kTMQAHBJPbmukqogFFFFUAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRVeW9toch5QWGflXk/T2rOu9SadDFCpRD1J6n29qTYEF7N5967ZBUfKuOeBVeiioAKv6Zq91pUkjWwjYSABlkGRx0PGPU/nVCirp1JU5KcHZomUFNcslod1Y+KdOuQFuCbWQkDD8qcn+8Pw64rbR1eNXRgysMhlOQR615VVm01G+sSDa3UkYyTtBypOMZIPBr3MPns46VlfzW/+X5HnVcti9absem0Vy9l4wRmVL+22Z6yxHI6/3TzjHufpXQ215a3ke+1uI5RgE7WyRnpkdvxr3cPjKNf+HL/M8yrh6lL4kT0UUV1GIUUUUAFFFFABRRRQAVxPjD/kORf9cB/6E1dtXEeL3VteQKwJWFQwB6HJOD+BH515Odf7s/VHdl/8YwKKKK+PPeCiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAK6dWV0DqcqwyDXMVuaZIZLAA5+Qlck5z3/rVRAuUUUVQBRRRQAUUUUAFFFFABRRRQAUUUUAFFVpb+1iH+sDnrhOf/rVRl1aQ5EMYUc8tyf8/nSuBr1Wlv7WIf6wOeuE5/8ArViS3E0x/eyM3fHb8qjpcwGnLq5ziGIfV/8AAVSluriYYklYjpjoPyFQ0UrgFFFFIAooooAKKKKACiiigAp8UssMolhkeNx0ZDgj8RTKKabTug3OisPFt5DJtvlFxGTyygKy9PTg9+P1rpNP1rT9SwsE22U/8spPlbv09emeM15zRXqYbOK9LST5l57/AHnFVwFOeq0Z6tRXnth4g1Kwj8tJRLGBgJMCwXp07jp0ziumsfFOnXIC3BNrISBh+VOT/eH4dcV72GzahW0b5X5/5nmVcDVp6pXXkblFIjq8aujBlYZDKcgj1pa9M4wooooAK8+8S/8AI0XX/AP/AEAV6DXnWvTLP4ju3QEAPs59VAU/qK8TPmvYRXn+jPRyxfvG/L/IzqKKK+UPbCiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKuabP5V3sP3ZPl/Ht/n3qnRQB1FFVrK5FzbAn768N/jVmtACiiigAoopGZUUs7BVHUk4FAC0VTk1O1jbAZn7HYOlU5dWmYYiRY/fqaV0BrkhVLMQAOST2qrLqNrEcby59EGf16ViyTSzNmWRm78npTKXMBoS6tMwxEix+/U1Tknml/1krsM5wTx+VR0VNwCiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigCzaajfWJBtbqSMZJ2g5UnGMkHg10tl4wRmVL+22Z6yxHI6/3TzjHufpXI0V14fHVsP8EtO3Qwq4anV+JHp9teWt5HvtbiOUYBO1skZ6ZHb8anryyKWWGUSwyPG46MhwR+Irds/Ft/DkXcaXQPQ8Iw/IYx17d+te9h88py0rKz+9f5/meZVy2S1pu521eaap/yHL3/AK7v/wChGu6sdd02/AEdwI5CQPLlwrZJwAPX8M159PM1xdy3DgBpHLkL0yTmsM7rQqU4cjvuaZdTlCcuZWI6KKK+dPWCiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKAJbe4ktpvMjxnGCCODW5bXUVzGChAbuhPIrnqKadgOnZlRSzsFUdSTgVTl1O2jyEJkbn7vT86xWZnYs7FmPUk5NJT5gL0uq3Dn92FjH5n9apu7yNukdmPTLHNNoqbgFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFAH//2Q==" width="700" height="400" alt="端子の定義のプレビュー" loading="lazy"></figure>
-<p>定義のインスペクターに出るプレビュー（スピコンの形のメッシュを登録した例）。灰色の棒がケーブル、青い板が機材の面、緑の棒が上。ドラッグで回せます。</p>
+<p>定義の欄の下に出るプレビュー（スピコンの形のメッシュを登録した例）。灰色の棒がケーブル、青い板が機材の面、緑の棒が上。ドラッグで回せます。</p>
 <div class="table-wrap"><table>
 <thead><tr><th>欄</th><th>内容</th></tr></thead>
 <tbody>

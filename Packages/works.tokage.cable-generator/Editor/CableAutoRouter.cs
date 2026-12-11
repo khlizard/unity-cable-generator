@@ -506,8 +506,9 @@ namespace TokageWorks
         /// <summary>
         /// 端子を別の親へ移したあと、記録の端子パスの先頭 oldPrefix を newPrefix に置き換える。形は作り直さない。
         /// 置き換えた後のパスが見つからなければ警告を返す（記録は書き換える）。
+        /// exact が true なら、パスの全体が oldPrefix と同じ端だけを置き換える（つなぐ先の名前を変えたとき。「Port」が「Port (1)」に当たらないように）。
         /// </summary>
-        public static string RewritePaths(GameObject bakedCable, string oldPrefix, string newPrefix)
+        public static string RewritePaths(GameObject bakedCable, string oldPrefix, string newPrefix, bool exact = false)
         {
             string label = bakedCable != null ? bakedCable.name : "(null)";
             CableData asset;
@@ -523,6 +524,7 @@ namespace TokageWorks
             string Replace(string path)
             {
                 if (string.IsNullOrEmpty(path) || !path.StartsWith(oldPrefix, StringComparison.Ordinal)) return path;
+                if (exact && path.Length != oldPrefix.Length) return path;
                 changed = true;
                 return newPrefix + path.Substring(oldPrefix.Length);
             }

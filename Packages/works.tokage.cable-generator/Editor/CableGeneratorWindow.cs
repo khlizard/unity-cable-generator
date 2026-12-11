@@ -75,7 +75,7 @@ namespace TokageWorks
         private const string SHAPE_RESET_NOTICE = "設定が変わったので、なじませる前の形に戻しました。もう一度「重力でなじませる」を押してください";
         private bool hidEditingObject;
 
-        [MenuItem(MENU_PATH)]
+        [MenuItem(MENU_PATH, false, 100)]
         public static void Open()
         {
             var window = GetWindow<CableGeneratorWindow>();
@@ -193,6 +193,8 @@ namespace TokageWorks
         private void OnSceneGUI(SceneView view)
         {
             if (working == null || stage == Stage.Idle) return;
+            // カスタマイズのウィンドウで差し込み口を置いているあいだは、同じクリックで端や点を置かない
+            if (CableCustomizeWindow.IsPlacing) return;
             handles.startLocked = startTerminal != null;
             handles.endLocked = endTerminal != null;
             handles.startTerminal = holdStart ? null : startTerminal;

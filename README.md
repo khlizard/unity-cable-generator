@@ -42,6 +42,8 @@ VRC Light Volumes や Mochie のシェーダーが入っていれば、それら
 
 ケーブルと端子の色（黒・白・グレー・赤・青・黄・緑）、ヘッドホンのようならせん状のカール、3 本を平たく並べて両端で黄・白・赤の端子に分けた AV ケーブル、根元で曲がった L 字のプラグ（DC・ミニプラグ）も選べます。ケーブルが机や機材を突き抜けていると、ウィンドウと Scene ビューに印が出ます。
 
+自分の機材に差し込み口（つなぐ先）を作るときと、自分のメッシュを端子として登録するときは、別のウィンドウ `Tools > TokageWorks > Ports and Custom Connectors` を使います。ケーブルを作るだけなら、開かなくてかまいません。
+
 くわしい説明は [マニュアル](Packages/works.tokage.cable-generator/Manual/CableGenerator_Manual.md) にあります。
 
 ### 同梱の小物

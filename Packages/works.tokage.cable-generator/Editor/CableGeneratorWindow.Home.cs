@@ -197,6 +197,21 @@ namespace TokageWorks
             }
         }
 
+        /// <summary>自分で用意するもの（差し込み口、登録した端子）のウィンドウを開く行。ケーブルを作るのに要るものではないので、小さく置く</summary>
+        private void DrawCustomizeLink()
+        {
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                EditorGUILayout.PrefixLabel(new GUIContent("カスタマイズ", "自分の機材に差し込み口（つなぐ先）を作る、自分のメッシュを端子として登録する。別のウィンドウで行う"));
+                if (GUILayout.Button(new GUIContent("差し込み口・登録した端子を作る", "カスタマイズのウィンドウを開く（Tools > TokageWorks > Ports and Custom Connectors）"), EditorStyles.miniButton))
+                {
+                    CableCustomizeWindow.Open();
+                    GUIUtility.ExitGUI();
+                }
+                CableGuiProbe.Mark("customize");
+            }
+        }
+
         private void DrawHome()
         {
             EditorGUILayout.Space(8f);
@@ -278,6 +293,7 @@ namespace TokageWorks
             EditorGUILayout.Space(4f);
             DrawMaterialKind();
             DrawProps();
+            DrawCustomizeLink();
 
             if (homeBackup != null)
             {

@@ -693,7 +693,12 @@ namespace TokageWorks
                     CableConnectorDefinition definition = s.CustomConnector(isStart);
                     if (definition == null)
                     {
-                        EditorGUILayout.HelpBox("端子の定義を入れてください。Project で右クリック > Create > TokageWorks > Cable Connector で作れます。入れるまでは端子なしになります。", MessageType.Info);
+                        EditorGUILayout.HelpBox("端子の定義を入れてください。入れるまでは端子なしになります。定義は、カスタマイズのウィンドウで作れます。", MessageType.Info);
+                        if (GUILayout.Button(new GUIContent("端子を登録する（カスタマイズを開く）", "Tools > TokageWorks > Ports and Custom Connectors の「登録した端子」を開く"), EditorStyles.miniButton))
+                        {
+                            CableCustomizeWindow.OpenConnectors();
+                            GUIUtility.ExitGUI();
+                        }
                     }
                     else if (!definition.IsUsable)
                     {
