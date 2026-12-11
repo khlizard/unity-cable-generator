@@ -89,7 +89,7 @@ Run the tests in the Test Runner (EditMode). From the command line:
 Unity.exe -batchmode -projectPath . -runTests -testPlatform EditMode -testResults results.xml
 ```
 
-The demo video is recorded with `pwsh tools/record-demo.ps1 -Cut 4` (`-All` for every cut), which operates Unity automatically while recording. It needs Windows and ffmpeg. The cuts are described in the [storyboard](docs/video/storyboard.md) (Japanese).
+The demo video is recorded with `pwsh tools/record-demo.ps1 -Cut 4` (`-All` for every cut), which operates Unity automatically while recording. It needs Windows and ffmpeg. The cuts are described in the [storyboard](docs/video/storyboard.md) (Japanese). The 1.1.0 video and promo images are made without screen recording: run `PromoShots.ShootAll` (stills) and `PromoShots.ShootVideo` (video frames) in batch mode, then assemble them with `booth_slides.py`, `sns_images.py` and `promo_video.py` in `tools/promo/` (steps are in the storyboard).
 
 Edit the manual in Markdown, then rebuild the HTML with `python tools/build-manual-html.py`. Figures that only the HTML has live in `tools/manual/figures.html` and go where the Markdown has `<!-- fig:name -->`. The Markdown conventions the build understands (parts with `<!-- part: … -->`, collapsible `<details>`, the "added in 1.1.0" badge with `<!-- new -->` at the end of a heading, and so on) are listed at the top of the script. The build warns about in-page links with no target. Window screenshots are cropped from UxProbe captures with `python tools/manual/shots.py <capture folder>`.
 

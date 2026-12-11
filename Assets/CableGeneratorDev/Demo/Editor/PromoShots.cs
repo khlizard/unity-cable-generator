@@ -1,0 +1,563 @@
+#if UNITY_EDITOR
+using System.Collections.Generic;
+using System.IO;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace TokageWorks
+{
+    /// <summary>
+    /// 告知用の画像（Booth・SNS）を撮る。バッチモードで呼ぶ。開いているシーンは使わず、空のシーンに場面を作って撮る。
+    /// <code>PROMO_SHOT_DIR=出力フォルダ Unity.exe -batchmode -quit -projectPath . -executeMethod TokageWorks.PromoShots.ShootAll</code>
+    /// このプロジェクトを Unity で開いているときは、写しのフォルダで回す。
+    /// 撮るもの：留めて這わせる（床と壁）、ケーブルの上に乗る、色・カール・3 本並び・L字。それぞれ 16:9 と正方形。
+    /// </summary>
+    public static class PromoShots
+    {
+        private const string TEMP_FOLDER = "Assets/__PromoShotsTemp";
+        private static readonly List<Object> temp = new List<Object>();
+        private static string outDir;
+
+        public static void ShootAll()
+        {
+            outDir = System.Environment.GetEnvironmentVariable("PROMO_SHOT_DIR");
+            if (string.IsNullOrEmpty(outDir)) { Debug.LogError("PROMO PROMO_SHOT_DIR が決まっていません"); return; }
+            Directory.CreateDirectory(outDir);
+            try
+            {
+                Fasten();
+                Stack();
+                Variety();
+            }
+            finally
+            {
+                foreach (Object o in temp) if (o != null) Object.DestroyImmediate(o);
+                temp.Clear();
+                AssetDatabase.DeleteAsset(TEMP_FOLDER);
+            }
+        }
+
+        /// <summary>
+        /// 紹介動画の 3D のカットを、コマの連番（JPG、30 コマ/秒）で書き出す。画面も本物のカーソルも使わない。
+        /// <code>PROMO_SHOT_DIR=出力フォルダ Unity.exe -batchmode -quit -projectPath . -executeMethod TokageWorks.PromoShots.ShootVideo</code>
+        /// 出力は「出力フォルダ/video/カットの名前/f_00001.jpg」。動画にまとめるのは tools/promo/promo_video.py。
+        /// </summary>
+        public static void ShootVideo()
+        {
+            outDir = System.Environment.GetEnvironmentVariable("PROMO_SHOT_DIR");
+            if (string.IsNullOrEmpty(outDir)) { Debug.LogError("PROMO PROMO_SHOT_DIR が決まっていません"); return; }
+            try
+            {
+                VideoDesk();
+                VideoFasten();
+                VideoStack();
+                VideoVariety();
+            }
+            finally
+            {
+                EndFilm();
+                foreach (Object o in temp) if (o != null) Object.DestroyImmediate(o);
+                temp.Clear();
+                AssetDatabase.DeleteAsset(TEMP_FOLDER);
+            }
+        }
+
+        // ---------- 動画のカット ----------
+
+        /// <summary>机の上の機材を 2 か所クリックして、ケーブルが重力でなじむ。続けて、床の電源タップから机の上へ</summary>
+        private static void VideoDesk()
+        {
+            EditorSceneManager.OpenScene("Assets/CableGeneratorDev/Demo/CableDemo.unity", OpenSceneMode.Single);
+            Physics.SyncTransforms();
+            QualitySettings.shadowDistance = 12f;
+            QualitySettings.shadows = ShadowQuality.All;
+            BeginFilm("desk");
+            var playerOut = new Vector3(0.46f, 0.805f, 0.13f);
+            var mixerIn = new Vector3(-0.44f, 0.795f, 0.13f);
+            var mixerPower = new Vector3(-0.26f, 0.785f, 0.13f);
+            var strip = new Vector3(0.34f, 0.04f, 0.95f);
+            Pose from = Orbit(new Vector3(0.0f, 0.74f, 0.12f), 22f, 188f, 1.75f);
+            Pose to = Orbit(new Vector3(0.0f, 0.72f, 0.14f), 26f, 196f, 1.55f);
+
+            Hold(from, from, 14);
+            GameObject a = Marker(playerOut, new Color(0.2f, 0.9f, 0.3f));
+            Hold(from, from, 12);
+            GameObject b = Marker(mixerIn, new Color(0.95f, 0.25f, 0.2f));
+            Hold(from, from, 8);
+            CableData rca = New("RCA ケーブル（両端に端子）", CableColor.Black, playerOut, mixerIn, 7, 0.2f);
+            Direction(rca, true, Vector3.forward);
+            Direction(rca, false, Vector3.forward);
+            Settle(rca, "DeskRca", from, to, 16, 96, 5);
+            Object.DestroyImmediate(a);
+            Object.DestroyImmediate(b);
+
+            // 床の電源タップから、机の上の機材へ（段差をまたぐ）
+            Pose wide = Orbit(new Vector3(0.05f, 0.45f, 0.45f), 24f, 200f, 2.35f);
+            Hold(to, wide, 24);
+            a = Marker(strip, new Color(0.2f, 0.9f, 0.3f));
+            Hold(wide, wide, 10);
+            b = Marker(mixerPower, new Color(0.95f, 0.25f, 0.2f));
+            Hold(wide, wide, 8);
+            CableData power = New("機材の電源ケーブル", CableColor.Black, strip, mixerPower, 12, 0.2f);
+            Direction(power, true, Vector3.up);
+            Direction(power, false, Vector3.forward);
+            Pose wideEnd = Orbit(new Vector3(0.05f, 0.45f, 0.45f), 26f, 190f, 2.2f);
+            Settle(power, "DeskPower", wide, wideEnd, 12, 100, 6);
+            Object.DestroyImmediate(a);
+            Object.DestroyImmediate(b);
+            Hold(wideEnd, wideEnd, 16);
+        }
+
+        /// <summary>床はテープ、壁はクリップで留めたケーブルを、カメラが追う</summary>
+        private static void VideoFasten()
+        {
+            Stage(new Color(0.20f, 0.20f, 0.21f), new Color(0.13f, 0.13f, 0.14f));
+            Light(new Vector3(-1.6f, 2.5f, 2.8f), new Vector3(0.2f, 0.15f, 0.5f), 6.0f);
+            BeginFilm("fasten");
+            Pose p0 = new Pose(new Vector3(1.30f, 0.34f, 1.15f), new Vector3(0.55f, 0.12f, 0.3f), 42f);
+            Pose p1 = new Pose(new Vector3(0.45f, 0.44f, 1.40f), new Vector3(0.1f, 0.2f, 0.2f), 46f);
+            Pose p2 = new Pose(new Vector3(-0.08f, 0.44f, 1.60f), new Vector3(-0.08f, 0.14f, 0.5f), 50f);
+            Hold(p0, p0, 4);
+
+            // 床：テープを 1 つずつ足していく見せ方にはせず、できた形をなじませる所を見せる
+            CableData floor = New("電源ケーブル（太・硬い）", CableColor.Black, new Vector3(1.9f, 0.006f, 0.45f), new Vector3(-0.66f, 0.006f, 1.7f), 5, 0.05f);
+            floor.settings.fastenTapeColor = CableFastenerColor.Silver;
+            floor.settings.fastenTapeWidth = 0.06f;
+            for (int i = 0; i <= 5; i++) Pin(floor, new Vector3(1.47f - i * 0.45f, 0f, 0.34f), Vector3.up, CableFastenerType.Tape);
+            CableFasten.SplitCorner(floor.controlPoints, floor.controlPoints.Count - 2, new Vector3(-0.78f, 0f, 1.3f), Vector3.up, floor.settings);
+            Pin(floor, new Vector3(-0.78f, 0f, 0.82f), Vector3.up, CableFastenerType.Tape);
+            Pin(floor, new Vector3(-0.78f, 0f, 1.3f), Vector3.up, CableFastenerType.Tape);
+            Settle(floor, "FilmFloor", p0, p1, 10, 50, 8);
+
+            CableData wall = New("電源ケーブル（標準）", CableColor.White, new Vector3(-1.75f, 0.004f, 0.25f), new Vector3(1.75f, 0.004f, 0.3f), 3, 0.1f);
+            for (int i = 0; i <= 6; i++) Pin(wall, new Vector3(-1.2f + i * 0.4f, 0.60f, 0f), Vector3.forward, CableFastenerType.Clip);
+            Settle(wall, "FilmWall", p1, p2, 10, 70, 8);
+            Hold(p2, p2, 20);
+        }
+
+        /// <summary>あとから引いたケーブルが、先のケーブルの上に乗る</summary>
+        private static void VideoStack()
+        {
+            Stage(new Color(0.20f, 0.20f, 0.21f), new Color(0.13f, 0.13f, 0.14f));
+            Light(new Vector3(-1.6f, 1.5f, 2.2f), new Vector3(0.05f, 0f, 0.8f), 4.6f);
+            Build(New("電源ケーブル（太・硬い）", CableColor.Black, new Vector3(-0.9f, 0.006f, 0.75f), new Vector3(0.9f, 0.006f, 0.85f), 2, 0.04f), "FilmStackA");
+            Build(New("LAN ケーブル", CableColor.Gray, new Vector3(-0.9f, 0.004f, 1.0f), new Vector3(0.9f, 0.004f, 0.62f), 4, 0.04f), "FilmStackB");
+            BeginFilm("stack");
+            Pose p0 = new Pose(new Vector3(0.05f, 0.40f, 1.85f), new Vector3(0.05f, 0.0f, 0.8f), 38f);
+            Pose p1 = new Pose(new Vector3(0.30f, 0.22f, 1.40f), new Vector3(0.15f, 0.0f, 0.8f), 36f);
+            Pose p2 = new Pose(new Vector3(0.42f, 0.14f, 1.14f), new Vector3(0.18f, 0.01f, 0.8f), 34f);
+            Hold(p0, p0, 12);
+            Settle(New("RCA ケーブル（両端に端子）", CableColor.Red, new Vector3(-0.25f, 0.004f, 0.35f), new Vector3(-0.05f, 0.004f, 1.35f), 6, 0.06f), "FilmStackC", p0, Mix(p0, p1, 0.5f), 8, 40, 8);
+            Settle(New("XLR ケーブル", CableColor.Blue, new Vector3(0.15f, 0.005f, 0.35f), new Vector3(0.4f, 0.005f, 1.35f), 8, 0.06f), "FilmStackD", Mix(p0, p1, 0.5f), p1, 8, 40, 8);
+            Settle(New("HDMI ケーブル", CableColor.White, new Vector3(0.6f, 0.005f, 0.4f), new Vector3(-0.45f, 0.005f, 1.3f), 9, 0.05f), "FilmStackE", p1, p2, 8, 44, 8);
+            Hold(p2, p2, 24);
+        }
+
+        /// <summary>7 色と、カール・3 本並び・L字を、横へ流して見せる</summary>
+        private static void VideoVariety()
+        {
+            Variety(false);
+            BeginFilm("variety");
+            Pose p0 = new Pose(new Vector3(0.55f, 0.36f, 1.75f), new Vector3(0.50f, 0.0f, 0.9f), 38f);
+            Pose p1 = new Pose(new Vector3(-0.55f, 0.36f, 1.75f), new Vector3(-0.50f, 0.0f, 0.9f), 38f);
+            Hold(p0, p0, 10);
+            Hold(p0, p1, 80);
+            Hold(p1, p1, 14);
+        }
+
+        // ---------- 動画の部品 ----------
+
+        private struct Pose
+        {
+            public Vector3 from;
+            public Vector3 lookAt;
+            public float fov;
+            public Pose(Vector3 from, Vector3 lookAt, float fov) { this.from = from; this.lookAt = lookAt; this.fov = fov; }
+        }
+
+        /// <summary>Scene ビューと同じ決め方の視点（注視点、見下ろす角度、向き、注視点からの距離）</summary>
+        private static Pose Orbit(Vector3 pivot, float pitch, float yaw, float distance)
+        {
+            Vector3 forward = Quaternion.Euler(pitch, yaw, 0f) * Vector3.forward;
+            return new Pose(pivot - forward * distance, pivot, 40f);
+        }
+
+        private static Pose Mix(Pose a, Pose b, float t)
+        {
+            t = t * t * (3f - 2f * t);
+            return new Pose(Vector3.Lerp(a.from, b.from, t), Vector3.Lerp(a.lookAt, b.lookAt, t), Mathf.Lerp(a.fov, b.fov, t));
+        }
+
+        private static Camera filmCamera;
+        private static RenderTexture filmTarget;
+        private static Texture2D filmTexture;
+        private static string filmDir;
+        private static int filmFrame;
+        private const int FILM_W = 1920, FILM_H = 1080;
+
+        private static void BeginFilm(string cut)
+        {
+            EndFilm();
+            filmDir = Path.Combine(outDir, "video", cut);
+            if (Directory.Exists(filmDir)) Directory.Delete(filmDir, true);
+            Directory.CreateDirectory(filmDir);
+            filmFrame = 0;
+            var camObject = new GameObject("FilmCam");
+            filmCamera = camObject.AddComponent<Camera>();
+            filmCamera.nearClipPlane = 0.05f;
+            filmCamera.farClipPlane = 40f;
+            filmCamera.clearFlags = CameraClearFlags.SolidColor;
+            filmCamera.backgroundColor = new Color(0.05f, 0.05f, 0.055f);
+            filmCamera.allowHDR = false;
+            filmTarget = new RenderTexture(FILM_W, FILM_H, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 8 };
+            filmTexture = new Texture2D(FILM_W, FILM_H, TextureFormat.RGB24, false);
+            filmCamera.targetTexture = filmTarget;
+        }
+
+        private static void EndFilm()
+        {
+            if (filmCamera != null) { filmCamera.targetTexture = null; Object.DestroyImmediate(filmCamera.gameObject); }
+            if (filmTarget != null) { filmTarget.Release(); Object.DestroyImmediate(filmTarget); }
+            if (filmTexture != null) Object.DestroyImmediate(filmTexture);
+            filmCamera = null;
+            filmTarget = null;
+            filmTexture = null;
+            if (filmDir != null) Debug.Log("PROMO filmed " + filmDir + " frames=" + filmFrame);
+            filmDir = null;
+        }
+
+        private static void Frame(Pose pose)
+        {
+            filmCamera.transform.position = pose.from;
+            filmCamera.transform.LookAt(pose.lookAt);
+            filmCamera.fieldOfView = pose.fov;
+            filmCamera.Render();
+            RenderTexture.active = filmTarget;
+            filmTexture.ReadPixels(new Rect(0, 0, FILM_W, FILM_H), 0, 0);
+            filmTexture.Apply();
+            RenderTexture.active = null;
+            filmFrame++;
+            File.WriteAllBytes(Path.Combine(filmDir, $"f_{filmFrame:00000}.jpg"), filmTexture.EncodeToJPG(93));
+        }
+
+        /// <summary>frames コマのあいだ、視点を a から b へ動かす</summary>
+        private static void Hold(Pose a, Pose b, int frames)
+        {
+            for (int i = 0; i < frames; i++) Frame(Mix(a, b, frames > 1 ? i / (float)(frames - 1) : 1f));
+        }
+
+        /// <summary>クリックした所の印（光る小さな球）</summary>
+        private static GameObject Marker(Vector3 position, Color color)
+        {
+            GameObject go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            Object.DestroyImmediate(go.GetComponent<Collider>());
+            go.transform.position = position;
+            go.transform.localScale = Vector3.one * 0.03f;
+            var m = new Material(Shader.Find("Standard"));
+            temp.Add(m);
+            m.color = color;
+            m.EnableKeyword("_EMISSION");
+            m.SetColor("_EmissionColor", color * 1.6f);
+            go.GetComponent<MeshRenderer>().sharedMaterial = m;
+            return go;
+        }
+
+        /// <summary>
+        /// ケーブルを置いてなじませる所を撮る。はじめの形を show コマ見せ、そのあと 1 コマにつき stepsPerFrame 歩ずつ進める。
+        /// settle コマで止まらなければ、残りは一気に解く。撮り終えたら保存する（あとのケーブルの相手になる）。
+        /// </summary>
+        private static void Settle(CableData data, string name, Pose a, Pose b, int show, int settle, int stepsPerFrame)
+        {
+            if (data.autoLength) data.ApplyAutoLength();
+            string message;
+            if (!CablePipeline.Generate(data, out message)) { Debug.LogError("PROMO generate " + name + ": " + message); return; }
+            var go = new GameObject(name + "_live");
+            var filter = go.AddComponent<MeshFilter>();
+            var renderer = go.AddComponent<MeshRenderer>();
+            CableMeshStats stats;
+            Mesh mesh = CablePipeline.BuildMesh(data, null, false, out stats);
+            temp.Add(mesh);
+            filter.sharedMesh = mesh;
+            renderer.sharedMaterials = CablePipeline.GetMaterials(data, mesh);
+            int total = show + settle;
+            for (int i = 0; i < show; i++) Frame(Mix(a, b, i / (float)(total - 1)));
+            CableSimulationSolver solver = CablePipeline.CreateSolver(data);
+            try
+            {
+                for (int i = 0; i < settle; i++)
+                {
+                    for (int k = 0; k < stepsPerFrame && solver != null && !solver.Finished; k++) solver.Step();
+                    if (solver != null)
+                    {
+                        data.positions = (Vector3[])solver.Pos.Clone();
+                        mesh = CablePipeline.BuildMesh(data, mesh, false, out stats);
+                        filter.sharedMesh = mesh;
+                    }
+                    Frame(Mix(a, b, (show + i) / (float)(total - 1)));
+                }
+                if (solver != null)
+                {
+                    int left = 0;
+                    while (!solver.Finished && solver.StepCount < data.settings.maxSteps) { solver.Step(); left++; }
+                    data.positions = (Vector3[])solver.Pos.Clone();
+                    Debug.Log($"PROMO settle {name}: steps={solver.StepCount} afterFilm={left}");
+                }
+            }
+            finally
+            {
+                if (solver != null) solver.Dispose();
+            }
+            Object.DestroyImmediate(go);
+            CableData asset;
+            if (CableAssetBaker.BakeNew(data, TEMP_FOLDER, name, out asset) == null) Debug.LogError("PROMO bake " + name);
+        }
+
+        // ---------- 場面 ----------
+
+        /// <summary>床はテープ、壁はクリップで留めて這わせる。手前に新しい端子の端を並べる</summary>
+        private static void Fasten()
+        {
+            Stage(new Color(0.20f, 0.20f, 0.21f), new Color(0.13f, 0.13f, 0.14f));
+
+            CableData wall = New("電源ケーブル（標準）", CableColor.White, new Vector3(-1.75f, 0.004f, 0.25f), new Vector3(1.75f, 0.004f, 0.3f), 3, 0.1f);
+            for (int i = 0; i <= 6; i++) Pin(wall, new Vector3(-1.2f + i * 0.4f, 0.60f, 0f), Vector3.forward, CableFastenerType.Clip);
+            Build(wall, "FastenWall");
+
+            CableData floor = New("電源ケーブル（太・硬い）", CableColor.Black, new Vector3(1.9f, 0.006f, 0.45f), new Vector3(-0.66f, 0.006f, 1.7f), 5, 0.05f);
+            floor.settings.fastenTapeColor = CableFastenerColor.Silver;
+            floor.settings.fastenTapeWidth = 0.06f;
+            for (int i = 0; i <= 5; i++) Pin(floor, new Vector3(1.47f - i * 0.45f, 0f, 0.34f), Vector3.up, CableFastenerType.Tape);
+            CableFasten.SplitCorner(floor.controlPoints, floor.controlPoints.Count - 2, new Vector3(-0.78f, 0f, 1.3f), Vector3.up, floor.settings);
+            Pin(floor, new Vector3(-0.78f, 0f, 0.82f), Vector3.up, CableFastenerType.Tape);
+            Pin(floor, new Vector3(-0.78f, 0f, 1.3f), Vector3.up, CableFastenerType.Tape);
+            Build(floor, "FastenFloor");
+
+            CableData curl = New("ギターのカールシールド", CableColor.Red, new Vector3(0.70f, 0.014f, 0.50f), new Vector3(0.38f, 0.014f, 1.00f), 11, 0.2f);
+            Direction(curl, false, new Vector3(0.1f, 0f, -1f));
+            Build(curl, "FastenCurl");
+
+            string[] presets = { "AV ケーブル（3 色の RCA）", "HDMI ケーブル", "LAN ケーブル", "USB Type-C ケーブル", "DMX ケーブル", "VGA ケーブル" };
+            CableColor[] colors = { CableColor.Black, CableColor.Black, CableColor.Gray, CableColor.White, CableColor.Black, CableColor.Gray };
+            for (int i = 0; i < presets.Length; i++)
+            {
+                float x = 0.24f - i * 0.15f;
+                CableData c = New(presets[i], colors[i], new Vector3(x * 0.7f + 0.02f, 0.012f, 0.52f + (i % 2) * 0.04f), new Vector3(x, 0.012f, 1.03f - (i % 2) * 0.03f), 31 + i, 0.05f);
+                Direction(c, false, new Vector3(0f, 0f, -1f));
+                Direction(c, true, new Vector3(0f, 0f, 1f));
+                Build(c, "FastenNew" + i);
+            }
+
+            Light(new Vector3(-2.2f, 2.3f, 2.4f), new Vector3(0.1f, 0.15f, 0.55f), 5.2f);
+            Shot("promo_fasten_wide.png", 1920, 1080, new Vector3(-0.08f, 0.44f, 1.66f), new Vector3(-0.08f, 0.13f, 0.5f), 50f);
+            Shot("promo_fasten_square.png", 1080, 1080, new Vector3(0.55f, 0.62f, 1.75f), new Vector3(0.25f, 0.2f, 0.3f), 46f);
+            // 壁のクリップと床のテープに寄る
+            Shot("promo_fasten_close.png", 1920, 1080, new Vector3(1.55f, 0.36f, 1.05f), new Vector3(0.75f, 0.2f, 0.15f), 40f);
+        }
+
+        /// <summary>あとから作ったケーブルが、先のケーブルの上に乗る</summary>
+        private static void Stack()
+        {
+            Stage(new Color(0.20f, 0.20f, 0.21f), new Color(0.13f, 0.13f, 0.14f));
+
+            // 先に引く 2 本（太い電源と、灰色の LAN）。床に寝かせる
+            CableData a = New("電源ケーブル（太・硬い）", CableColor.Black, new Vector3(-0.9f, 0.006f, 0.75f), new Vector3(0.9f, 0.006f, 0.85f), 2, 0.04f);
+            Build(a, "StackA");
+            CableData b = New("LAN ケーブル", CableColor.Gray, new Vector3(-0.9f, 0.004f, 1.0f), new Vector3(0.9f, 0.004f, 0.62f), 4, 0.04f);
+            Build(b, "StackB");
+            // あとから、またいで引く 3 本
+            CableData c = New("RCA ケーブル（両端に端子）", CableColor.Red, new Vector3(-0.25f, 0.004f, 0.35f), new Vector3(-0.05f, 0.004f, 1.35f), 6, 0.06f);
+            Build(c, "StackC");
+            CableData d = New("XLR ケーブル", CableColor.Blue, new Vector3(0.15f, 0.005f, 0.35f), new Vector3(0.4f, 0.005f, 1.35f), 8, 0.06f);
+            Build(d, "StackD");
+            CableData e = New("HDMI ケーブル", CableColor.White, new Vector3(0.6f, 0.005f, 0.4f), new Vector3(-0.45f, 0.005f, 1.3f), 9, 0.05f);
+            Build(e, "StackE");
+
+            Light(new Vector3(-1.6f, 1.5f, 2.2f), new Vector3(0.05f, 0f, 0.8f), 4.6f);
+            Shot("promo_stack_wide.png", 1920, 1080, new Vector3(0.05f, 0.34f, 1.75f), new Vector3(0.05f, 0.0f, 0.8f), 40f);
+            Shot("promo_stack_square.png", 1080, 1080, new Vector3(0.15f, 0.30f, 1.55f), new Vector3(0.12f, 0.0f, 0.8f), 40f);
+            // 交わる所に寄る
+            Shot("promo_stack_close.png", 1920, 1080, new Vector3(0.42f, 0.13f, 1.12f), new Vector3(0.18f, 0.01f, 0.8f), 34f);
+        }
+
+        /// <summary>7 色と、カール・3 本並び・L字</summary>
+        private static void Variety() { Variety(true); }
+
+        private static void Variety(bool shoot)
+        {
+            Stage(new Color(0.20f, 0.20f, 0.21f), new Color(0.13f, 0.13f, 0.14f));
+
+            CableColor[] colors = { CableColor.White, CableColor.Gray, CableColor.Red, CableColor.Blue, CableColor.Yellow, CableColor.Green, CableColor.Black };
+            for (int i = 0; i < colors.Length; i++)
+            {
+                // 並べて見せるので、たるみは小さくして重ならないようにする
+                float x = -0.86f + i * 0.12f;
+                CableData c = New("フォーンケーブル", colors[i], new Vector3(x, 0.006f, 0.45f), new Vector3(x + 0.01f, 0.006f, 1.2f), 20 + i, 0.012f);
+                // まっすぐ並べる：長さを両端の距離より少しだけ長くし、蛇行させない
+                c.autoLength = false;
+                c.settings.cableLength = 0.75f * 1.03f;
+                c.settings.meanderStrength = 0f;
+                Build(c, "Color" + i);
+            }
+            CableData coil = New("ヘッドホンのカールコード", CableColor.Black, new Vector3(0.04f, 0.006f, 0.5f), new Vector3(0.08f, 0.006f, 1.2f), 41, 0.2f);
+            Direction(coil, false, new Vector3(0f, 0f, -1f));
+            Build(coil, "Coil");
+            CableData guitar = New("ギターのカールシールド", CableColor.Red, new Vector3(0.27f, 0.014f, 0.5f), new Vector3(0.30f, 0.014f, 1.2f), 43, 0.2f);
+            Direction(guitar, false, new Vector3(0f, 0f, -1f));
+            Build(guitar, "Guitar");
+            CableData av = New("AV ケーブル（3 色の RCA）", CableColor.Black, new Vector3(0.52f, 0.012f, 0.5f), new Vector3(0.53f, 0.012f, 1.2f), 45, 0.05f);
+            Direction(av, false, new Vector3(0f, 0f, -1f));
+            Direction(av, true, new Vector3(0f, 0f, 1f));
+            Build(av, "Av");
+            CableData dc = New("AC アダプターのコード（DC プラグ L字）", CableColor.Black, new Vector3(0.74f, 0.006f, 0.5f), new Vector3(0.75f, 0.006f, 1.2f), 47, 0.05f);
+            Direction(dc, false, new Vector3(0f, 0f, -1f));
+            Build(dc, "DcL");
+
+            Light(new Vector3(-2.0f, 2.2f, 2.6f), new Vector3(0f, 0f, 0.8f), 5.0f);
+            if (!shoot) return;
+            Shot("promo_variety_wide.png", 1920, 1080, new Vector3(-0.05f, 0.62f, 2.0f), new Vector3(-0.05f, 0.0f, 0.88f), 44f);
+            Shot("promo_variety_square.png", 1080, 1080, new Vector3(0.40f, 0.5f, 1.85f), new Vector3(0.40f, 0.0f, 0.95f), 38f);
+            Shot("promo_colors_square.png", 1080, 1080, new Vector3(-0.50f, 0.5f, 1.85f), new Vector3(-0.50f, 0.0f, 0.95f), 38f);
+        }
+
+        // ---------- 部品 ----------
+
+        private static void Stage(Color floor, Color wall)
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            Box("Floor", new Vector3(0f, -0.5f, 1f), new Vector3(8f, 1f, 6f), floor, 0.42f);
+            Box("Wall", new Vector3(0f, 1.5f, -0.5f), new Vector3(8f, 3f, 1f), wall, 0.12f);
+            Physics.SyncTransforms();
+
+            // 金属に映る、暗めの空
+            var sky = new Cubemap(16, TextureFormat.RGBA32, false);
+            temp.Add(sky);
+            foreach (CubemapFace face in new[] { CubemapFace.PositiveX, CubemapFace.NegativeX, CubemapFace.PositiveY, CubemapFace.NegativeY, CubemapFace.PositiveZ, CubemapFace.NegativeZ })
+            {
+                Color col = face == CubemapFace.PositiveY ? new Color(0.75f, 0.76f, 0.80f) : face == CubemapFace.NegativeY ? new Color(0.08f, 0.08f, 0.09f) : face == CubemapFace.NegativeX ? new Color(0.50f, 0.51f, 0.54f) : new Color(0.16f, 0.16f, 0.18f);
+                var px = new Color[16 * 16];
+                for (int k = 0; k < px.Length; k++) px[k] = col;
+                sky.SetPixels(px, face);
+            }
+            sky.Apply();
+            RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
+            RenderSettings.customReflection = sky;
+            RenderSettings.reflectionIntensity = 0.55f;
+            RenderSettings.ambientMode = AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.085f, 0.09f, 0.10f);
+            QualitySettings.shadowDistance = 10f;
+            QualitySettings.shadowResolution = ShadowResolution.VeryHigh;
+            QualitySettings.shadows = ShadowQuality.All;
+            QualitySettings.pixelLightCount = 4;
+        }
+
+        private static void Light(Vector3 from, Vector3 lookAt, float intensity)
+        {
+            var lightObject = new GameObject("Key");
+            lightObject.transform.position = from;
+            lightObject.transform.LookAt(lookAt);
+            var light = lightObject.AddComponent<Light>();
+            light.type = LightType.Spot;
+            light.range = 12f;
+            light.spotAngle = 46f;
+            light.innerSpotAngle = 14f;
+            light.intensity = intensity;
+            light.color = new Color(1f, 0.975f, 0.94f);
+            light.shadows = LightShadows.Soft;
+            light.shadowStrength = 0.85f;
+            light.shadowBias = 0.01f;
+            light.shadowNormalBias = 0.1f;
+            light.shadowResolution = LightShadowResolution.VeryHigh;
+        }
+
+        private static GameObject Box(string name, Vector3 center, Vector3 size, Color color, float gloss)
+        {
+            GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = name;
+            go.transform.position = center;
+            go.transform.localScale = size;
+            var m = new Material(Shader.Find("Standard"));
+            temp.Add(m);
+            m.color = color;
+            m.SetFloat("_Glossiness", gloss);
+            go.GetComponent<MeshRenderer>().sharedMaterial = m;
+            return go;
+        }
+
+        private static CableData New(string preset, CableColor color, Vector3 start, Vector3 end, int seed, float slack)
+        {
+            var data = ScriptableObject.CreateInstance<CableData>();
+            temp.Add(data);
+            CablePresets.Find(preset).Apply(data.settings);
+            data.settings.color = color;
+            data.settings.seed = seed;
+            data.settings.environmentCollision = true;
+            data.settings.useFloorPlane = false;
+            data.EnsureEndpoints(start, end);
+            data.autoLength = true;
+            data.lengthSlack = slack;
+            return data;
+        }
+
+        private static void Pin(CableData data, Vector3 surfacePoint, Vector3 normal, CableFastenerType type)
+        {
+            data.controlPoints.Insert(data.controlPoints.Count - 1, new CableControlPoint
+            {
+                position = surfacePoint + normal * data.settings.Radius, pinned = true,
+                surfaceNormal = normal, surfacePoint = surfacePoint, fastener = type,
+            });
+        }
+
+        private static void Direction(CableData data, bool start, Vector3 dir)
+        {
+            CableControlPoint cp = data.controlPoints[start ? 0 : data.controlPoints.Count - 1];
+            cp.useDirection = true;
+            cp.direction = dir.normalized;
+        }
+
+        /// <summary>なじませて保存する（保存したケーブルだけが、あとのケーブルの相手になる）</summary>
+        private static void Build(CableData data, string name)
+        {
+            if (data.autoLength) data.ApplyAutoLength();
+            string message;
+            if (!CablePipeline.Generate(data, out message)) { Debug.LogError("PROMO generate " + name + ": " + message); return; }
+            CablePipeline.SimulateBlocking(data);
+            CableData asset;
+            GameObject go = CableAssetBaker.BakeNew(data, TEMP_FOLDER, name, out asset);
+            if (go == null) Debug.LogError("PROMO bake " + name);
+        }
+
+        private static void Shot(string file, int width, int height, Vector3 from, Vector3 lookAt, float fov)
+        {
+            var camObject = new GameObject("Cam");
+            var cam = camObject.AddComponent<Camera>();
+            cam.transform.position = from;
+            cam.transform.LookAt(lookAt);
+            cam.fieldOfView = fov;
+            cam.nearClipPlane = 0.05f;
+            cam.farClipPlane = 30f;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.05f, 0.05f, 0.055f);
+            cam.allowHDR = false;
+            var rt = new RenderTexture(width * 2, height * 2, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 8 };
+            cam.targetTexture = rt;
+            cam.Render();
+            var small = new RenderTexture(width, height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            Graphics.Blit(rt, small);
+            RenderTexture.active = small;
+            var tex = new Texture2D(width, height, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+            tex.Apply();
+            RenderTexture.active = null;
+            File.WriteAllBytes(Path.Combine(outDir, file), tex.EncodeToPNG());
+            cam.targetTexture = null;
+            Object.DestroyImmediate(camObject);
+            Object.DestroyImmediate(tex);
+            rt.Release();
+            small.Release();
+            Debug.Log("PROMO wrote " + file);
+        }
+    }
+}
+#endif
