@@ -474,7 +474,8 @@ namespace TokageWorks
                 float near = CableFasten.FixedLength(cps, i, s) * 1.5f;
                 if (Vector3.Distance(CableFasten.SurfacePoint(cps[i], s.Radius), surfacePoint) < near)
                 {
-                    ShowNotice("ほかの留める点に近すぎます。少し離してクリックしてください。");
+                    // 何 cm 離せばよいかも出す（「少し離して」だけでは、何度も置き直すことになる）
+                    ShowNotice($"ほかの留める点に近すぎます。{Mathf.CeilToInt(near * 100f)} cm 以上離してクリックしてください。");
                     return false;
                 }
             }

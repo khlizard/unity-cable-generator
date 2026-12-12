@@ -40,6 +40,7 @@ namespace TokageWorks
         // カスタマイズのウィンドウを使う課題では、ツールの窓が 2 つ並ぶ。画像の幅を 2000 画素未満に保つため、本体の窓を狭くする
         private const int MAIN_WIDTH_NARROW = 1000;
         private const int FIRST_CUSTOMIZE_TASK = 12;
+        private const int LAST_CUSTOMIZE_TASK = 14;
         // 窓を出す画面の左上（画素）。2 枚目のモニターに出すときは、Unity を起動する前に環境変数 UX_ORIGIN_X・UX_ORIGIN_Y で決める
         private static int OriginX => ReadInt("UX_ORIGIN_X");
         private static int OriginY => ReadInt("UX_ORIGIN_Y");
@@ -50,7 +51,7 @@ namespace TokageWorks
             return int.TryParse(Environment.GetEnvironmentVariable(variable), out value) ? value : 0;
         }
 
-        private static int MainWidth => task >= FIRST_CUSTOMIZE_TASK ? MAIN_WIDTH_NARROW : MAIN_WIDTH;
+        private static int MainWidth => task >= FIRST_CUSTOMIZE_TASK && task <= LAST_CUSTOMIZE_TASK ? MAIN_WIDTH_NARROW : MAIN_WIDTH;
 
         [Serializable]
         private class Command
@@ -897,6 +898,10 @@ namespace TokageWorks
                     BuildSampleConnector();
                     view.LookAtDirect(new Vector3(0.55f, 0.50f, 0.10f), Quaternion.Euler(24f, 200f, 0f), 1.55f);
                     break;
+                case 15:
+                    // 机の脚を伝って上がり、天板の出っ張りを回り込んで机の上へ：床の電源タップ、左手前の脚、机の上の機材が見える所から
+                    view.LookAtDirect(new Vector3(-0.35f, 0.42f, 0.50f), Quaternion.Euler(18f, 135f, 0f), 1.05f);
+                    break;
                 case 11:
                     // 壁に沿ってケーブルを這わせる：床と、奥の壁の広い所が見える所から
                     view.LookAtDirect(new Vector3(2.40f, 0.75f, -1.10f), Quaternion.Euler(18f, 190f, 0f), 1.90f);
@@ -1000,7 +1005,15 @@ namespace TokageWorks
                 if (cp.fastener == CableFastenerType.Clip) clips++;
                 if (Mathf.Abs(m.MultiplyVector(CableFasten.Normal(cp)).normalized.y) < 0.5f) onWall++;
             }
-            return total + "(wall=" + onWall + ",clip=" + clips + ")";
+            // 机に這わせる課題の判定用に、留めた位置と面の向きも並べる
+            var pins = new StringBuilder();
+            foreach (CableControlPoint cp in data.controlPoints)
+            {
+                if (!CableFasten.IsValid(cp)) continue;
+                pins.Append(" [" + (cp.fastener == CableFastenerType.Clip ? "clip " : "tape ") + m.MultiplyPoint3x4(cp.surfacePoint).ToString("F3") +
+                    " n=" + m.MultiplyVector(CableFasten.Normal(cp)).normalized.ToString("F1") + "]");
+            }
+            return total + "(wall=" + onWall + ",clip=" + clips + ")" + pins;
         }
 
         private static string Status()
