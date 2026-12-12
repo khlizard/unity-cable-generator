@@ -1224,6 +1224,10 @@ namespace TokageWorks
                             SceneView.RepaintAll();
                         }
                         CableGuiProbe.Mark("fastenrun:" + i);
+                        // どの面の区間かを、行でも分かるようにする（「区間 1」だけでは、脚か天板かが押すまで分からなかった）
+                        Vector3 faceNormal = cps[end].surfaceNormal;
+                        string face = faceNormal.sqrMagnitude < 1e-6f ? "" : faceNormal.y > 0.7f ? "上の面" : faceNormal.y < -0.7f ? "下の面" : "横の面";
+                        GUILayout.Label(new GUIContent(face, "この区間を留めた面の向き。上の面は床や天板の上、横の面は壁や机の脚、縁"), EditorStyles.miniLabel, GUILayout.Width(40f));
                         GUILayout.Label(new GUIContent($"{count} か所", "この区間の留める点の数。上の「数」か「間隔」で変える"), EditorStyles.miniLabel, GUILayout.Width(44f));
                         // まっすぐな区間は、長さを数字で直せる（マウスでは 2 m ちょうどに置きにくい）
                         float runLength = Vector3.Distance(cps[section.runStart].position, cps[end].position);

@@ -238,10 +238,26 @@ namespace TokageWorks
                         break;
                     }
                 }
+                // 面が変わる所では、まっすぐ並んでいても分ける（脚の面と天板の縁の面、縁の面と天板の上は、別の区間）
+                for (int k = section.start + 1; k <= section.end; k++)
+                {
+                    if (SameFace(cps[k - 1], cps[k])) continue;
+                    section.end = k - 1;
+                    break;
+                }
+                // 手前の角の点が別の面なら、長さはこの区間の中だけで測る
+                if (section.runStart < section.start && !SameFace(cps[section.runStart], cps[section.start])) section.runStart = section.start;
                 sections.Add(section);
                 i = section.end + 1;
             }
             return sections;
+        }
+
+        /// <summary>2 つの留める点が、同じ向きの面にあるか（面の向きが分からない点は、同じとみなす）</summary>
+        private static bool SameFace(CableControlPoint a, CableControlPoint b)
+        {
+            if (a.surfaceNormal.sqrMagnitude < 1e-6f || b.surfaceNormal.sqrMagnitude < 1e-6f) return true;
+            return Vector3.Angle(a.surfaceNormal, b.surfaceNormal) <= 30f;
         }
 
         /// <summary>留める点 index が入っている区間の番号（1 から）。留める点でなければ 0</summary>

@@ -881,6 +881,35 @@ namespace TokageWorks
             }
         }
 
+        // 面が変わる所では、点が 2 つだけでも別の区間になる（脚の面 → 天板の縁の面 → 天板の上）
+        [Test]
+        public void Fasten_Sections_SplitWhereTheFaceChanges()
+        {
+            CableData data = CreateData(new Vector3(-1f, 0f, 0.5f), new Vector3(0.5f, 0.8f, 0f), 3);
+            try
+            {
+                AddFastener(data, new Vector3(0f, 0.1f, 0.3f), Vector3.left);
+                AddFastener(data, new Vector3(0f, 0.6f, 0.3f), Vector3.left);
+                AddFastener(data, new Vector3(-0.05f, 0.72f, 0.3f), Vector3.left);
+                AddFastener(data, new Vector3(0.1f, 0.74f, 0.3f), Vector3.up);
+                float r = data.settings.Radius;
+                // 3 つめは天板の縁の面（脚と同じ向き）なので脚と同じ区間、4 つめは天板の上で別の区間
+                List<CableFasten.Section> sections = CableFasten.Sections(data.controlPoints, r);
+                Assert.AreEqual(1, CableFasten.SectionNumber(data.controlPoints, 1, r));
+                Assert.AreNotEqual(CableFasten.SectionNumber(data.controlPoints, 3, r), CableFasten.SectionNumber(data.controlPoints, 4, r), "縁の面と天板の上は、別の区間");
+                // 縁の面が脚と違う向き（手前の縁）のときは、3 つとも別の区間
+                data.controlPoints[3].surfaceNormal = Vector3.forward;
+                data.controlPoints.RemoveAt(2);
+                sections = CableFasten.Sections(data.controlPoints, r);
+                Assert.AreEqual(3, sections.Count, "脚・縁・天板の上で 3 区間");
+                foreach (CableFasten.Section section in sections) Assert.AreEqual(1, section.Count);
+            }
+            finally
+            {
+                Object.DestroyImmediate(data);
+            }
+        }
+
         // 机の脚に留めてから天板の上に留める：天板は脚より外へ出ているので、2 点をそのままつなぐと天板の中を通る。縁の外を回る
         [Test]
         public void Fasten_FromDeskLegToDeskTop_GoesAroundTheEdge_NotThroughTheTop()

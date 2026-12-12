@@ -49,7 +49,7 @@ Other buttons you will use often:
 | 離れているケーブルを合わせ直す | Re-fit cables whose equipment has been moved |
 | 床や壁に這わせる / テープで留める・クリップで留める | Run straight along a floor or wall: click where the run starts, turns and ends. The cable is fastened there with tape or clips (also every 50 cm in between) and sags only slightly between them |
 | 棒に巻きつける / 棒を 2 か所クリックして追加 | Wrap around a pole: click the pole twice (where the wrap starts and ends) |
-| 区間 1, 区間 2, … | Rows for fastened points in the simple view: one row per straight run on one surface, with its count, a length field and × (remove that run) |
+| 区間 1, 区間 2, … | Rows for fastened points in the simple view: one row per straight run on one surface, with the surface direction (上の面 = top, 横の面 = side), its count, a length field and × (remove that run) |
 | …にケーブル用の Collider を付ける | Shown when a click or the cable passes through an object without a collider: adds an EditorOnly "Cable Collider" child so cables can rest on it. Manage them in the "ケーブル用の Collider" tab of `Tools > TokageWorks > Ports and Custom Connectors` |
 | ほかのケーブルと束ねる / Scene でケーブルをクリック | Fasten beside a saved cable that is fastened with tape or clips: click that cable, and this cable gets the same fastened points shifted sideways by the cable widths (for running several cables together down a desk leg or around an edge) |
 | 色 | Color of the cable and plug bodies: black, white, gray, red, blue, yellow, green |
