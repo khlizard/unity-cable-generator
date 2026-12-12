@@ -104,6 +104,7 @@ def headline_square():
 
 feature("fasten", shots + "/promo_fasten_close.png", "床や机に留めて這わせる", "テープやクリップで留めた所は動かず まっすぐ通せます", FASTEN_CROP)
 feature("fasten_desk", shots + "/promo_desk_close.png", "机の縁を回り込んで床へ下ろせます", "天板の出っ張りをよけて 脚づたいにクリップで留められます")
+feature("bundle", shots + "/promo_bundle_close.png", "何本かを束ねて這わせられます", "留めたケーブルの横に並べて テープやクリップは束をまたぐ1つになります")
 feature("stack", shots + "/promo_stack_close.png", "あとから引いたケーブルが上に乗る", "先に作ったケーブルを突き抜けずに またいで通ります")
 feature("variety", shots + "/promo_variety_wide.png", "色もカールコードも選べます", "7色のケーブルと カール・3本並び・L字のプラグ", (0, 100, 1920, 1080))
 headline_wide()

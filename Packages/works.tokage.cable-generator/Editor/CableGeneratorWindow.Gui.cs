@@ -324,12 +324,19 @@ namespace TokageWorks
                             fastened += Vector3.Distance(working.controlPoints[i].position, working.controlPoints[i + 1].position);
                         }
                     }
+                    // 留めた点と点の間で足した長さ（面をまたぐ曲がりと「留めた間の余り」）は、たるみと分けて出す。
+                    // まとめて「たるみ」と出すと、たるみ (%) を下げても数字が減らず、何の値か分からなくなる
+                    // 残り（端子をまっすぐ出すのに要る長さなど）は、今までどおり「たるみ」に入れる
+                    float byFasten = Mathf.Min(added, CableShapeInitializer.FastenExtraLength(working.settings, working.controlPoints));
+                    float bySlack = added - byFasten;
                     var notes = new List<string>();
                     if (fastened >= 0.005f) notes.Add($"うち留めた所 {fastened:0.00} m");
-                    if (added >= 0.005f) notes.Add($"たるみ +{added:0.00} m");
+                    if (bySlack >= 0.005f) notes.Add($"たるみ +{bySlack:0.00} m");
+                    if (byFasten >= 0.005f) notes.Add($"留めた間 +{byFasten:0.00} m");
                     total = $"{working.settings.cableLength:0.00} m" + (notes.Count > 0 ? "（" + string.Join("、", notes.ToArray()) + "）" : "");
                 }
-                EditorGUILayout.LabelField("全長", total);
+                // 欄が狭いと末尾が切れるので、マウスを乗せると全部読めるようにする
+                EditorGUILayout.LabelField(new GUIContent("全長"), new GUIContent(total, total + "\n「たるみ」は、たるみ (%) で足した長さ。「留めた間」は、留めた点と点の間で足した長さ（面をまたぐ所の曲がりと、留めた間の余り）"));
             }
             else
             {
@@ -494,7 +501,7 @@ namespace TokageWorks
                 GUILayout.FlexibleSpace();
                 using (new EditorGUI.DisabledScope(working.controlPoints.Count < 2 || runner.IsRunning))
                 {
-                    if (GUILayout.Button(new GUIContent("始点と終点を入れ替える", "両端を入れ替える。端子は始点・終点の設定のままなので、端子の付く端が反対になる。中間点・巻きつけ・沿わせた経路・つなぐ先は残す"), EditorStyles.miniButton))
+                    if (GUILayout.Button(new GUIContent("始点と終点を入れ替える", "両端を入れ替える。端子は始点・終点の設定のままなので、端子の付く端が反対になる。中間点・巻きつけ・つなぐ先は残す"), EditorStyles.miniButton))
                     {
                         SwapEnds();
                         GUIUtility.ExitGUI();

@@ -37,6 +37,44 @@ namespace TokageWorks
             Repaint();
         }
 
+        // 選んでいる物（機材）の位置。動かし終えたら一覧を作り直す
+        private Transform homeWatched;
+        private Vector3 homeWatchedPosition;
+        private Quaternion homeWatchedRotation;
+        private Vector3 homeWatchedScale;
+        private bool homeWatchedMoving;
+
+        /// <summary>
+        /// 最初の画面で、選んでいる物が動いたら一覧を作り直す（機材を動かした直後に「離れている」と合わせ直すボタンが出るように）。
+        /// 物を動かしても Unity は階層の変更を知らせないので、ここで見る。作り直すのは、動きが止まってから 1 回だけ
+        /// </summary>
+        private void WatchSelectionForHome()
+        {
+            Transform t = Selection.activeTransform;
+            if (t == null)
+            {
+                homeWatched = null;
+                homeWatchedMoving = false;
+                return;
+            }
+            bool same = t == homeWatched && t.position == homeWatchedPosition && t.rotation == homeWatchedRotation && t.lossyScale == homeWatchedScale;
+            if (!same)
+            {
+                // 選び直しただけのときは、作り直さない
+                homeWatchedMoving = t == homeWatched;
+                homeWatched = t;
+                homeWatchedPosition = t.position;
+                homeWatchedRotation = t.rotation;
+                homeWatchedScale = t.lossyScale;
+                return;
+            }
+            if (homeWatchedMoving)
+            {
+                homeWatchedMoving = false;
+                MarkHomeDirty();
+            }
+        }
+
         /// <summary>シーンのケーブルを集め、つなぐ先から離れていないかを測る（何も書き換えない）</summary>
         private void RefreshHome()
         {

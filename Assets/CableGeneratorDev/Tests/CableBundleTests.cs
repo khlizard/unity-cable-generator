@@ -161,6 +161,10 @@ namespace TokageWorks
                 Pin(leader, new Vector3(x, 0.72f, 0.35f), Vector3.forward);
                 Pin(leader, new Vector3(x, 0.74f, 0.25f), Vector3.up);
                 leader.ApplyAutoLength();
+                // 全長の行では、留めた間で足したぶん（面をまたぐ曲がり）を「たるみ」と分けて出す
+                float extra = leader.settings.cableLength - CableShapeInitializer.RouteLength(leader.controlPoints, leader.settings);
+                Assert.That(CableShapeInitializer.FastenExtraLength(leader.settings, leader.controlPoints), Is.GreaterThan(0f).And.LessThanOrEqualTo(extra + 1e-4f), "面をまたぐ所の曲がりのぶん");
+                Assert.AreEqual(0f, CableShapeInitializer.FastenExtraLength(second.settings, second.controlPoints), 1e-6f, "留めていなければ 0");
                 string message;
                 Assert.IsTrue(CablePipeline.Generate(leader, out message), message);
                 CablePipeline.SimulateBlocking(leader);

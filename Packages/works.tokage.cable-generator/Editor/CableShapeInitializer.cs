@@ -252,6 +252,16 @@ namespace TokageWorks
             return Mathf.Max(wanted, MinimumLength(settings, controlPoints));
         }
 
+        /// <summary>留めた点と点の間で、点を結んだ長さより足される長さ (m)。面をまたぐ所の曲がりと「留めた間の余り」のぶん（AutoLength と同じ数え方）</summary>
+        public static float FastenExtraLength(CableSettings settings, List<CableControlPoint> controlPoints)
+        {
+            if (!CableFasten.Any(controlPoints)) return 0f;
+            float tautCurve;
+            float tautChord = TautLength(controlPoints, settings, out tautCurve);
+            float fastenSlack = settings != null ? settings.fastenSlack : 0f;
+            return Mathf.Max(0f, tautCurve * (1f + fastenSlack) - tautChord);
+        }
+
         /// <summary>留めた点と点の間（隣り合う留める点どうし）の、直線の長さの合計。curve は、留めた向きをなめらかにつないだ線の長さの合計</summary>
         private static float TautLength(List<CableControlPoint> cps, CableSettings settings, out float curve)
         {

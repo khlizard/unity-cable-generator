@@ -101,6 +101,58 @@ namespace TokageWorks
             Shot("promo_desk_wide.png", 1920, 1080, DESK_WIDE.from, DESK_WIDE.lookAt, DESK_WIDE.fov);
             Shot("promo_desk_close.png", 1920, 1080, DESK_CLOSE.from, DESK_CLOSE.lookAt, DESK_CLOSE.fov);
             Shot("promo_desk_edge.png", 1920, 1080, DESK_EDGE.from, DESK_EDGE.lookAt, DESK_EDGE.fov);
+            DeskBundle("DeskFasten");
+            Shot("promo_bundle_wide.png", 1920, 1080, DESK_WIDE.from, DESK_WIDE.lookAt, DESK_WIDE.fov);
+            Shot("promo_bundle_close.png", 1920, 1080, DESK_CLOSE.from, DESK_CLOSE.lookAt, DESK_CLOSE.fov);
+            Shot("promo_bundle_edge.png", 1920, 1080, DESK_EDGE.from, DESK_EDGE.lookAt, DESK_EDGE.fov);
+        }
+
+        /// <summary>
+        /// 机に這わせた 1 本（leaderName）と束ねて、色違いの 3 本を足す（「ほかのケーブルと束ねる」の見本）。
+        /// ウィンドウと同じく、相手の留める点の横に留める点を写す。出力は promo_bundle_*.png
+        /// </summary>
+        private static void DeskBundle(string leaderName)
+        {
+            Vector3[] starts = { new Vector3(0.41f, 0.04f, 0.95f), new Vector3(0.27f, 0.04f, 0.95f), new Vector3(0.48f, 0.04f, 0.95f) };
+            Vector3[] ends = { new Vector3(-0.44f, 0.795f, 0.13f), new Vector3(0.46f, 0.805f, 0.13f), new Vector3(-0.38f, 0.795f, 0.13f) };
+            CableColor[] colors = { CableColor.White, CableColor.Red, CableColor.Blue };
+            GameObject leaderObject = GameObject.Find(leaderName);
+            CableData leader;
+            if (leaderObject == null || !CableAssetBaker.TryFindAsset(leaderObject, out leader)) { Debug.LogError("PROMO bundle 相手のケーブルがありません"); return; }
+            for (int i = 0; i < starts.Length; i++)
+            {
+                var occupied = new List<CableBundle.Occupied>();
+                foreach (MeshFilter filter in Object.FindObjectsOfType<MeshFilter>())
+                {
+                    CableData other;
+                    if (CableAssetBaker.TryFindAsset(filter.gameObject, out other))
+                    {
+                        CableBundle.CollectOccupied(other.controlPoints, filter.transform.localToWorldMatrix, other.settings, occupied);
+                    }
+                }
+                CableData cable = New("機材の電源ケーブル", colors[i], starts[i], ends[i], 20 + i, DESK_SLACK);
+                Direction(cable, true, Vector3.up);
+                Direction(cable, false, Vector3.forward);
+                CableSettings settings = cable.settings;
+                CableFasten.SurfaceProbe probe = (Vector3 from, Vector3 direction, float distance, out Vector3 point, out Vector3 hitNormal) =>
+                {
+                    RaycastHit hit;
+                    bool found = Physics.Raycast(from, direction, out hit, distance, settings.collisionMask);
+                    point = hit.point;
+                    hitNormal = hit.normal;
+                    return found;
+                };
+                List<CableControlPoint> pins;
+                string error;
+                if (!CableBundle.TryBuild(leader.controlPoints, leaderObject.transform.localToWorldMatrix, leader.settings, CableFollow.HalfWidth(settings), settings.Radius,
+                        starts[i], ends[i], occupied, probe, out pins, out error))
+                {
+                    Debug.LogError("PROMO bundle " + i + " " + error);
+                    continue;
+                }
+                cable.controlPoints.InsertRange(1, pins);
+                Build(cable, "DeskBundle" + i);
+            }
         }
 
         private static readonly Pose DESK_WIDE = new Pose(new Vector3(-1.75f, 0.95f, 1.75f), new Vector3(-0.42f, 0.42f, 0.42f), 40f);

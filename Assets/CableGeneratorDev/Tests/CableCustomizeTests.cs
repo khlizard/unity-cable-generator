@@ -11,6 +11,42 @@ namespace TokageWorks.Tests
         private const string TEMP_FOLDER = "Assets/__CableGeneratorTestTemp";
 
         [Test]
+        public void Home_ListIsRebuilt_WhenTheSelectedObjectStopsMoving()
+        {
+            // 最初の画面を開いたまま機材を動かすと、動かし終えたときに一覧（「端が ○ cm 離れている」）を作り直す
+            var device = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var window = ScriptableObject.CreateInstance<CableGeneratorWindow>();
+            Object before = Selection.activeObject;
+            try
+            {
+                const System.Reflection.BindingFlags FLAGS = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+                System.Reflection.MethodInfo watch = typeof(CableGeneratorWindow).GetMethod("WatchSelectionForHome", FLAGS);
+                System.Reflection.FieldInfo dirty = typeof(CableGeneratorWindow).GetField("homeDirty", FLAGS);
+                Assert.IsNotNull(watch);
+                Assert.IsNotNull(dirty);
+                Selection.activeTransform = device.transform;
+                watch.Invoke(window, null);
+                dirty.SetValue(window, false);
+                watch.Invoke(window, null);
+                Assert.IsFalse((bool)dirty.GetValue(window), "選んだだけでは作り直さない");
+                device.transform.position += new Vector3(0.2f, 0f, 0f);
+                watch.Invoke(window, null);
+                Assert.IsFalse((bool)dirty.GetValue(window), "動かしている間は作り直さない");
+                watch.Invoke(window, null);
+                Assert.IsTrue((bool)dirty.GetValue(window), "動かし終えたら作り直す");
+                dirty.SetValue(window, false);
+                watch.Invoke(window, null);
+                Assert.IsFalse((bool)dirty.GetValue(window), "止まっている間は作り直さない");
+            }
+            finally
+            {
+                Selection.activeObject = before;
+                Object.DestroyImmediate(window);
+                Object.DestroyImmediate(device);
+            }
+        }
+
+        [Test]
         public void Port_FindInScene_ListsEmptyObjectsNamedPort_Only()
         {
             var device = GameObject.CreatePrimitive(PrimitiveType.Cube);

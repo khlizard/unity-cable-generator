@@ -273,7 +273,11 @@ namespace TokageWorks
         /// <summary>つなぐ先が動いたら、形を作り直す（1 秒に 10 回ほど呼ばれる）</summary>
         private void OnInspectorUpdate()
         {
-            if (stage == Stage.Idle) return;
+            if (stage == Stage.Idle)
+            {
+                WatchSelectionForHome();
+                return;
+            }
             EnsureEditingObjectHidden();
             if (working == null || runner.IsRunning) return;
             if (startTerminal == null && endTerminal == null) return;
@@ -474,7 +478,7 @@ namespace TokageWorks
             }
             int existing = cps.Count - 2;
             if (existing > 0 && !EditorUtility.DisplayDialog("ほかのケーブルと束ねる",
-                    $"今ある中間点・留める点・巻きつけ・沿わせた経路（あわせて {existing} 個）を消して、「{cable.name}」の留めた所の横に留め直します。", "置き換える", "やめる"))
+                    $"今ある中間点・留める点・巻きつけ（あわせて {existing} 個）を消して、「{cable.name}」の留めた所の横に留め直します。", "置き換える", "やめる"))
             {
                 return;
             }
@@ -482,6 +486,9 @@ namespace TokageWorks
             {
                 if (cps.Count > 2) cps.RemoveRange(1, cps.Count - 2);
                 cps.InsertRange(1, pins);
+                // 束をまたぐテープは、相手と同じ色と幅にする（違うと、相手のテープが下からはみ出して 2 枚に見える）
+                working.settings.fastenTapeColor = leader.settings.fastenTapeColor;
+                working.settings.fastenTapeWidth = leader.settings.fastenTapeWidth;
             });
             handles.selectedPoint = -1;
             handles.SetMode(CableSceneHandles.Mode.None);
@@ -860,7 +867,7 @@ namespace TokageWorks
             {
                 // 回数の上限まで回って終わったときは「終わりました」（「止めました」だと、自分で止めたのか分からない人がいた）
                 simulationStatus = solver.Converged ? "落ち着きました"
-                    : solver.StepCount >= solver.MaxSteps ? "終わりました" : "止めました";
+                    : solver.StepCount >= solver.MaxSteps ? "終わりました（計算の上限まで回しました。形はこのまま使えます）" : "止めました";
             }
             shapeSettled = true;
             CheckPenetration(true);
