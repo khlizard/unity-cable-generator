@@ -547,15 +547,29 @@ namespace TokageWorks
                     List<Vector3> b = CableFasten.BuildPath(cps, i + 1, settings, back[i + 1], 0f);
                     bool detoured;
                     float length = CableMath.PolylineLength(CableFasten.Route(cps[i], cps[i + 1], a[a.Count - 1], CableFasten.EndDirection(a), b[0], CableFasten.StartDirection(b), settings, out detoured));
-                    if (detoured)
-                    {
-                        // 物の角の外を回る所は、動かない区間を延ばさない（延ばすと物の中へ入る）。粒子の数を切り上げ、余りは角の外のふくらみになる
-                        count = Mathf.Max(1, Mathf.CeilToInt(length * stretch / segLen - 1e-3f));
-                        break;
-                    }
                     if (it == 0) count = Mathf.Max(1, Mathf.FloorToInt(length * stretch / segLen + 1e-3f));
                     float diff = length - count * segLen / stretch;
                     if (diff <= 1e-5f) break; // 短すぎて合わせられない区間は、そのまま張る
+                    if (detoured)
+                    {
+                        // 物の角の外を回る所は、動かない区間を延ばした先も面の上にあるときだけ延ばす（角の先まで延ばすと物の中へ入る）。
+                        // どちらも延ばせなければ、粒子の数を切り上げ、余りは角の外のふくらみになる
+                        bool canFront = OnSurface(cps, i, settings, 0f, front[i] + diff);
+                        bool canBack = OnSurface(cps, i + 1, settings, back[i + 1] + diff, 0f);
+                        if (!canFront && !canBack)
+                        {
+                            count = Mathf.Max(1, Mathf.CeilToInt(length * stretch / segLen - 1e-3f));
+                            break;
+                        }
+                        if (canFront && canBack)
+                        {
+                            front[i] += diff * 0.5f;
+                            back[i + 1] += diff * 0.5f;
+                        }
+                        else if (canFront) front[i] += diff;
+                        else back[i + 1] += diff;
+                        continue;
+                    }
                     front[i] += diff * 0.5f;
                     back[i + 1] += diff * 0.5f;
                 }
@@ -565,6 +579,20 @@ namespace TokageWorks
             {
                 if (CableFasten.IsValid(cps[i])) paths[i] = CableFasten.BuildPath(cps, i, settings, back[i], front[i]);
             }
+        }
+
+        /// <summary>
+        /// 留める点 index の動かない区間を、手前へ back・先へ front だけ延ばしても、延ばした端が留めた面の上にあるか
+        /// （面のすぐ上にあり、そこまでの間に物が無い）
+        /// </summary>
+        private static bool OnSurface(List<CableControlPoint> cps, int index, CableSettings settings, float back, float front)
+        {
+            List<Vector3> path = CableFasten.BuildPath(cps, index, settings, back, front);
+            Vector3 end = front > 0f ? path[path.Count - 1] : path[0];
+            Vector3 normal = CableFasten.Normal(cps[index]);
+            int mask = settings.collisionMask;
+            if (Physics.Linecast(cps[index].position, end, mask, QueryTriggerInteraction.Ignore)) return false;
+            return Physics.Raycast(end, -normal, settings.Radius + 0.004f, mask, QueryTriggerInteraction.Ignore);
         }
 
         /// <summary>

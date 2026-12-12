@@ -2313,7 +2313,7 @@ namespace TokageWorks
             // 以前の置き方の名前でも引ける
             CablePresets.Preset gather = CablePresets.Find("置き方: 余りを巻いて置いた");
             Assert.IsNotNull(gather);
-            Assert.AreEqual("束ねて置く", gather.shortName);
+            Assert.AreEqual("輪にして置く", gather.shortName);
             Assert.AreSame(gather, CablePresets.Find("置き方: 余りを束ねて置いた"));
             foreach (CablePresets.Preset style in CablePresets.STYLES) Assert.IsFalse(string.IsNullOrEmpty(style.summary), style.name);
         }
@@ -2541,7 +2541,7 @@ namespace TokageWorks
                 // ほかの置き方を選んだら、巻く設定は外れる
                 var s = new CableSettings { gatherLoops = true };
                 style.apply(s);
-                Assert.AreEqual(style.shortName == "束ねて置く", s.gatherLoops, style.name);
+                Assert.AreEqual(style.shortName == "輪にして置く", s.gatherLoops, style.name);
             }
             Assert.IsFalse(new CableSettings().gatherLoops);
         }

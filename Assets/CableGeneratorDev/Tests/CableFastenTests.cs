@@ -880,6 +880,9 @@ namespace TokageWorks
                         foreach (Vector3 p in data.positions) if (p.y > 0.66f && p.y < 0.76f && p.x < -0.6f) maxZ = Mathf.Max(maxZ, p.z);
                         Assert.Greater(maxZ, 0.35f, $"天板の点の Z={topZ}：天板の縁（Z=0.35）の外を回る");
                         Assert.Less(maxZ, 0.45f, $"天板の点の Z={topZ}：縁から大きくは離れない");
+                        // 脚から天板へ渡る間は、縁の角に沿う（前は、角から離れて回るなめらかな線で、4 cm を超えて浮いた）
+                        float gap = CableFloatCheck.MaxGap(CableFloatCheck.Find(data.positions, data.controlPoints, s, 0.01f));
+                        Assert.Less(gap, 0.035f, $"天板の点の Z={topZ}：留めた間が面から浮きすぎ");
                     }
                     finally
                     {

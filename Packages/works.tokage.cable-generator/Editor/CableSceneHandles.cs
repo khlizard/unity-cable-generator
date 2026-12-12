@@ -35,6 +35,8 @@ namespace TokageWorks
         public readonly List<Vector3> penetrations = new List<Vector3>();
         // penetrations と同じ並びの、突き抜けている物の名前（赤い印の横に出す。知らせの名前がどの物か分かるように）
         public readonly List<string> penetrationNames = new List<string>();
+        // 留めた点の間で、ケーブルが面から浮いている所（ウィンドウが調べて入れる）。橙の印を出す
+        public readonly List<Vector3> floats = new List<Vector3>();
         // 点と札を出さない（保存する前に、留め具やケーブルの仕上がりだけを見る）。何かを置き始めたら戻す
         public bool hideOverlay;
         // つまんだとき一緒に動く範囲（ケーブルに沿った長さ, m）
@@ -42,8 +44,8 @@ namespace TokageWorks
         // つなぐ先に従っている端。位置・向き・回転を Scene ビューから変えさせない
         public bool startLocked;
         public bool endLocked;
-        // つなぐ先に従っている端の、つなぐ先そのもの。端を選ぶと、ここに移動・回転のハンドルを出して、つなぐ先を直接動かす
-        // （null なら出さない。端とつなぐ先がずれていて、どちらへ合わせるか決めていないあいだも null）
+        // つなぐ先に従っている端の、つなぐ先そのもの（表示と、ずれの判定に使う。Scene ビューからは動かさない）
+        // （端とつなぐ先がずれていて、どちらへ合わせるか決めていないあいだは null）
         public Transform startTerminal;
         public Transform endTerminal;
         // 編集中のケーブル（保存したもの）。自分自身には沿わせられないので、沿わせる候補から外す
@@ -189,8 +191,15 @@ namespace TokageWorks
         /// <summary>突き抜けている所に、赤い輪と「突き抜け」の字を出す</summary>
         private void DrawPenetrations()
         {
-            if (penetrations.Count == 0 || Event.current.type != EventType.Repaint) return;
+            if (Event.current.type != EventType.Repaint || (penetrations.Count == 0 && floats.Count == 0)) return;
             Color old = Handles.color;
+            Handles.color = FASTEN_COLOR;
+            foreach (Vector3 p in floats)
+            {
+                float size = HandleUtility.GetHandleSize(p) * 0.15f;
+                Handles.DrawWireDisc(p, SceneView.currentDrawingSceneView != null ? SceneView.currentDrawingSceneView.camera.transform.forward : Vector3.up, size, 3f);
+                Handles.Label(p + Vector3.up * size * 1.4f, "面から浮いている", PenetrationStyle);
+            }
             Handles.color = Color.red;
             for (int k = 0; k < penetrations.Count; k++)
             {

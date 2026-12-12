@@ -587,7 +587,8 @@ namespace TokageWorks
         /// </summary>
         private static void AppendRca(Loft loft, float cable, bool molded)
         {
-            const float BUSH_END = 0.010f, BODY_END = 0.034f, RING_END = 0.036f, FLANGE_END = 0.038f;
+            // 色の輪は幅 6 mm（BODY_END〜RING_END）。機材に挿したとき外に見える色はこの輪だけなので、離れても見分けられる幅にしてある
+            const float BUSH_END = 0.010f, BODY_END = 0.030f, RING_END = 0.036f, FLANGE_END = 0.038f;
             const float SHELL_END = 0.047f, SHELL_BOTTOM = 0.039f, PIN_END = 0.052f;
             const float BUSH_RADIUS = 0.0042f, BODY_RADIUS = 0.0055f, RING_RADIUS = 0.0052f, FLANGE_RADIUS = 0.0062f;
             const float SHELL_OUTER = 0.0045f, SHELL_INNER = 0.0040f, PIN_RADIUS = 0.0016f, c = 0.0005f;

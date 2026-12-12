@@ -327,7 +327,7 @@ namespace TokageWorks
                     // 留めた点と点の間で足した長さ（面をまたぐ曲がりと「留めた間の余り」）は、たるみと分けて出す。
                     // まとめて「たるみ」と出すと、たるみ (%) を下げても数字が減らず、何の値か分からなくなる
                     // 残り（端子をまっすぐ出すのに要る長さなど）は、今までどおり「たるみ」に入れる
-                    float byFasten = Mathf.Min(added, CableShapeInitializer.FastenExtraLength(working.settings, working.controlPoints));
+                    float byFasten = Mathf.Min(added, FastenExtraLengthCached());
                     float bySlack = added - byFasten;
                     var notes = new List<string>();
                     if (fastened >= 0.005f) notes.Add($"うち留めた所 {fastened:0.00} m");
@@ -1088,6 +1088,23 @@ namespace TokageWorks
 
         private static readonly string[] FASTEN_PLACE_LABELS = { "テープ", "クリップ" };
         private static readonly string[] FASTEN_ROW_LABELS = { "なし", "テープ", "クリップ" };
+
+        // 全長の行に出す「留めた間で足した長さ」。面が変わる所は物を調べて線を引くので重い。描くたびには計算せず、少し間をあける
+        private float fastenExtraCache;
+        private double fastenExtraTime = -1.0;
+        private float fastenExtraLength;
+
+        private float FastenExtraLengthCached()
+        {
+            double now = EditorApplication.timeSinceStartup;
+            if (fastenExtraTime < 0.0 || now - fastenExtraTime > 0.5 || !Mathf.Approximately(fastenExtraLength, working.settings.cableLength))
+            {
+                fastenExtraCache = CableShapeInitializer.FastenExtraLength(working.settings, working.controlPoints);
+                fastenExtraTime = now;
+                fastenExtraLength = working.settings.cableLength;
+            }
+            return fastenExtraCache;
+        }
 
         /// <summary>中間点の行の「留め具」。なし以外にすると、近くの面を探して留める点にする</summary>
         private void DrawFastenerPopup(CableControlPoint cp, int index)

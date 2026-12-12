@@ -481,7 +481,7 @@ namespace TokageWorks
             return Route(from, to, a, dirA, b, dirB, settings, out detoured);
         }
 
-        /// <param name="detoured">物をよけて回る線にしたら true</param>
+        /// <param name="detoured">物の角の外を回る線にしたら true</param>
         public static List<Vector3> Route(CableControlPoint from, CableControlPoint to, Vector3 a, Vector3 dirA, Vector3 b, Vector3 dirB, CableSettings settings, out bool detoured)
         {
             detoured = false;
@@ -489,47 +489,127 @@ namespace TokageWorks
             if (settings == null || !settings.environmentCollision) return line;
             Vector3 normalA = Normal(from);
             Vector3 normalB = Normal(to);
-            if (Vector3.Angle(normalA, normalB) <= SAME_SURFACE_ANGLE) return line;
+            // 同じ面の上の 2 点は、物を見ない。面の向きが違うか、平行でも段になっている 2 面（机の脚の面と、出っぱった天板の縁の面）だけを調べる
+            bool sameSurface = Vector3.Angle(normalA, normalB) <= SAME_SURFACE_ANGLE;
+            if (sameSurface && Mathf.Abs(Vector3.Dot(b - a, normalA)) < STEP_MIN) return line;
             Vector3 outward = normalA + normalB;
             if (outward.sqrMagnitude < 1e-6f) return line;
             outward.Normalize();
             int mask = settings.collisionMask;
-            if (!Blocked(line, mask)) return line;
-            // 2 つの面の外側の平面の上で、a → 通る点 → b の折れ線が物に当たらない、いちばん短い通り道を探す
-            Vector3 middle = (a + b) * 0.5f;
-            Vector3 side = Vector3.ProjectOnPlane(b - a, outward);
-            side = side.sqrMagnitude > 1e-8f ? side.normalized : Vector3.Cross(outward, normalA).normalized;
-            bool found = false;
-            Vector3 via = middle;
-            float best = float.PositiveInfinity;
-            for (float d = DETOUR_STEP; d <= DETOUR_MAX; d += DETOUR_STEP)
+            List<Vector3> start = line;
+            if (Blocked(line, mask))
             {
-                for (float w = -DETOUR_SIDE; w <= DETOUR_SIDE + 1e-4f; w += DETOUR_STEP)
+                // 同じ向きの面どうしで物に当たるのは、今までどおりそのまま（間に置いてある物をよける線は作らない）
+                if (sameSurface) return line;
+                // 2 つの面の外側の平面の上で、a → 通る点 → b の折れ線が物に当たらない、いちばん短い通り道を探す
+                Vector3 middle = (a + b) * 0.5f;
+                Vector3 side = Vector3.ProjectOnPlane(b - a, outward);
+                side = side.sqrMagnitude > 1e-8f ? side.normalized : Vector3.Cross(outward, normalA).normalized;
+                bool found = false;
+                Vector3 via = middle;
+                float best = float.PositiveInfinity;
+                for (float d = DETOUR_STEP; d <= DETOUR_MAX; d += DETOUR_STEP)
                 {
-                    Vector3 p = middle + outward * d + side * w;
-                    float length = Vector3.Distance(a, p) + Vector3.Distance(p, b);
-                    if (length >= best) continue;
-                    if (Physics.Linecast(a, p, mask, QueryTriggerInteraction.Ignore) || Physics.Linecast(p, b, mask, QueryTriggerInteraction.Ignore)) continue;
-                    best = length;
-                    via = p;
-                    found = true;
+                    for (float w = -DETOUR_SIDE; w <= DETOUR_SIDE + 1e-4f; w += DETOUR_STEP)
+                    {
+                        Vector3 p = middle + outward * d + side * w;
+                        float length = Vector3.Distance(a, p) + Vector3.Distance(p, b);
+                        if (length >= best) continue;
+                        if (Physics.Linecast(a, p, mask, QueryTriggerInteraction.Ignore) || Physics.Linecast(p, b, mask, QueryTriggerInteraction.Ignore)) continue;
+                        best = length;
+                        via = p;
+                        found = true;
+                    }
+                }
+                if (!found) return line;
+                // 太さのぶん、もう少し外へ
+                via += outward * (settings.Radius + 0.003f);
+                // なめらかにつなぐ。曲げの大きさを控えめにしても物に当たるなら、いちばん控えめな形を使う（残りは、下で物の外へ押し出される）
+                foreach (float scale in DETOUR_HANDLES)
+                {
+                    start = Curve(a, dirA, via, side, scale);
+                    List<Vector3> second = Curve(via, side, b, dirB, scale);
+                    second.RemoveAt(0);
+                    start.AddRange(second);
+                    if (!Blocked(start, mask)) break;
+                }
+                detoured = true;
+            }
+            // 物の外を回る線を、糸を張るように物へ引き寄せる（手で押さえて留めた形。角から離れて大きく回ると、その長さが宙の輪になる）
+            bool touched;
+            List<Vector3> hugged = Tighten(start, settings.Radius, mask, out touched);
+            if (touched)
+            {
+                detoured = true;
+                return hugged;
+            }
+            // どこにも触れなかった（壁から床へ下りる、へこんだ角など）なら、今までどおりのなめらかな線
+            return start;
+        }
+
+        // 平行な 2 つの面が、これより段になっていれば、別の面として物の角を調べる (m)
+        private const float STEP_MIN = 0.005f;
+        // 糸を張る計算の、点の間隔の下限 (m) と、繰り返す回数
+        private const float TIGHTEN_STEP = 0.006f;
+        private const int TIGHTEN_ITERATIONS = 240;
+        // 張るのを速く収束させるための、行き過ぎの量（1 でふつうの平均）
+        private const float TIGHTEN_RELAX = 1.7f;
+        // これより大きく押し出されたら、物に触れたとみなす (m)
+        private const float TIGHTEN_TOUCH = 0.0003f;
+        private static readonly Collider[] tightenBuffer = new Collider[16];
+
+        /// <summary>
+        /// 線を、両端とその向きはそのままに、糸を張るように縮める。物（Collider）の中へは入れず、ケーブルの太さぶん外を通す。
+        /// touched は、途中で物に触れたか（触れなければ、線は両端を結ぶだけの形になる）
+        /// </summary>
+        private static List<Vector3> Tighten(List<Vector3> line, float radius, int mask, out bool touched)
+        {
+            touched = false;
+            float total = CableMath.PolylineLength(line);
+            float step = Mathf.Max(radius * 1.5f, TIGHTEN_STEP);
+            int count = Mathf.CeilToInt(total / step) + 1;
+            if (count < 7) return line;
+            Vector3[] pts = CableMath.ResampleUniform(line, count);
+            // 物の面にちょうど乗っている点（留めた所のすぐ隣）は、触れたと数えない
+            float reach = Mathf.Max(radius - 0.0005f, 0.0005f);
+            var probeObject = new GameObject("CableFastenProbe") { hideFlags = HideFlags.HideAndDontSave };
+            probeObject.transform.position = new Vector3(0f, -100000f, 0f);
+            var probe = probeObject.AddComponent<SphereCollider>();
+            probe.radius = reach;
+            try
+            {
+                Physics.SyncTransforms();
+                for (int it = 0; it < TIGHTEN_ITERATIONS; it++)
+                {
+                    float moved = 0f;
+                    // 両端の 2 点ずつは動かさない（留めた所から出る向きを保つ）
+                    for (int n = 2; n < count - 2; n++)
+                    {
+                        // 行きと帰りを交互になぞる
+                        int i = (it & 1) == 0 ? n : count - 1 - n;
+                        Vector3 p = pts[i] + ((pts[i - 1] + pts[i + 1]) * 0.5f - pts[i]) * TIGHTEN_RELAX;
+                        int found = Physics.OverlapSphereNonAlloc(p, reach, tightenBuffer, mask, QueryTriggerInteraction.Ignore);
+                        for (int k = 0; k < found; k++)
+                        {
+                            Collider other = tightenBuffer[k];
+                            if (other == probe) continue;
+                            Vector3 direction;
+                            float distance;
+                            if (!Physics.ComputePenetration(probe, p, Quaternion.identity, other, other.transform.position, other.transform.rotation, out direction, out distance)) continue;
+                            p += direction * distance;
+                            if (distance > TIGHTEN_TOUCH) touched = true;
+                        }
+                        moved = Mathf.Max(moved, (p - pts[i]).sqrMagnitude);
+                        pts[i] = p;
+                    }
+                    if (moved < 1e-10f) break;
                 }
             }
-            if (!found) return line;
-            // 太さのぶん、もう少し外へ
-            via += outward * (settings.Radius + 0.003f);
-            // なめらかにつなぐ。曲げの大きさを控えめにしても物に当たるなら、いちばん控えめな形を使う（残りは、なじませるときに押し出される）
-            List<Vector3> detour = null;
-            foreach (float scale in DETOUR_HANDLES)
+            finally
             {
-                detour = Curve(a, dirA, via, side, scale);
-                List<Vector3> second = Curve(via, side, b, dirB, scale);
-                second.RemoveAt(0);
-                detour.AddRange(second);
-                if (!Blocked(detour, mask)) break;
+                Object.DestroyImmediate(probeObject);
             }
-            detoured = true;
-            return detour;
+            return new List<Vector3>(pts);
         }
 
         private const float DETOUR_SIDE = 0.2f;

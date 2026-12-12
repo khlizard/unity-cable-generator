@@ -360,7 +360,7 @@ namespace TokageWorks
                     // 置き方を順に押し、別の形を 2 回試す
                     ClickButton("style:無造作");
                     Wait(1.3f);
-                    ClickButton("style:束ねて置く");
+                    ClickButton("style:輪にして置く");
                     Wait(1.3f);
                     ClickButton("style:きれいめ");
                     Wait(1.3f);
@@ -513,7 +513,7 @@ namespace TokageWorks
 
         /// <summary>
         /// カット 11：いろいろなケーブルを次々に作る（早送りで使う想定）。
-        /// まっすぐ沿わせた配線（中間点を固定して、余りを減らす）と、乱れた配線（余りを増やして、無造作・束ねて置く）を混ぜる。
+        /// まっすぐ沿わせた配線（中間点を固定して、余りを減らす）と、乱れた配線（余りを増やして、無造作・輪にして置く）を混ぜる。
         /// </summary>
         private static void PerformMany()
         {
@@ -531,8 +531,8 @@ namespace TokageWorks
             // 延長コード：床を直角に這わせる（ピタッと）
             MakeCable("延長コード", new Vector3(1.75f, 0f, 0.45f), new Vector3(0.59f, 0.04f, 0.95f),
                 new[] { new Vector3(0.95f, 0f, 0.45f), new Vector3(0.95f, 0f, 0.95f) }, 2f, null, 0, false);
-            // 余ったケーブルを、床に束ねて置く
-            MakeCable("フォーンケーブル", new Vector3(-0.38f, 0.79f, 0.13f), new Vector3(-0.15f, 0f, 1.15f), none, 130f, "束ねて置く", 0);
+            // 余ったケーブルを、床に輪にして置く
+            MakeCable("フォーンケーブル", new Vector3(-0.38f, 0.79f, 0.13f), new Vector3(-0.15f, 0f, 1.15f), none, 130f, "輪にして置く", 0);
             // 太いケーブルを、無造作に
             MakeCable("太い多芯", new Vector3(0.75f, 0f, 1.30f), new Vector3(-0.55f, 0f, 0.75f), none, 60f, "無造作", 1);
             tempo = 1f;

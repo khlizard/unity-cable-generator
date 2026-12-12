@@ -42,7 +42,7 @@ Other buttons you will use often:
 
 | Label | Meaning |
 |---|---|
-| きれいめ / 無造作 / 束ねて置く | Layout style: Tidy / Casual / Bundled |
+| きれいめ / 無造作 / 輪にして置く | Layout style: Tidy / Casual / Coiled |
 | 別の形にする | Try another shape |
 | 離れているケーブルを合わせ直す | Re-fit cables whose equipment has been moved |
 | 床や壁に這わせる / テープで留める・クリップで留める | Run straight along a floor or wall: click where the run starts, turns and ends. The cable is fastened there with tape or clips (also every 50 cm in between) and sags only slightly between them |

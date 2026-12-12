@@ -793,6 +793,9 @@ namespace TokageWorks
             UpdatePreview();
         }
 
+        // 留めた点の間で、面からこれより浮いていたら知らせる (m)。机の脚から出っぱった天板へ渡る所は 2〜3 cm 浮くのがふつうなので、それより大きく
+        private const float FLOAT_NOTICE = 0.04f;
+
         /// <summary>
         /// 中心線が物を突き抜けていないかを調べ、突き抜けていればお知らせの先頭に書き、Scene ビューに赤い印を出す。
         /// 初期形状を作ったとき（settled = false）と、なじませ終わったとき（true）に呼ぶ
@@ -800,6 +803,7 @@ namespace TokageWorks
         private void CheckPenetration(bool settled)
         {
             handles.penetrations.Clear();
+            handles.floats.Clear();
             if (working == null || !working.HasShape) return;
             CableSettings s = working.settings;
             List<CablePenetrationCheck.Hit> hits = CablePenetrationCheck.Find(working.positions, s,
@@ -811,6 +815,14 @@ namespace TokageWorks
                 handles.penetrationNames.Add(hit.objectName);
             }
             string text = CablePenetrationCheck.Describe(hits, settled);
+            // なじませたあと、留めた点の間が面から大きく浮いていれば知らせる（面が変わる所を、間の面に留めずにまたいだときに起きる）
+            handles.floats.Clear();
+            if (settled && hits.Count == 0 && CableFasten.Any(working.controlPoints))
+            {
+                List<CableFloatCheck.Span> floating = CableFloatCheck.Find(working.positions, working.controlPoints, s, FLOAT_NOTICE);
+                foreach (CableFloatCheck.Span span in floating) handles.floats.Add(span.position);
+                text = CableFloatCheck.Describe(floating);
+            }
             // なじませたあとは、突き抜けが無いことも知らせる（警告が出ないだけでは、調べたのか分からない）
             if (settled && s.collisionMask != 0 && !string.IsNullOrEmpty(simulationStatus))
             {
@@ -847,6 +859,7 @@ namespace TokageWorks
             // 初期形状についての警告と突き抜けの印は、なじませ始めたら当てはまらなくなるので消す
             ShowMessage(null, MessageType.None);
             handles.penetrations.Clear();
+            handles.floats.Clear();
             runner.Start(solver);
         }
 
