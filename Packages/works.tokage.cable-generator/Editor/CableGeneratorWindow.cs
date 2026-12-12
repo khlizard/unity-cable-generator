@@ -858,7 +858,9 @@ namespace TokageWorks
             CableSimulationSolver solver = runner.Solver;
             if (solver != null)
             {
-                simulationStatus = solver.Converged ? "落ち着きました" : "止めました";
+                // 回数の上限まで回って終わったときは「終わりました」（「止めました」だと、自分で止めたのか分からない人がいた）
+                simulationStatus = solver.Converged ? "落ち着きました"
+                    : solver.StepCount >= solver.MaxSteps ? "終わりました" : "止めました";
             }
             shapeSettled = true;
             CheckPenetration(true);

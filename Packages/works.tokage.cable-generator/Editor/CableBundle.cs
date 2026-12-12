@@ -104,11 +104,15 @@ namespace TokageWorks
 
             var placed = new Vector3[n];
             var placedNormals = new Vector3[n];
-            bool ok = Place(points, normals, laterals, side, leaderHalf, halfWidth, occupied, probe, placed, placedNormals);
-            if (!ok) ok = Place(points, normals, laterals, -side, leaderHalf, halfWidth, occupied, probe, placed, placedNormals);
+            int failed, failedOther;
+            bool ok = Place(points, normals, laterals, side, leaderHalf, halfWidth, occupied, probe, placed, placedNormals, out failed);
+            if (!ok) ok = Place(points, normals, laterals, -side, leaderHalf, halfWidth, occupied, probe, placed, placedNormals, out failedOther);
             if (!ok)
             {
-                error = "横に並べる場所がありません（留めた面の幅が足りません）。束ねずに、1 本ずつ留めてください";
+                // どの点で並べられなかったかを、相手を編集で開いたときの行の名前（留め N）で言う（「面の幅が足りません」だけでは、どこを直せばよいか分からなかった）
+                error = failed >= 0
+                    ? $"相手の「留め {leader.IndexOf(sources[failed])}」の横に、並べる場所がありません（面の幅が足りないか、面の端に近すぎます）。相手のその点を面の内側へ動かして保存し直すか、束ねずに 1 本ずつ留めてください"
+                    : "横に並べる場所がありません（留めた面の幅が足りません）。束ねずに、1 本ずつ留めてください";
                 return false;
             }
 
@@ -171,8 +175,9 @@ namespace TokageWorks
 
         /// <summary>side の側で、ふさがっていない並びを外へ探す。面からはみ出したら false</summary>
         private static bool Place(List<Vector3> points, List<Vector3> normals, List<Vector3> laterals, float side, float leaderHalf, float halfWidth,
-            IList<Occupied> occupied, CableFasten.SurfaceProbe probe, Vector3[] placed, Vector3[] placedNormals)
+            IList<Occupied> occupied, CableFasten.SurfaceProbe probe, Vector3[] placed, Vector3[] placedNormals, out int failed)
         {
+            failed = -1;
             int n = points.Count;
             float offset = leaderHalf + halfWidth + GAP;
             for (int shift = 0; shift < MAX_SHIFTS; shift++)
@@ -201,8 +206,12 @@ namespace TokageWorks
                         if (probe != null)
                         {
                             Vector3 hit, hitNormal;
-                            if (!probe(candidate + normal * PROBE_LIFT, -normal, PROBE_REACH, out hit, out hitNormal)) return false;
-                            if (Vector3.Dot(hitNormal, normal) < SAME_FACE_DOT) return false;
+                            if (!probe(candidate + normal * PROBE_LIFT, -normal, PROBE_REACH, out hit, out hitNormal)
+                                || Vector3.Dot(hitNormal, normal) < SAME_FACE_DOT)
+                            {
+                                failed = i;
+                                return false;
+                            }
                             candidate = hit;
                             normal = hitNormal;
                         }

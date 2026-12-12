@@ -1137,7 +1137,7 @@ namespace TokageWorks
             for (int i = 1; i < cps.Count - 1 && !otherUsed; i++) otherUsed = cps[i].wrap || CableFollow.IsValid(cps[i]);
             if (!detailed && !otherUsed)
             {
-                otherRoutesOpen = EditorGUILayout.Foldout(otherRoutesOpen, new GUIContent("ほかの通し方", "棒に巻きつける、ほかのケーブルに沿わせる"), true);
+                otherRoutesOpen = EditorGUILayout.Foldout(otherRoutesOpen, new GUIContent("ほかの通し方", "棒に巻きつける"), true);
                 CableGuiProbe.Mark("otherroutes");
             }
             if (detailed || otherUsed || otherRoutesOpen) DrawOtherRoutes();
@@ -1157,14 +1157,8 @@ namespace TokageWorks
                     CableSceneHandles.Mode.PickWrap, cps.Count >= 2);
                 CableGuiProbe.Mark("addwrap");
             }
-            using (new EditorGUILayout.HorizontalScope())
-            {
-                EditorGUILayout.PrefixLabel(new GUIContent("ほかのケーブルに沿わせる", "保存したケーブルの横に並べて引く（何本かをまとめて配線するとき）。両端を置いてから使う。沿わせるのは置くときだけで、あとで元のケーブルを直しても、ついて来ない"));
-                ModeToggle(new GUIContent(handles.mode == CableSceneHandles.Mode.PickFollow ? "やめる" : "Scene でケーブルをクリック",
-                        "押してから、Scene ビューで、沿わせたい保存済みのケーブルをクリックする。両端の近くは沿わずに、それぞれの端点へ向かう"),
-                    CableSceneHandles.Mode.PickFollow, cps.Count >= 2);
-                CableGuiProbe.Mark("addfollow");
-            }
+            // 「ほかのケーブルに沿わせる」の行は、画面から外した（「束ねる」と紛らわしかった）。
+            // 沿わせて保存したケーブルは今までどおり開ける。処理は CableFollow と Mode.PickFollow に残してある
         }
 
         private void DrawWaypointRows()

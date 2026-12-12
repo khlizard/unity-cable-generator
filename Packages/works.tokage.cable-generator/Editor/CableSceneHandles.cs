@@ -1273,6 +1273,10 @@ namespace TokageWorks
 
         // ---------- ほかのケーブルに沿わせる ----------
 
+        internal const string NOT_FASTENED_NOTICE = "このケーブルは留めていません。束ねられるのは、テープやクリップで留めて保存したケーブルです。先に、このケーブルを「編集」で開いて留め、保存してください";
+        private readonly List<bool> followCandidateOk = new List<bool>();
+        private bool followHoverOk;
+
         private void HandleFollowPick(SceneView view, CableData data, Event e)
         {
             int id = GUIUtility.GetControlID(FocusType.Passive);
@@ -1289,6 +1293,7 @@ namespace TokageWorks
                 {
                     followHover = picked;
                     followHoverPath = found >= 0 ? followCandidatePaths[found] : null;
+                    followHoverOk = found >= 0 && followCandidateOk[found];
                     view.Repaint();
                 }
             }
@@ -1301,7 +1306,8 @@ namespace TokageWorks
             if (e.type == EventType.Repaint && followHoverPath != null)
             {
                 // 沿わせられるケーブルの上では、その形を太い線でなぞる
-                Handles.color = FOLLOW_COLOR;
+                // 束ねられないケーブル（留めていない）は、灰色でなぞる
+                Handles.color = followHoverOk ? FOLLOW_COLOR : new Color(0.6f, 0.6f, 0.6f, 0.8f);
                 Handles.DrawAAPolyLine(6f, followHoverPath);
             }
             if (!click) return;
@@ -1309,9 +1315,9 @@ namespace TokageWorks
             {
                 if (mode == Mode.PickBundle)
                 {
-                    ShowNotice(followCandidates.Count == 0
+                    ShowNotice(!followCandidateOk.Contains(true)
                         ? "束ねられるケーブルがありません。先に、1 本目をテープやクリップで留めて保存してください"
-                        : "ここには束ねられるケーブルがありません。留めて保存したケーブルにマウスを近づけ、緑の線が出たらクリックしてください");
+                        : "ここにはケーブルがありません。留めて保存したケーブルにマウスを近づけ、緑の線が出たらクリックしてください");
                 }
                 else
                 {
@@ -1319,6 +1325,10 @@ namespace TokageWorks
                         ? "沿わせられるケーブルがありません。先に、ほかのケーブルを保存してください"
                         : "ここには沿わせられるケーブルがありません。ケーブルにマウスを近づけ、緑の線が出たらクリックしてください");
                 }
+            }
+            else if (!followHoverOk)
+            {
+                ShowNotice(NOT_FASTENED_NOTICE);
             }
             else if (mode == Mode.PickBundle)
             {
@@ -1336,6 +1346,7 @@ namespace TokageWorks
         {
             followCandidates.Clear();
             followCandidatePaths.Clear();
+            followCandidateOk.Clear();
             if (mode != Mode.PickFollow && mode != Mode.PickBundle) return;
             foreach (MeshFilter filter in UnityEngine.Object.FindObjectsOfType<MeshFilter>())
             {
@@ -1344,11 +1355,13 @@ namespace TokageWorks
                 Vector3[] path;
                 float halfWidth, radius;
                 if (!CableFollow.TryGetCable(go, out path, out halfWidth, out radius) || path.Length < 2) continue;
-                // 束ねる相手は、留める点のあるケーブルだけ
+                // 束ねる相手は、留める点のあるケーブルだけ。留めていないケーブルも候補には入れ、押されたら理由を知らせる
+                // （候補から外すと「ここにはケーブルがありません」としか言えず、なぜ選べないのかが分からない）
                 CableData asset;
-                if (mode == Mode.PickBundle && (!CableAssetBaker.TryFindAsset(go, out asset) || !CableFasten.Any(asset.controlPoints))) continue;
+                bool ok = mode != Mode.PickBundle || (CableAssetBaker.TryFindAsset(go, out asset) && CableFasten.Any(asset.controlPoints));
                 followCandidates.Add(go);
                 followCandidatePaths.Add(path);
+                followCandidateOk.Add(ok);
             }
         }
 
