@@ -465,5 +465,46 @@ namespace TokageWorks.Tests
                 Object.DestroyImmediate(data);
             }
         }
+
+        [Test]
+        public void PlacedProp_GetsACableCollider_AndTheFastenedSurfaceIsNamed()
+        {
+            // 「小物を置く」で置いた小物には、ケーブルが乗るようケーブル用の Collider が付く（プレハブそのものは変えない）
+            GameObject strip = CableProps.Place(CableProps.ENTRIES[0], new Vector3(80f, 0f, 80f), CableMaterialKind.Standard);
+            var desk = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            try
+            {
+                Assert.IsNotNull(strip);
+                int proxies = 0;
+                foreach (MeshCollider collider in strip.GetComponentsInChildren<MeshCollider>(true))
+                {
+                    Assert.IsTrue(CableProxyCollider.IsProxy(collider.gameObject));
+                    Assert.AreEqual(CableProxyCollider.TAG, collider.gameObject.tag);
+                    proxies++;
+                }
+                Assert.Greater(proxies, 0, "置いた小物に、ケーブル用の Collider が付く");
+                Assert.IsNull(CableProxyCollider.WhyNotSolid(strip, CableSettings.DEFAULT_COLLISION_MASK), "ケーブルが当たる物になっている");
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(CableProps.PrefabPath(CableProps.ENTRIES[0]));
+                Assert.AreEqual(0, prefab.GetComponentsInChildren<Collider>(true).Length, "プレハブには入れない");
+
+                // 区間の行に出す名前：留める点の下の物（ケーブル用の Collider なら、その持ち主）
+                desk.name = "TestDeskTop";
+                desk.transform.position = new Vector3(85f, 0.7f, 80f);
+                desk.transform.localScale = new Vector3(1f, 0.04f, 1f);
+                Object.DestroyImmediate(desk.GetComponent<Collider>());
+                CableProxyCollider.Add(desk, CableSettings.DEFAULT_COLLISION_MASK);
+                Physics.SyncTransforms();
+                var settings = new CableSettings();
+                var onDesk = new CableControlPoint { position = new Vector3(85f, 0.72f + settings.Radius, 80f), surfaceNormal = Vector3.up };
+                Assert.AreEqual("TestDeskTop", CableProxyCollider.SurfaceName(onDesk, settings));
+                var inAir = new CableControlPoint { position = new Vector3(85f, 3f, 80f), surfaceNormal = Vector3.up };
+                Assert.IsNull(CableProxyCollider.SurfaceName(inAir, settings));
+            }
+            finally
+            {
+                Object.DestroyImmediate(strip);
+                Object.DestroyImmediate(desk);
+            }
+        }
     }
 }

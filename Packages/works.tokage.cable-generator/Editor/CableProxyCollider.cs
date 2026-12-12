@@ -62,6 +62,18 @@ namespace TokageWorks
         /// target と、その子のメッシュに、ケーブル用の Collider を付ける（Undo できる）。付けた数を返す。
         /// すでに当たる Collider を持つメッシュ、ケーブル、すでに付いているメッシュは飛ばす
         /// </summary>
+        /// <summary>留める点が乗っている物の名前（「Desk の Top」など）。面が見つからなければ null</summary>
+        public static string SurfaceName(CableControlPoint cp, CableSettings settings)
+        {
+            if (cp == null || settings == null || cp.surfaceNormal.sqrMagnitude < 1e-6f) return null;
+            Vector3 normal = cp.surfaceNormal.normalized;
+            RaycastHit hit;
+            if (!Physics.Raycast(cp.position + normal * 0.01f, -normal, out hit, settings.Radius + 0.06f, settings.collisionMask, QueryTriggerInteraction.Ignore)) return null;
+            Transform owner = hit.collider.transform;
+            if (IsProxy(owner.gameObject) && owner.parent != null) owner = owner.parent;
+            return CablePenetrationCheck.DisplayName(owner);
+        }
+
         public static int Add(GameObject target, LayerMask mask)
         {
             if (target == null) return 0;

@@ -46,6 +46,9 @@ namespace TokageWorks
             GameObjectUtility.EnsureUniqueNameForSibling(instance);
             ApplyKind(instance, kind);
             Undo.RegisterCreatedObjectUndo(instance, "Place Cable Prop");
+            // ケーブルが小物の上に乗るよう、ケーブル用の Collider を付ける（EditorOnly なので、アップロードしたワールドには入らない。
+            // プレハブそのものには入れない：前の版で置いた小物と、Project からドラッグした小物は変えない）
+            CableProxyCollider.Add(instance, CableSettings.DEFAULT_COLLISION_MASK);
             return instance;
         }
 

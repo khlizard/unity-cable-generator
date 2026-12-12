@@ -1227,7 +1227,17 @@ namespace TokageWorks
                         // どの面の区間かを、行でも分かるようにする（「区間 1」だけでは、脚か天板かが押すまで分からなかった）
                         Vector3 faceNormal = cps[end].surfaceNormal;
                         string face = faceNormal.sqrMagnitude < 1e-6f ? "" : faceNormal.y > 0.7f ? "上の面" : faceNormal.y < -0.7f ? "下の面" : "横の面";
-                        GUILayout.Label(new GUIContent(face, "この区間を留めた面の向き。上の面は床や天板の上、横の面は壁や机の脚、縁"), EditorStyles.miniLabel, GUILayout.Width(40f));
+                        // 留めた物の名前が分かれば、名前を出す（「区間 1」と面の向きだけでは、脚か天板かが分からなかった）。
+                        // 名前は保存せず、その場で面を調べる（物の名前を変えても、消しても、古い名前が残らない）
+                        string surfaceName = CableProxyCollider.SurfaceName(cps[end], working.settings);
+                        if (surfaceName != null)
+                        {
+                            GUILayout.Label(new GUIContent(surfaceName, $"この区間を留めた物：{surfaceName}（{face}）"), EditorStyles.miniLabel, GUILayout.MinWidth(40f), GUILayout.MaxWidth(RunLengthShown(cps, section) ? 150f : 230f));
+                        }
+                        else
+                        {
+                            GUILayout.Label(new GUIContent(face, "この区間を留めた面の向き。上の面は床や天板の上、横の面は壁や机の脚、縁"), EditorStyles.miniLabel, GUILayout.Width(40f));
+                        }
                         GUILayout.Label(new GUIContent($"{count} か所", "この区間の留める点の数。上の「数」か「間隔」で変える"), EditorStyles.miniLabel, GUILayout.Width(44f));
                         // まっすぐな区間は、長さを数字で直せる（マウスでは 2 m ちょうどに置きにくい）
                         float runLength = Vector3.Distance(cps[section.runStart].position, cps[end].position);
@@ -1681,6 +1691,12 @@ namespace TokageWorks
         }
 
         // ---------- メッセージ（スクロールの外。いつも見える） ----------
+
+        /// <summary>区間の行に、長さの欄が出るか（30 cm 以上の区間）</summary>
+        private static bool RunLengthShown(List<CableControlPoint> cps, CableFasten.Section section)
+        {
+            return Vector3.Distance(cps[section.runStart].position, cps[section.end].position) >= 0.3f;
+        }
 
         private void DrawMessages()
         {

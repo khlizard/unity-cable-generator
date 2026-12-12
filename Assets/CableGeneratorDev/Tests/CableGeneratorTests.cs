@@ -3321,6 +3321,45 @@ namespace TokageWorks
             }
         }
 
+        // 置いた小物にはケーブル用の Collider が付く。差し込み口に挿したケーブルが、それで押し出されて崩れないこと、
+        // 小物をまたいだケーブルが小物の上に乗ること
+        [Test]
+        public void Props_PlacedStrip_PluggedCableSettlesWithoutPenetration_AndRestsOnTheStrip()
+        {
+            GameObject strip = CableProps.Place(CableProps.ENTRIES[0], new Vector3(43f, 0f, 43f), CableMaterialKind.Standard);
+            CableData plugged = CreateData(new Vector3(43f, 0f, 43f), new Vector3(43.9f, 0f, 43.5f), 1.4f, 5);
+            CableData across = CreateData(new Vector3(43f, 0f, 42.6f), new Vector3(43f, 0f, 43.4f), 1.0f, 6);
+            try
+            {
+                Physics.SyncTransforms();
+                foreach (CableData data in new[] { plugged, across }) data.settings.environmentCollision = true;
+                Transform port = strip.transform.Find("Port_Outlet1");
+                Assert.IsTrue(CableAutoRouter.ApplyTerminal(plugged, true, port));
+                string message;
+                Assert.IsTrue(CablePipeline.Generate(plugged, out message), message);
+                CablePipeline.SimulateBlocking(plugged);
+                Assert.That(Vector3.Distance(port.position, plugged.positions[0]), Is.LessThan(0.002f), "挿した端は、差し込み口から動かない");
+                List<CablePenetrationCheck.Hit> hits = CablePenetrationCheck.Find(plugged.positions, plugged.settings,
+                    CableShapeInitializer.EndClearance(plugged.settings, true), CableShapeInitializer.EndClearance(plugged.settings, false));
+                Assert.AreEqual(0, hits.Count, "挿したケーブルは、小物を突き抜けない");
+                foreach (Vector3 position in plugged.positions) Assert.Greater(position.y, -0.01f, "床（仮の床）を抜けない");
+
+                // 小物をまたぐケーブル：まん中は小物の上（ケースの高さは 3 cm ほど）に乗る
+                Assert.IsTrue(CablePipeline.Generate(across, out message), message);
+                CablePipeline.SimulateBlocking(across);
+                float highest = 0f;
+                foreach (Vector3 position in across.positions) highest = Mathf.Max(highest, position.y);
+                Assert.Greater(highest, 0.02f, "小物の上に乗る（すり抜けて床に寝ない）");
+                Assert.AreEqual(0, CablePenetrationCheck.Find(across.positions, across.settings, 0.02f, 0.02f).Count);
+            }
+            finally
+            {
+                Object.DestroyImmediate(strip);
+                Object.DestroyImmediate(plugged);
+                Object.DestroyImmediate(across);
+            }
+        }
+
         [Test]
         public void Props_Switch_ReplacesToolMaterials_AndLeavesCustomAlone()
         {

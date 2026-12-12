@@ -49,7 +49,7 @@ Other buttons you will use often:
 | 離れているケーブルを合わせ直す | Re-fit cables whose equipment has been moved |
 | 床や壁に這わせる / テープで留める・クリップで留める | Run straight along a floor or wall: click where the run starts, turns and ends. The cable is fastened there with tape or clips (also every 50 cm in between) and sags only slightly between them |
 | 棒に巻きつける / 棒を 2 か所クリックして追加 | Wrap around a pole: click the pole twice (where the wrap starts and ends) |
-| 区間 1, 区間 2, … | Rows for fastened points in the simple view: one row per straight run on one surface, with the surface direction (上の面 = top, 横の面 = side), its count, a length field and × (remove that run) |
+| 区間 1, 区間 2, … | Rows for fastened points in the simple view: one row per straight run on one surface, with the name of the object it is fastened to, its count, a length field and × (remove that run) |
 | …にケーブル用の Collider を付ける | Shown when a click or the cable passes through an object without a collider: adds an EditorOnly "Cable Collider" child so cables can rest on it. Manage them in the "ケーブル用の Collider" tab of `Tools > TokageWorks > Ports and Custom Connectors` |
 | ほかのケーブルと束ねる / Scene でケーブルをクリック | Fasten beside a saved cable that is fastened with tape or clips: click that cable, and this cable gets the same fastened points shifted sideways by the cable widths (for running several cables together down a desk leg or around an edge) |
 | 色 | Color of the cable and plug bodies: black, white, gray, red, blue, yellow, green |
@@ -73,7 +73,7 @@ Details are in the [manual](Packages/works.tokage.cable-generator/Manual/CableGe
 
 ### Bundled props
 
-The package includes three models: a 6-outlet power strip, a black household power strip (5 outlets on top and 1 on the end), and a cable reel. Place them with "小物を置く" (Place a prop) on the first screen of the window: "電源タップ" is the power strip, "家庭用タップ" is the household power strip, and "ケーブルリール" is the cable reel. Their outlets carry markers (`Port_Outlet1` and so on) that you can set as the "つなぐ先" (Connect to) of a cable end. For your own equipment, add an empty child object where the socket is (+Z pointing out) and it works as a marker too. Put the expected connector in its name, such as `Port_In [HDMI]`, and the window warns you when a cable with a different connector is connected.
+The package includes three models: a 6-outlet power strip, a black household power strip (5 outlets on top and 1 on the end), and a cable reel. Place them with "小物を置く" (Place a prop) on the first screen of the window: "電源タップ" is the power strip, "家庭用タップ" is the household power strip, and "ケーブルリール" is the cable reel. Their outlets carry markers (`Port_Outlet1` and so on) that you can set as the "つなぐ先" (Connect to) of a cable end. For your own equipment, add an empty child object where the socket is (+Z pointing out) and it works as a marker too. Put the expected connector in its name, such as `Port_In [HDMI]`, and the window warns you when a cable with a different connector is connected. Props placed this way get a "Cable Collider" (EditorOnly), so cables rest on them.
 
 ![The bundled power strip, household power strip, and cable reel](Packages/works.tokage.cable-generator/Manual/Images~/props.jpg)
 
