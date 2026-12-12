@@ -1273,7 +1273,7 @@ namespace TokageWorks
 
         // ---------- ほかのケーブルに沿わせる ----------
 
-        internal const string NOT_FASTENED_NOTICE = "このケーブルは留めていません。束ねられるのは、テープやクリップで留めて保存したケーブルです。先に、このケーブルを「編集」で開いて留め、保存してください";
+        internal const string NOT_FASTENED_NOTICE = "留めていないケーブルとは束ねられません。束ねる相手は、テープやクリップで留めて保存したケーブルです";
         private readonly List<bool> followCandidateOk = new List<bool>();
         private bool followHoverOk;
 
