@@ -72,9 +72,9 @@ GAP = 20
 half = (H - GAP) // 2
 
 # 留めて這わせる
-im, d = base("床や壁に留めて這わせる", "テープやクリップで留めた所は動かず まっすぐ通せます")
-paste(im, shots + "/promo_fasten_wide.png", (0, 0, 1920, 900), (MARGIN, TOP, W, half), "壁はクリップ 床はテープ")
-paste(im, shots + "/promo_fasten_close.png", None, (MARGIN, TOP + half + GAP, W, half), "角も曲がれます", chip_bottom=True)
+im, d = base("床や机に留めて這わせる", "テープやクリップで留めた所は動かず まっすぐ通せます")
+paste(im, shots + "/promo_fasten_wide.png", (0, 380, 1920, 1080), (MARGIN, TOP, W, half), "床はテープ 角も曲がれます")
+paste(im, shots + "/promo_desk_close.png", (0, 60, 1920, 1000), (MARGIN, TOP + half + GAP, W, half), "机の縁を回り込んで脚づたいに床へ", chip_bottom=True)
 im.save(out_dir + "/booth_v110_fasten.png")
 
 # 端子 26 種類

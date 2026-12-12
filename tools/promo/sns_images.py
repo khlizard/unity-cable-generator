@@ -1,7 +1,7 @@
 # SNS 用の画像（1.1.0 の告知）を作る。
 # 使い方: python tools/promo/sns_images.py <撮った画像のフォルダ> <出力フォルダ>
 #   撮った画像：PromoShots.ShootAll の出力（promo_*.png）
-# できるもの：見出しの 1 枚（16:9 と正方形）と、機能ごとの 3 枚（16:9）。正方形の機能ごとの画像は Booth のスライドを使う。
+# できるもの：見出しの 1 枚（16:9 と正方形）と、機能ごとの 4 枚（16:9）。正方形の機能ごとの画像は Booth のスライドを使う。
 # 文字は Noto Sans JP。見出しは言い切り、読点を入れない、数字の前後に空白を入れない。
 import sys
 from PIL import Image, ImageDraw, ImageFont
@@ -50,9 +50,9 @@ def feature(name, src, title, sub, crop=None):
     im.save(f"{out_dir}/sns_v110_{name}_wide.png")
 
 
-# 留めた写真は上半分が暗い壁なので、床の側を使う
+# 床に留めた写真は上半分が暗い壁なので、床の側を使う
 FASTEN_CROP = (240, 320, 1920, 1080)
-POINTS = ["床や壁に留めて這わせる", "あとから引いたケーブルが上に乗る", "端子は26種類 色は7色", "つなぐ先と端子を自分で足せる"]
+POINTS = ["床や机に留めて這わせる", "あとから引いたケーブルが上に乗る", "端子は26種類 色は7色", "つなぐ先と端子を自分で足せる"]
 
 
 def headline_wide():
@@ -102,7 +102,8 @@ def headline_square():
     im.save(f"{out_dir}/sns_v110_headline_square.png")
 
 
-feature("fasten", shots + "/promo_fasten_close.png", "床や壁に留めて這わせる", "テープやクリップで留めた所は動かず まっすぐ通せます", FASTEN_CROP)
+feature("fasten", shots + "/promo_fasten_close.png", "床や机に留めて這わせる", "テープやクリップで留めた所は動かず まっすぐ通せます", FASTEN_CROP)
+feature("fasten_desk", shots + "/promo_desk_close.png", "机の縁を回り込んで床へ下ろせます", "天板の出っ張りをよけて 脚づたいにクリップで留められます")
 feature("stack", shots + "/promo_stack_close.png", "あとから引いたケーブルが上に乗る", "先に作ったケーブルを突き抜けずに またいで通ります")
 feature("variety", shots + "/promo_variety_wide.png", "色もカールコードも選べます", "7色のケーブルと カール・3本並び・L字のプラグ", (0, 100, 1920, 1080))
 headline_wide()

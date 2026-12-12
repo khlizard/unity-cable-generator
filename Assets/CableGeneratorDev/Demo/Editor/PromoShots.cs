@@ -30,6 +30,7 @@ namespace TokageWorks
                 Fasten();
                 Stack();
                 Variety();
+                Desk();
             }
             finally
             {
@@ -48,11 +49,11 @@ namespace TokageWorks
         {
             outDir = System.Environment.GetEnvironmentVariable("PROMO_SHOT_DIR");
             if (string.IsNullOrEmpty(outDir)) { Debug.LogError("PROMO PROMO_SHOT_DIR が決まっていません"); return; }
-            // PROMO_CUTS にカットの名前（desk,wrap,fasten,stack,variety,connectors）を並べると、そのカットだけ撮り直す
+            // PROMO_CUTS にカットの名前（desk,wrap,fasten,fastendesk,stack,variety,connectors）を並べると、そのカットだけ撮り直す
             string only = System.Environment.GetEnvironmentVariable("PROMO_CUTS");
             var cuts = new Dictionary<string, System.Action>
             {
-                { "desk", VideoDesk }, { "wrap", VideoWrap }, { "fasten", VideoFasten },
+                { "desk", VideoDesk }, { "wrap", VideoWrap }, { "fasten", VideoFasten }, { "fastendesk", VideoFastenDesk },
                 { "stack", VideoStack }, { "variety", VideoVariety }, { "connectors", VideoConnectors },
             };
             try
@@ -71,31 +72,14 @@ namespace TokageWorks
             }
         }
 
-        /// <summary>机の上をテープで這わせ、脚を伝って床へ下ろす（「机にきれいに這わせる」の見本）。出力は promo_desk_*.png</summary>
+        /// <summary>床の電源タップから机の脚を伝い、天板の出っ張りを回り込んで、机の上の機材へ（「机にきれいに這わせる」の見本）。出力は promo_desk_*.png。ShootAll でも撮る</summary>
         public static void ShootDesk()
         {
             outDir = System.Environment.GetEnvironmentVariable("PROMO_SHOT_DIR");
             if (string.IsNullOrEmpty(outDir)) { Debug.LogError("PROMO PROMO_SHOT_DIR が決まっていません"); return; }
             try
             {
-                EditorSceneManager.OpenScene("Assets/CableGeneratorDev/Demo/CableDemo.unity", OpenSceneMode.Single);
-                Physics.SyncTransforms();
-                QualitySettings.shadowDistance = 12f;
-                QualitySettings.shadows = ShadowQuality.All;
-                // 机の天板は y = 0.74、右奥の脚の外側の面は x = 0.765
-                CableData cable = New("機材の電源ケーブル", CableColor.Black, new Vector3(-0.26f, 0.785f, 0.13f), new Vector3(1.05f, 0.006f, 0.6f), 3, DESK_SLACK);
-                Direction(cable, true, Vector3.forward);
-                cable.settings.fastenTapeColor = CableFastenerColor.Silver;
-                Pin(cable, new Vector3(-0.05f, 0.74f, 0.27f), Vector3.up, CableFastenerType.Tape);
-                Pin(cable, new Vector3(0.30f, 0.74f, 0.27f), Vector3.up, CableFastenerType.Tape);
-                Pin(cable, new Vector3(0.62f, 0.74f, 0.27f), Vector3.up, CableFastenerType.Tape);
-                Pin(cable, new Vector3(0.765f, 0.55f, 0.29f), Vector3.right, CableFastenerType.Clip);
-                Pin(cable, new Vector3(0.765f, 0.30f, 0.29f), Vector3.right, CableFastenerType.Clip);
-                Pin(cable, new Vector3(0.765f, 0.08f, 0.29f), Vector3.right, CableFastenerType.Clip);
-                Build(cable, "DeskFasten");
-                Debug.Log($"PROMO desk length={cable.settings.cableLength:0.00} points={cable.controlPoints.Count}");
-                Shot("promo_desk_wide.png", 1920, 1080, new Vector3(1.55f, 1.25f, 1.55f), new Vector3(0.35f, 0.55f, 0.2f), 40f);
-                Shot("promo_desk_close.png", 1920, 1080, new Vector3(0.75f, 1.15f, 1.05f), new Vector3(0.25f, 0.74f, 0.25f), 40f);
+                Desk();
             }
             finally
             {
@@ -103,6 +87,47 @@ namespace TokageWorks
                 temp.Clear();
                 AssetDatabase.DeleteAsset(TEMP_FOLDER);
             }
+        }
+
+        private static void Desk()
+        {
+            EditorSceneManager.OpenScene("Assets/CableGeneratorDev/Demo/CableDemo.unity", OpenSceneMode.Single);
+            Physics.SyncTransforms();
+            QualitySettings.shadowDistance = 12f;
+            QualitySettings.shadows = ShadowQuality.All;
+            CableData cable = DeskRoute();
+            Build(cable, "DeskFasten");
+            Debug.Log($"PROMO desk length={cable.settings.cableLength:0.00} points={cable.controlPoints.Count}");
+            Shot("promo_desk_wide.png", 1920, 1080, DESK_WIDE.from, DESK_WIDE.lookAt, DESK_WIDE.fov);
+            Shot("promo_desk_close.png", 1920, 1080, DESK_CLOSE.from, DESK_CLOSE.lookAt, DESK_CLOSE.fov);
+            Shot("promo_desk_edge.png", 1920, 1080, DESK_EDGE.from, DESK_EDGE.lookAt, DESK_EDGE.fov);
+        }
+
+        private static readonly Pose DESK_WIDE = new Pose(new Vector3(-1.75f, 0.95f, 1.75f), new Vector3(-0.42f, 0.42f, 0.42f), 40f);
+        private static readonly Pose DESK_CLOSE = new Pose(new Vector3(-1.22f, 0.93f, 0.95f), new Vector3(-0.66f, 0.62f, 0.30f), 40f);
+        // 天板の出っ張りを回り込む所を、少し下から
+        private static readonly Pose DESK_EDGE = new Pose(new Vector3(-1.08f, 0.66f, 0.80f), new Vector3(-0.72f, 0.66f, 0.31f), 36f);
+
+        /// <summary>
+        /// 机に這わせる見本のケーブル。脚の手前の面（z = 0.315）をクリップで上がり、脚より出っ張った天板の縁（z = 0.35）と
+        /// 天板の上（y = 0.74）をテープで留めて、機材へ向かう。
+        /// </summary>
+        private static CableData DeskRoute()
+        {
+            CableData cable = New("機材の電源ケーブル", CableColor.Gray, new Vector3(0.34f, 0.04f, 0.95f), new Vector3(-0.26f, 0.785f, 0.13f), 3, DESK_SLACK);
+            Direction(cable, true, Vector3.up);
+            Direction(cable, false, Vector3.forward);
+            // 黒い脚と木の天板の上で見分けがつくよう、ケーブルは灰色、テープは白にする
+            cable.settings.fastenTapeColor = CableFastenerColor.White;
+            cable.settings.fastenTapeWidth = 0.03f;
+            const float x = -0.741f;
+            Pin(cable, new Vector3(x, 0.105f, 0.315f), Vector3.forward, CableFastenerType.Clip);
+            Pin(cable, new Vector3(x, 0.375f, 0.315f), Vector3.forward, CableFastenerType.Clip);
+            Pin(cable, new Vector3(x, 0.563f, 0.315f), Vector3.forward, CableFastenerType.Clip);
+            // 縁の面は高さが 4 cm しかないので、はみ出さないクリップで留める。天板の上のテープは、縁から少し入った所に貼る
+            Pin(cable, new Vector3(x, 0.718f, 0.35f), Vector3.forward, CableFastenerType.Clip);
+            Pin(cable, new Vector3(x, 0.74f, 0.285f), Vector3.up, CableFastenerType.Tape);
+            return cable;
         }
 
         private const float DESK_SLACK = 0.05f;
@@ -174,7 +199,7 @@ namespace TokageWorks
             Hold(p1, p1, 14);
         }
 
-        /// <summary>床はテープ、壁はクリップで留めたケーブルを、カメラが追う</summary>
+        /// <summary>床にテープで留めたケーブルを、カメラが追う</summary>
         private static void VideoFasten()
         {
             Stage(new Color(0.20f, 0.20f, 0.21f), new Color(0.13f, 0.13f, 0.14f));
@@ -182,7 +207,6 @@ namespace TokageWorks
             BeginFilm("fasten");
             Pose p0 = new Pose(new Vector3(1.30f, 0.34f, 1.15f), new Vector3(0.55f, 0.12f, 0.3f), 42f);
             Pose p1 = new Pose(new Vector3(0.45f, 0.44f, 1.40f), new Vector3(0.1f, 0.2f, 0.2f), 46f);
-            Pose p2 = new Pose(new Vector3(-0.08f, 0.44f, 1.60f), new Vector3(-0.08f, 0.14f, 0.5f), 50f);
             Hold(p0, p0, 4);
 
             // 床：テープを 1 つずつ足していく見せ方にはせず、できた形をなじませる所を見せる
@@ -195,10 +219,20 @@ namespace TokageWorks
             Pin(floor, new Vector3(-0.78f, 0f, 1.3f), Vector3.up, CableFastenerType.Tape);
             Settle(floor, "FilmFloor", p0, p1, 10, 50, 8);
 
-            CableData wall = New("電源ケーブル（標準）", CableColor.White, new Vector3(-1.75f, 0.004f, 0.25f), new Vector3(1.75f, 0.004f, 0.3f), 3, 0.1f);
-            for (int i = 0; i <= 6; i++) Pin(wall, new Vector3(-1.2f + i * 0.4f, 0.60f, 0f), Vector3.forward, CableFastenerType.Clip);
-            Settle(wall, "FilmWall", p1, p2, 10, 70, 8);
-            Hold(p2, p2, 20);
+            Hold(p1, p1, 14);
+        }
+
+        /// <summary>床の電源タップから机の脚を伝い、天板の出っ張りを回り込んで、机の上の機材へ</summary>
+        private static void VideoFastenDesk()
+        {
+            EditorSceneManager.OpenScene("Assets/CableGeneratorDev/Demo/CableDemo.unity", OpenSceneMode.Single);
+            Physics.SyncTransforms();
+            QualitySettings.shadowDistance = 12f;
+            QualitySettings.shadows = ShadowQuality.All;
+            BeginFilm("fastendesk");
+            Hold(DESK_WIDE, DESK_WIDE, 6);
+            Settle(DeskRoute(), "FilmDesk", DESK_WIDE, DESK_CLOSE, 12, 78, 2);
+            Hold(DESK_CLOSE, DESK_CLOSE, 24);
         }
 
         /// <summary>あとから引いたケーブルが、先のケーブルの上に乗る</summary>
@@ -423,14 +457,10 @@ namespace TokageWorks
 
         // ---------- 場面 ----------
 
-        /// <summary>床はテープ、壁はクリップで留めて這わせる。手前に新しい端子の端を並べる</summary>
+        /// <summary>床にテープで留めて這わせる。手前に新しい端子の端を並べる（机に這わせる見本は ShootDesk）</summary>
         private static void Fasten()
         {
             Stage(new Color(0.20f, 0.20f, 0.21f), new Color(0.13f, 0.13f, 0.14f));
-
-            CableData wall = New("電源ケーブル（標準）", CableColor.White, new Vector3(-1.75f, 0.004f, 0.25f), new Vector3(1.75f, 0.004f, 0.3f), 3, 0.1f);
-            for (int i = 0; i <= 6; i++) Pin(wall, new Vector3(-1.2f + i * 0.4f, 0.60f, 0f), Vector3.forward, CableFastenerType.Clip);
-            Build(wall, "FastenWall");
 
             CableData floor = New("電源ケーブル（太・硬い）", CableColor.Black, new Vector3(1.9f, 0.006f, 0.45f), new Vector3(-0.66f, 0.006f, 1.7f), 5, 0.05f);
             floor.settings.fastenTapeColor = CableFastenerColor.Silver;
@@ -459,7 +489,7 @@ namespace TokageWorks
             Light(new Vector3(-2.2f, 2.3f, 2.4f), new Vector3(0.1f, 0.15f, 0.55f), 5.2f);
             Shot("promo_fasten_wide.png", 1920, 1080, new Vector3(-0.08f, 0.44f, 1.66f), new Vector3(-0.08f, 0.13f, 0.5f), 50f);
             Shot("promo_fasten_square.png", 1080, 1080, new Vector3(0.55f, 0.62f, 1.75f), new Vector3(0.25f, 0.2f, 0.3f), 46f);
-            // 壁のクリップと床のテープに寄る
+            // 床のテープと角に寄る
             Shot("promo_fasten_close.png", 1920, 1080, new Vector3(1.55f, 0.36f, 1.05f), new Vector3(0.75f, 0.2f, 0.15f), 40f);
         }
 
