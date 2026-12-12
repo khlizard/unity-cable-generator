@@ -10,8 +10,8 @@
 録画中は本物のマウスカーソルが動くので、マウスとキーボードに触れないこと。
 やめるときは Esc を押すか、マウスを動かす。
 
-出力は recordings/cutNN_日時.mp4。撮り直しても、前のファイルは消さない。
-コンテは docs/video/storyboard.md。
+出力は promo/video/recordings/cutNN_日時.mp4。撮り直しても、前のファイルは消さない。
+コンテは promo/video/storyboard.md。
 
 .EXAMPLE
 pwsh tools/record-demo.ps1 -Cut 4
@@ -52,7 +52,7 @@ $cutFile = Join-Path $temp 'demo-cut.txt'
 $ready = Join-Path $temp 'demo-ready.txt'
 $go = Join-Path $temp 'demo-go.txt'
 $done = Join-Path $temp 'demo-done.txt'
-$outDir = Join-Path $repo 'recordings'
+$outDir = Join-Path $repo 'promo\video\recordings'
 
 if ($BuildScene) { $cuts = @() }
 elseif ($All) { $cuts = 1..$CUT_COUNT }

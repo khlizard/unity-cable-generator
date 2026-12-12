@@ -42,7 +42,7 @@ pwsh tools/record-demo.ps1 -All       # 全カットを順に撮る
 pwsh tools/record-demo.ps1 -Cut 4 -NoRecord   # 録画せずに動きだけ見る
 ```
 
-- Unity が開いていなければ、スクリプトが起動します。できた動画は `recordings/cutNN_日時.mp4` です（撮り直しても前のものは残ります）。
+- Unity が開いていなければ、スクリプトが起動します。できた動画は `promo/video/recordings/cutNN_日時.mp4` です（撮り直しても前のものは残ります）。
 - 録画する範囲は、主画面の左上から 1920×1080 です。Unity の窓は自動でこの範囲に合わせます。
 - キーボードのキーは押しません。動かすのはマウスだけです。
 - スクリプトを直したあとは、次に撮るときに Unity が自動でコンパイルします。`DemoSceneBuilder.cs` を直したときは、`pwsh tools/record-demo.ps1 -BuildScene` でシーンを作り直します。

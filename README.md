@@ -62,6 +62,7 @@ VRC Light Volumes や Mochie のシェーダーが入っていれば、それら
 |---|---|
 | `Packages/works.tokage.cable-generator` | 配布するパッケージ |
 | `Assets/CableGeneratorDev` | テスト、動作確認用のシーン、紹介動画の撮影用のシーンと演出（配布物には入らない）。`Tests/Fixtures` には、公開した版で作ったシーンとケーブルを、互換の確認用に置いている |
+| `promo` | Booth・SNS・紹介動画の素材の置き場（[場所の一覧](promo/README.md)）。リポジトリに入っているのはコンテと一覧だけで、画像・動画・文案は手元にだけ置く |
 | `tools` | `.unitypackage` を作るスクリプト、マニュアルの HTML を作るスクリプト（`tools/manual` に図と骨組み）、紹介動画を録画するスクリプト、fixture を作るスクリプト（`tools/fixtures`） |
 
 テストは、Test Runner の EditMode で実行します。コマンドで実行するときは次のとおりです。
@@ -70,7 +71,7 @@ VRC Light Volumes や Mochie のシェーダーが入っていれば、それら
 Unity.exe -batchmode -projectPath . -runTests -testPlatform EditMode -testResults results.xml
 ```
 
-紹介動画は、`pwsh tools/record-demo.ps1 -Cut 4`（全カットは `-All`）で、Unity を自動で操作しながら録画します。Windows と ffmpeg が要ります。カットの内容は [コンテ](docs/video/storyboard.md) にあります。 1.1.0 の動画と告知の画像は、画面を録画せずに作ります。`PromoShots.ShootAll`（写真）と `PromoShots.ShootVideo`（動画のコマ）をバッチモードで動かし、`tools/promo/` の `booth_slides.py`・`sns_images.py`・`promo_video.py` でまとめます（手順はコンテにあります）。
+紹介動画は、`pwsh tools/record-demo.ps1 -Cut 4`（全カットは `-All`）で、Unity を自動で操作しながら録画します。Windows と ffmpeg が要ります。カットの内容は [コンテ](promo/video/storyboard.md) にあります。 1.1.0 の動画と告知の画像は、画面を録画せずに作ります。`PromoShots.ShootAll`（写真）と `PromoShots.ShootVideo`（動画のコマ）をバッチモードで動かし、`tools/promo/` の `booth_slides.py`・`sns_images.py`・`promo_video.py` でまとめます（手順はコンテにあります）。
 
 `pwsh tools/ux-probe.ps1 shot`（ほかに `click X Y` など）は、開いている Unity の画面を画像で返し、カーソルを動かさずに操作します。使い方を知らない AI エージェントに操作させて、迷う所を調べるのに使いました。命令の一覧はスクリプトの先頭にあります。
 

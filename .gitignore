@@ -36,11 +36,15 @@ sysinfo.txt
 *.unitypackage
 *.zip
 
-# 紹介動画の録画（tools/record-demo.ps1 が作る）
+# マニュアルの写真の撮影先（ManualShots が作る）
 /recordings/
 
 # 手元だけのメモ
 *.local.md
 
-# Booth の商品画像の候補（録画やワールドから取り出したもの）
-/booth-images/
+# 告知の素材（promo/README.md に場所の一覧）。画像と動画はリポジトリに入れない
+/promo/booth/images/
+/promo/sns/images/
+/promo/video/recordings/
+/promo/video/*.mp4
+/promo/video/promo30_make.py
