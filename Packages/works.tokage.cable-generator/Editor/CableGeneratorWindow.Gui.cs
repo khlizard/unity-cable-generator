@@ -624,6 +624,14 @@ namespace TokageWorks
                     if (EditorGUI.EndChangeCheck()) SetTerminal(isStart, picked);
                     if (terminal != null)
                     {
+                        // 隣の差し込み口へ挿し替える入口（「外す」→「置き直す」の 2 段を、探し当てられない人がいた）
+                        if (GUILayout.Button(new GUIContent("つなぎ替える", "この端を、ほかのつなぐ先へつなぎ替える。押してから、Scene ビューで新しいつなぐ先（水色の丸）か、置きたい所をクリックする。いまのつなぐ先からは外れる（つなぐ先そのものは動かない）"), GUILayout.Width(80f)))
+                        {
+                            SetTerminal(isStart, null);
+                            handles.SetMode(isStart ? CableSceneHandles.Mode.PlaceStart : CableSceneHandles.Mode.PlaceEnd);
+                            GUIUtility.ExitGUI();
+                        }
+                        CableGuiProbe.Mark(isStart ? "relinkStart" : "relinkEnd");
                         if (GUILayout.Button(new GUIContent("外す", "この端をつなぐ先から切り離す（形は今のまま残る）"), GUILayout.Width(40f)))
                         {
                             SetTerminal(isStart, null);
@@ -1518,7 +1526,10 @@ namespace TokageWorks
                 bool followed = false;
                 foreach (CableControlPoint cp in working.controlPoints) followed |= CableFollow.IsValid(cp);
                 // 沿わせた区間がずれると思って、押さずに保存する人がいた
-                status = followed
+                List<GameObject> offered = CurrentOffers();
+                status = offered.Count > 0
+                    ? $"先に、下の「{OfferNames(offered)}にケーブル用の Collider を付ける」を押してください（このままなじませると、すり抜けて落ちます）"
+                    : followed
                     ? "次は「重力でなじませる」を押してください（物理演算で自然な形にします。沿わせた区間は動きません）"
                     : CableFasten.Any(working.controlPoints)
                         ? "次は「重力でなじませる」を押してください（物理演算で自然な形にします。留めた所は動かず、留めた間が重さで少し緩みます）"
@@ -1670,6 +1681,22 @@ namespace TokageWorks
         private void DrawMessages()
         {
             string error;
+            // Collider の無い物をクリックしたときは、ケーブル用の Collider を付けるボタンをその場に置く。
+            // お知らせの上に置く（お知らせが長いと、下に置いたボタンがウィンドウの外へ切れて、見つけられなかった）
+            List<GameObject> offers = CurrentOffers();
+            if (offers.Count > 0)
+            {
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    if (GUILayout.Button(new GUIContent($"{OfferNames(offers)}にケーブル用の Collider を付ける",
+                            "この物の子に「Cable Collider」を作り、同じ形の Mesh Collider を付ける。この物そのものは変えない。タグが EditorOnly なので、アップロードしたワールドには入らない。Ctrl+Z で戻せる"), GUILayout.Height(24f)))
+                    {
+                        AddOfferedColliders();
+                        GUIUtility.ExitGUI();
+                    }
+                    CableGuiProbe.Mark("addCableCollider");
+                }
+            }
             if (working.controlPoints.Count >= 2 && !CableShapeInitializer.Validate(working.settings, working.controlPoints, out error))
             {
                 EditorGUILayout.HelpBox(error, MessageType.Error);
@@ -1677,22 +1704,6 @@ namespace TokageWorks
             else if (!string.IsNullOrEmpty(message))
             {
                 EditorGUILayout.HelpBox(message, messageType);
-            }
-            // Collider の無い物をクリックしたときは、ケーブル用の Collider を付けるボタンをその場に置く
-            colliderOffers.RemoveAll(go => go == null);
-            if (colliderOffers.Count > 0)
-            {
-                using (new EditorGUILayout.HorizontalScope())
-                {
-                    GUILayout.FlexibleSpace();
-                    if (GUILayout.Button(new GUIContent($"{OfferNames(colliderOffers)}にケーブル用の Collider を付ける",
-                            "この物の子に「Cable Collider」を作り、同じ形の Mesh Collider を付ける。この物そのものは変えない。タグが EditorOnly なので、アップロードしたワールドには入らない。Ctrl+Z で戻せる")))
-                    {
-                        AddOfferedColliders();
-                        GUIUtility.ExitGUI();
-                    }
-                    CableGuiProbe.Mark("addCableCollider");
-                }
             }
             // なじませたあとも突き抜けていれば、直す操作（中間点を足す）をその場に置く
             if (handles.penetrations.Count > 0 && shapeSettled && !runner.IsRunning && working.controlPoints.Count >= 2)

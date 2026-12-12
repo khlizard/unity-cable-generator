@@ -423,5 +423,47 @@ namespace TokageWorks.Tests
                 Object.DestroyImmediate(desk);
             }
         }
+
+        [Test]
+        public void MovingALinkedEnd_MovesOnlyTheCableEnd_NotThePort()
+        {
+            // つないだ端を矢印で動かしても、つなぐ先（差し込み口）は動かない。ウィンドウには「離れた」ことだけが伝わる
+            var data = ScriptableObject.CreateInstance<CableData>();
+            var equipment = new GameObject("TestEquipment");
+            var port = new GameObject("TestPort");
+            try
+            {
+                port.transform.SetParent(equipment.transform, false);
+                port.transform.position = new Vector3(71f, 0.8f, 70f);
+                data.controlPoints.Add(new CableControlPoint { position = new Vector3(70f, 0.8f, 70f) });
+                data.controlPoints.Add(new CableControlPoint { position = port.transform.position });
+                Assert.IsTrue(CableAutoRouter.MeasureEnd(data, false, port.transform).Matches);
+
+                var handles = new CableSceneHandles { endLocked = true, endTerminal = port.transform };
+                var told = new List<bool>();
+                handles.LockedEndMoved = isStart => told.Add(isStart);
+                Vector3 portBefore = port.transform.position;
+                Vector3 equipmentBefore = equipment.transform.position;
+
+                handles.MovePoint(data, 1, new Vector3(71.2f, 0.9f, 70.1f));
+
+                Assert.AreEqual(new Vector3(71.2f, 0.9f, 70.1f), data.controlPoints[1].position, "ケーブルの端は動く");
+                Assert.AreEqual(portBefore, port.transform.position, "つなぐ先は動かない");
+                Assert.AreEqual(equipmentBefore, equipment.transform.position, "機材も動かない");
+                Assert.AreEqual(1, told.Count, "ウィンドウに、離れたことを 1 回伝える");
+                Assert.IsFalse(told[0], "終点の側");
+                Assert.IsFalse(CableAutoRouter.MeasureEnd(data, false, port.transform).Matches, "端とつなぐ先は離れている");
+
+                // つないでいない端（始点）を動かしても、何も伝えない
+                handles.MovePoint(data, 0, new Vector3(70f, 0.8f, 70.3f));
+                Assert.AreEqual(1, told.Count);
+            }
+            finally
+            {
+                Object.DestroyImmediate(port);
+                Object.DestroyImmediate(equipment);
+                Object.DestroyImmediate(data);
+            }
+        }
     }
 }

@@ -49,11 +49,11 @@ namespace TokageWorks
         {
             outDir = System.Environment.GetEnvironmentVariable("PROMO_SHOT_DIR");
             if (string.IsNullOrEmpty(outDir)) { Debug.LogError("PROMO PROMO_SHOT_DIR が決まっていません"); return; }
-            // PROMO_CUTS にカットの名前（desk,wrap,fasten,fastendesk,stack,variety,connectors）を並べると、そのカットだけ撮り直す
+            // PROMO_CUTS にカットの名前（desk,wrap,fasten,fastendesk,bundle,stack,variety,connectors）を並べると、そのカットだけ撮り直す
             string only = System.Environment.GetEnvironmentVariable("PROMO_CUTS");
             var cuts = new Dictionary<string, System.Action>
             {
-                { "desk", VideoDesk }, { "wrap", VideoWrap }, { "fasten", VideoFasten }, { "fastendesk", VideoFastenDesk },
+                { "desk", VideoDesk }, { "wrap", VideoWrap }, { "fasten", VideoFasten }, { "fastendesk", VideoFastenDesk }, { "bundle", VideoBundle },
                 { "stack", VideoStack }, { "variety", VideoVariety }, { "connectors", VideoConnectors },
             };
             try
@@ -111,7 +111,10 @@ namespace TokageWorks
         /// 机に這わせた 1 本（leaderName）と束ねて、色違いの 3 本を足す（「ほかのケーブルと束ねる」の見本）。
         /// ウィンドウと同じく、相手の留める点の横に留める点を写す。出力は promo_bundle_*.png
         /// </summary>
-        private static void DeskBundle(string leaderName)
+        private static void DeskBundle(string leaderName) { DeskBundle(leaderName, (cable, index) => Build(cable, "DeskBundle" + index)); }
+
+        /// <summary>place は、束ねる点を入れたケーブルを、なじませて保存する処理（動画では、なじむ所を撮りながら）</summary>
+        private static void DeskBundle(string leaderName, System.Action<CableData, int> place)
         {
             Vector3[] starts = { new Vector3(0.41f, 0.04f, 0.95f), new Vector3(0.27f, 0.04f, 0.95f), new Vector3(0.48f, 0.04f, 0.95f) };
             Vector3[] ends = { new Vector3(-0.44f, 0.795f, 0.13f), new Vector3(0.46f, 0.805f, 0.13f), new Vector3(-0.38f, 0.795f, 0.13f) };
@@ -151,7 +154,7 @@ namespace TokageWorks
                     continue;
                 }
                 cable.controlPoints.InsertRange(1, pins);
-                Build(cable, "DeskBundle" + i);
+                place(cable, i);
             }
         }
 
@@ -285,6 +288,21 @@ namespace TokageWorks
             Hold(DESK_WIDE, DESK_WIDE, 6);
             Settle(DeskRoute(), "FilmDesk", DESK_WIDE, DESK_CLOSE, 12, 78, 2);
             Hold(DESK_CLOSE, DESK_CLOSE, 24);
+        }
+
+        /// <summary>机に這わせた 1 本の横に、色違いの 3 本が 1 本ずつ束ねられていく。机の角から、縁を回り込む所へ寄る</summary>
+        private static void VideoBundle()
+        {
+            EditorSceneManager.OpenScene("Assets/CableGeneratorDev/Demo/CableDemo.unity", OpenSceneMode.Single);
+            Physics.SyncTransforms();
+            QualitySettings.shadowDistance = 12f;
+            QualitySettings.shadows = ShadowQuality.All;
+            Build(DeskRoute(), "DeskFasten");
+            BeginFilm("bundle");
+            Hold(DESK_CLOSE, DESK_CLOSE, 6);
+            DeskBundle("DeskFasten", (cable, index) =>
+                Settle(cable, "FilmBundle" + index, Mix(DESK_CLOSE, DESK_EDGE, index / 3f), Mix(DESK_CLOSE, DESK_EDGE, (index + 1) / 3f), 4, 26, 6));
+            Hold(DESK_EDGE, DESK_EDGE, 14);
         }
 
         /// <summary>あとから引いたケーブルが、先のケーブルの上に乗る</summary>

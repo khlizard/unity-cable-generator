@@ -573,6 +573,25 @@ namespace TokageWorks
 
         /// <summary>知らせの下に「ケーブル用の Collider を付ける」を出す相手（Collider が無くて、クリックやケーブルが通り抜けた物）</summary>
         private readonly List<GameObject> colliderOffers = new List<GameObject>();
+        /// <summary>いまの形がすり抜けている、Collider の無い物。形を調べ直すたびに入れ替える（ほかのお知らせが出ても消さない。消すと、警告だけ残ってボタンが無くなる）</summary>
+        private readonly List<GameObject> passedOffers = new List<GameObject>();
+
+        /// <summary>ケーブル用の Collider を付けるボタンの相手（クリックが通り抜けた物と、いまの形がすり抜けている物）</summary>
+        private List<GameObject> CurrentOffers()
+        {
+            var offers = new List<GameObject>();
+            if (working == null) return offers;
+            foreach (List<GameObject> list in new[] { colliderOffers, passedOffers })
+            {
+                foreach (GameObject go in list)
+                {
+                    if (go == null || offers.Contains(go)) continue;
+                    if (CableProxyCollider.WhyNotSolid(go, working.settings.collisionMask) == null) continue;
+                    offers.Add(go);
+                }
+            }
+            return offers;
+        }
         /// <summary>このケーブルを作っているあいだに、Collider が無いと分かった物（なじませたあと、調べていないと断る）</summary>
         private readonly List<GameObject> uncollided = new List<GameObject>();
 
@@ -587,7 +606,7 @@ namespace TokageWorks
             string why = CableProxyCollider.WhyNotSolid(target, working.settings.collisionMask) ?? "Collider がありません";
             string where = placedOn != null ? $"クリックした所ではなく、奥の{placedOn}に置きました。" : "ここには留められません。";
             string note = $"「{name}」には、ケーブルが当たる {why}。{where}" +
-                          "下のボタンでケーブル用の Collider を付けると、この上に置けて、ケーブルも乗ります（アップロードしたワールドには入りません）。";
+                          "このお知らせの上のボタンでケーブル用の Collider を付けると、この上に置けて、ケーブルも乗ります（アップロードしたワールドには入りません）。";
             ShowMessage(note, MessageType.Warning);
             colliderOffers.Add(target);
             if (!uncollided.Contains(target)) uncollided.Add(target);
@@ -605,7 +624,9 @@ namespace TokageWorks
         private void AddOfferedColliders()
         {
             var targets = new List<GameObject>();
-            foreach (GameObject go in colliderOffers) if (go != null) targets.Add(go);
+            targets.AddRange(CurrentOffers());
+            colliderOffers.Clear();
+            passedOffers.Clear();
             if (targets.Count == 0) return;
             string names = OfferNames(targets);
             int added = 0;
@@ -642,7 +663,7 @@ namespace TokageWorks
         private void ExitToIdle()
         {
             HideUnityTools(false);
-            uncollided.Clear();
+            uncollided.Clear(); passedOffers.Clear();
             runner.Stop();
             HidePreview();
             if (working != null)
@@ -866,6 +887,7 @@ namespace TokageWorks
         {
             handles.penetrations.Clear();
             handles.floats.Clear();
+            passedOffers.Clear();
             if (working == null || !working.HasShape) return;
             CableSettings s = working.settings;
             List<CablePenetrationCheck.Hit> hits = CablePenetrationCheck.Find(working.positions, s,
@@ -898,18 +920,21 @@ namespace TokageWorks
             }
             // Collider の無い机や機材を、ケーブルがすり抜けていないか（突き抜けの判定は Collider しか見ない）
             List<GameObject> passed = null;
-            if (settled && hits.Count == 0)
+            // 形を作った時点でも調べる（なじませても、Collider の無い物からは押し出されないので、先に知らせる）
+            if (hits.Count == 0)
             {
                 passed = CableProxyCollider.PassedThrough(working.positions, s, CableShapeInitializer.EndClearance(s, true) + 0.05f, CableShapeInitializer.EndClearance(s, false) + 0.05f);
                 if (passed.Count > 0)
                 {
-                    text = $"ケーブルが、Collider の無い{OfferNames(passed)}をすり抜けています。ケーブルが乗るのは、Collider のある物だけです。" +
-                           "下のボタンでケーブル用の Collider を付けると、その上に乗ります（アップロードしたワールドには入りません）。";
-                    if (!string.IsNullOrEmpty(simulationStatus)) simulationStatus = simulationStatus.Replace("。机や機材を突き抜けている所はありません", "");
+                    text = (settled ? $"ケーブルが、Collider の無い{OfferNames(passed)}をすり抜けています。" : $"いまの形は、Collider の無い{OfferNames(passed)}を通り抜けています。このままなじませても、すり抜けます。") +
+                           "ケーブルが乗るのは、Collider のある物だけです。" +
+                           "このお知らせの上のボタンでケーブル用の Collider を付けると、その上に乗ります（アップロードしたワールドには入りません）。";
+                    if (!string.IsNullOrEmpty(simulationStatus)) simulationStatus = simulationStatus.Replace("。机や機材を突き抜けている所はありません", "") + $"。ただし、Collider の無い{OfferNames(passed)}をすり抜けています";
                 }
             }
             if (text != null) ShowMessage(string.IsNullOrEmpty(message) ? text : text + "\n" + message, MessageType.Warning);
-            if (passed != null && passed.Count > 0) colliderOffers.AddRange(passed);
+            passedOffers.Clear();
+            if (passed != null) passedOffers.AddRange(passed);
             SceneView.RepaintAll();
         }
 

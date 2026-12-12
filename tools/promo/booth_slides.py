@@ -1,4 +1,4 @@
-# Booth 用の説明スライド（1080×1080）のうち、1.1.0 で足す 5 枚を作る。
+# Booth 用の説明スライド（1080×1080）のうち、1.1.0 で足す 6 枚を作る。
 # 使い方: python tools/promo/booth_slides.py <撮った画像のフォルダ> <端子の画像のフォルダ> <出力フォルダ>
 #   撮った画像：PromoShots.ShootAll の出力（promo_*.png）と、カスタマイズのウィンドウの画面（ux_ports.png）
 #   端子の画像：端子 1 つずつの写真（sq_<端子>.png）
@@ -74,8 +74,14 @@ half = (H - GAP) // 2
 # 留めて這わせる
 im, d = base("床や机に留めて這わせる", "テープやクリップで留めた所は動かず まっすぐ通せます")
 paste(im, shots + "/promo_fasten_wide.png", (0, 380, 1920, 1080), (MARGIN, TOP, W, half), "床はテープ 角も曲がれます")
-paste(im, shots + "/promo_bundle_close.png", (0, 60, 1920, 1000), (MARGIN, TOP + half + GAP, W, half), "何本かを束ねて机の脚づたいに床へ", chip_bottom=True)
+paste(im, shots + "/promo_desk_close.png", (0, 60, 1920, 1000), (MARGIN, TOP + half + GAP, W, half), "机は脚をクリップで上がり縁を回り込みます", chip_bottom=True)
 im.save(out_dir + "/booth_v110_fasten.png")
+
+# 束ねて留める
+im, d = base("ケーブルを束ねて留める", "先に留めたケーブルをクリックすると 横に並べて同じ所で留めます")
+paste(im, shots + "/promo_bundle_wide.png", (160, 60, 1760, 1000), (MARGIN, TOP, W, half), "4本をまとめて机の脚づたいに床へ")
+paste(im, shots + "/promo_bundle_edge.png", (0, 60, 1920, 1000), (MARGIN, TOP + half + GAP, W, half), "縁を回り込む所も並んだまま", chip_bottom=True)
+im.save(out_dir + "/booth_v110_bundle.png")
 
 # 端子 26 種類
 im, d = base("端子は26種類 プリセットは28種類", "プリセットを選ぶと太さ・硬さ・端子がまとめて決まります")

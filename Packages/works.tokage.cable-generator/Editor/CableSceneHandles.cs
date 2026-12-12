@@ -330,20 +330,7 @@ namespace TokageWorks
                         Vector3 moved = Handles.PositionHandle(pos, Quaternion.identity);
                         if (EditorGUI.EndChangeCheck())
                         {
-                            Undo.RecordObject(data, "Move Cable Point");
-                            if (locked && LockedEndMoved != null) LockedEndMoved(isStart);
-                            if (isFastened)
-                            {
-                                // 留める点は、動かした先の面に乗せ直す（面から離さない）
-                                Reseat(cp, moved, data.settings);
-                            }
-                            else
-                            {
-                                cp.position = moved;
-                                // 動かしたら、置いたときの面の法線はもう当てにならない
-                                cp.surfaceNormal = Vector3.zero;
-                            }
-                            if (ControlPointsChanged != null) ControlPointsChanged();
+                            MovePoint(data, i, moved);
                         }
                     }
                     if (isFastened) DrawFastenDirectionHandle(data, i, size);
@@ -388,6 +375,33 @@ namespace TokageWorks
         }
 
         /// <summary>留める点を、動かした先の面に乗せ直す。近くに面が無ければ、位置だけ動かす</summary>
+        /// <summary>
+        /// 選んだ点を、矢印で動かした先へ移す。つなぐ先（差し込み口）につないだ端でも、動くのはケーブルの端だけで、
+        /// つなぐ先の Transform には触らない（LockedEndMoved で、ウィンドウに「離れた」ことだけを伝える）
+        /// </summary>
+        public void MovePoint(CableData data, int index, Vector3 moved)
+        {
+            List<CableControlPoint> cps = data.controlPoints;
+            if (index < 0 || index >= cps.Count) return;
+            CableControlPoint cp = cps[index];
+            bool isStart = index == 0;
+            bool isEnd = index == cps.Count - 1 && cps.Count > 1;
+            Undo.RecordObject(data, "Move Cable Point");
+            if (((isStart && startLocked) || (isEnd && endLocked)) && LockedEndMoved != null) LockedEndMoved(isStart);
+            if (CableFasten.IsValid(cps, index))
+            {
+                // 留める点は、動かした先の面に乗せ直す（面から離さない）
+                Reseat(cp, moved, data.settings);
+            }
+            else
+            {
+                cp.position = moved;
+                // 動かしたら、置いたときの面の法線はもう当てにならない
+                cp.surfaceNormal = Vector3.zero;
+            }
+            if (ControlPointsChanged != null) ControlPointsChanged();
+        }
+
         private static void Reseat(CableControlPoint cp, Vector3 moved, CableSettings settings)
         {
             Vector3 normal = CableFasten.Normal(cp);

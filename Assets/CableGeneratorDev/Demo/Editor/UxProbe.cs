@@ -835,8 +835,8 @@ namespace TokageWorks
                 if (root.name == DemoSceneBuilder.STAND) root.SetActive(number == 2 || number == 9);
             }
             // 見本の機材のつなぐ先に、合う端子を書く（違う端子をつないだときの知らせを試す）。シーンは保存しないので、開き直すと戻る。
-            // つないだケーブルを先に作る課題（3・10）では、ケーブルが名前で覚えているので変えない
-            if (number != 3 && number != 10 && number != 13)
+            // つないだケーブルを先に作る課題（3・10・18）では、ケーブルが名前で覚えているので変えない
+            if (number != 3 && number != 10 && number != 13 && number != 18)
             {
                 foreach (GameObject root in EditorSceneManager.GetActiveScene().GetRootGameObjects())
                 {
@@ -916,6 +916,11 @@ namespace TokageWorks
                     }
                     Physics.SyncTransforms();
                     view.LookAtDirect(new Vector3(0.00f, 0.68f, 0.15f), Quaternion.Euler(24f, 198f, 0f), 0.80f);
+                    break;
+                case 18:
+                    // つないだ端を、隣の差し込み口へつなぎ替える（端を動かしても、つなぐ先の位置が変わらないことを status の customPort で見る）
+                    BuildCables();
+                    view.LookAtDirect(new Vector3(-0.20f, 0.74f, 0.20f), Quaternion.Euler(22f, 195f, 0f), 0.55f);
                     break;
                 case 11:
                     // 壁に沿ってケーブルを這わせる：床と、奥の壁の広い所が見える所から
