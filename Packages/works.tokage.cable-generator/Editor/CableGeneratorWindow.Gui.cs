@@ -911,6 +911,18 @@ namespace TokageWorks
                     }
                 }
             }
+            // 何本かをまとめて這わせるとき：留めて保存したケーブルの横に並べて留める
+            if (!placing)
+            {
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    EditorGUILayout.PrefixLabel(new GUIContent("ほかのケーブルと束ねる", "テープやクリップで留めて保存したケーブルの、留めた所の横に並べて留める（何本かをまとめて机の脚や床に這わせるとき）。両端を置いてから使う。束ねるのは置くときだけで、あとで元のケーブルを直しても、ついて来ない"));
+                    ModeToggle(new GUIContent(handles.mode == CableSceneHandles.Mode.PickBundle ? "やめる" : "Scene でケーブルをクリック",
+                            "押してから、Scene ビューで、束ねたい相手（留めて保存したケーブル）をクリックする。相手の留める点の横に、太さぶんずらして留める点を置く"),
+                        CableSceneHandles.Mode.PickBundle, cps.Count >= 2);
+                    CableGuiProbe.Mark("addbundle");
+                }
+            }
             if (!placing && !CableFasten.Any(cps)) return;
             using (new EditorGUILayout.HorizontalScope())
             {

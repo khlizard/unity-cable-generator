@@ -134,6 +134,7 @@ namespace TokageWorks
             handles.TerminalFound += OnTerminalFound;
             handles.TerminalMissed += OnTerminalMissed;
             handles.FollowPicked += OnFollowPicked;
+            handles.BundlePicked += OnBundlePicked;
             runner.Updated += OnSimulationUpdated;
             runner.Finished += OnSimulationFinished;
             CableBackup.Restored += OnBackupRestored;
@@ -177,6 +178,7 @@ namespace TokageWorks
             handles.TerminalFound -= OnTerminalFound;
             handles.TerminalMissed -= OnTerminalMissed;
             handles.FollowPicked -= OnFollowPicked;
+            handles.BundlePicked -= OnBundlePicked;
             runner.Updated -= OnSimulationUpdated;
             runner.Finished -= OnSimulationFinished;
             CableBackup.Restored -= OnBackupRestored;
@@ -241,7 +243,7 @@ namespace TokageWorks
             if (previewObject != null)
             {
                 var previewRenderer = previewObject.GetComponent<MeshRenderer>();
-                bool show = handles.mode != CableSceneHandles.Mode.PickFollow;
+                bool show = handles.mode != CableSceneHandles.Mode.PickFollow && handles.mode != CableSceneHandles.Mode.PickBundle;
                 if (previewRenderer != null && previewRenderer.enabled != show) previewRenderer.enabled = show;
             }
             handles.OnSceneGUI(view, working);
@@ -436,6 +438,56 @@ namespace TokageWorks
             // どこまで沿ったかは見ただけでは分かりにくい。長さと、沿わない所がどこかを知らせる
             ShowMessage($"「{cable.name}」の横に {CableMath.PolylineLength(path, path.Length):0.00} m 沿わせました。" +
                 "始点と終点の近くは沿わずに、それぞれの端へ向かいます。", MessageType.Info);
+        }
+
+        /// <summary>
+        /// 束ねる相手のケーブルがクリックされた。相手の留める点の横に、太さぶんずらして留める点を置く
+        /// （今ある中間点は、沿わせるときと同じく置き換える）
+        /// </summary>
+        private void OnBundlePicked(GameObject cable)
+        {
+            CableData leader;
+            if (cable == editingObject || !CableAssetBaker.TryFindAsset(cable, out leader)) return;
+            var cps = working.controlPoints;
+            if (cps.Count < 2) return;
+            // 並べる場所がふさがっているかは、シーンの保存したケーブルすべての留める点で調べる（3 本目は、2 本目の外へ並ぶ）
+            var occupied = new List<CableBundle.Occupied>();
+            foreach (MeshFilter filter in FindObjectsOfType<MeshFilter>())
+            {
+                GameObject go = filter.gameObject;
+                CableData other;
+                if (go == editingObject || (go.hideFlags & HideFlags.HideInHierarchy) != 0) continue;
+                if (!CableAssetBaker.TryFindAsset(go, out other)) continue;
+                CableBundle.CollectOccupied(other.controlPoints, go.transform.localToWorldMatrix, other.settings, occupied);
+            }
+            Physics.SyncTransforms();
+            CableSettings s = working.settings;
+            CableFasten.SurfaceProbe probe = (Vector3 from, Vector3 direction, float distance, out Vector3 point, out Vector3 hitNormal) =>
+                CableSceneHandles.ProbeSurface(s, from, direction, distance, out point, out hitNormal);
+            List<CableControlPoint> pins;
+            string error;
+            if (!CableBundle.TryBuild(leader.controlPoints, cable.transform.localToWorldMatrix, leader.settings, CableFollow.HalfWidth(s), s.Radius,
+                    cps[0].position, cps[cps.Count - 1].position, occupied, probe, out pins, out error))
+            {
+                handles.ShowNotice(error);
+                return;
+            }
+            int existing = cps.Count - 2;
+            if (existing > 0 && !EditorUtility.DisplayDialog("ほかのケーブルと束ねる",
+                    $"今ある中間点・留める点・巻きつけ・沿わせた経路（あわせて {existing} 個）を消して、「{cable.name}」の留めた所の横に留め直します。", "置き換える", "やめる"))
+            {
+                return;
+            }
+            Edit("Bundle Cable", () =>
+            {
+                if (cps.Count > 2) cps.RemoveRange(1, cps.Count - 2);
+                cps.InsertRange(1, pins);
+            });
+            handles.selectedPoint = -1;
+            handles.SetMode(CableSceneHandles.Mode.None);
+            OnControlPointsChanged();
+            ShowMessage($"「{cable.name}」の留めた所の横に、{pins.Count} か所で留めました。束ねるのは置くときだけで、あとで「{cable.name}」を直しても、ついて来ません。" +
+                "要らない所は、その点を選んで消せます。", MessageType.Info);
         }
 
         /// <summary>クリックして置いた端のすぐ近くに目印があった。その端をつなぐ先に従わせる</summary>

@@ -24,6 +24,8 @@ namespace TokageWorks
             PickFollow,
             // クリックした所でケーブルを面に留める（留める点を足す）
             AddFastened,
+            // 留めて保存したケーブルをクリックして、その横に束ねて留める
+            PickBundle,
         }
 
         public Mode mode = Mode.None;
@@ -62,6 +64,8 @@ namespace TokageWorks
         public event Action<bool, Transform> TerminalFound;
         // 沿わせるケーブル（保存したケーブルのオブジェクト）をクリックした
         public event Action<GameObject> FollowPicked;
+        /// <summary>束ねて留める相手のケーブルがクリックされた</summary>
+        public event Action<GameObject> BundlePicked;
         // 差し込み口の目印のある所に端を置いたが、どの目印からも外れていた（始点なら true）
         public event Action<bool> TerminalMissed;
 
@@ -166,7 +170,7 @@ namespace TokageWorks
             {
                 HandleWrapPick(view, data, e);
             }
-            else if (mode == Mode.PickFollow)
+            else if (mode == Mode.PickFollow || mode == Mode.PickBundle)
             {
                 HandleFollowPick(view, data, e);
             }
@@ -213,7 +217,7 @@ namespace TokageWorks
             }
         }
 
-        private bool IsPlacing => mode == Mode.PlaceStart || mode == Mode.PlaceEnd || mode == Mode.AddPoint || mode == Mode.PickWrap || mode == Mode.PickFollow || mode == Mode.AddFastened;
+        private bool IsPlacing => mode == Mode.PlaceStart || mode == Mode.PlaceEnd || mode == Mode.AddPoint || mode == Mode.PickWrap || mode == Mode.PickFollow || mode == Mode.AddFastened || mode == Mode.PickBundle;
 
         public void SetMode(Mode next)
         {
@@ -656,6 +660,7 @@ namespace TokageWorks
                         + "（前の点から、まっすぐか直角にそろう。斜めに置くときは Shift を押しながら。Esc で終了）";
                     break;
                 case Mode.Grab: text = "点をクリックしてつまみ、矢印で動かす（Esc で終了）"; break;
+                case Mode.PickBundle: text = "束ねる相手のケーブル（テープやクリップで留めて保存したケーブル）をクリック。留めた所の横に並べて留めます（Esc で終了）"; break;
                 case Mode.PickFollow: text = "沿わせるケーブル（保存したケーブル）をクリック。作っている途中のケーブルは白い線で出しています（Esc で終了）"; break;
                 case Mode.PickWrap:
                     text = wrapStartPicked ? "棒の、巻く範囲のもう一方の端をクリック（巻いた所の先は棒を離れる。床へ下ろすなら根元の近くまで。Esc で終了）" : "棒の、巻く範囲の端をクリック（上下どちらからでもよい。Esc で終了）";
@@ -1302,9 +1307,22 @@ namespace TokageWorks
             if (!click) return;
             if (followHover == null)
             {
-                ShowNotice(followCandidates.Count == 0
-                    ? "沿わせられるケーブルがありません。先に、ほかのケーブルを保存してください"
-                    : "ここには沿わせられるケーブルがありません。ケーブルにマウスを近づけ、緑の線が出たらクリックしてください");
+                if (mode == Mode.PickBundle)
+                {
+                    ShowNotice(followCandidates.Count == 0
+                        ? "束ねられるケーブルがありません。先に、1 本目をテープやクリップで留めて保存してください"
+                        : "ここには束ねられるケーブルがありません。留めて保存したケーブルにマウスを近づけ、緑の線が出たらクリックしてください");
+                }
+                else
+                {
+                    ShowNotice(followCandidates.Count == 0
+                        ? "沿わせられるケーブルがありません。先に、ほかのケーブルを保存してください"
+                        : "ここには沿わせられるケーブルがありません。ケーブルにマウスを近づけ、緑の線が出たらクリックしてください");
+                }
+            }
+            else if (mode == Mode.PickBundle)
+            {
+                if (BundlePicked != null) BundlePicked(followHover);
             }
             else if (FollowPicked != null)
             {
@@ -1318,7 +1336,7 @@ namespace TokageWorks
         {
             followCandidates.Clear();
             followCandidatePaths.Clear();
-            if (mode != Mode.PickFollow) return;
+            if (mode != Mode.PickFollow && mode != Mode.PickBundle) return;
             foreach (MeshFilter filter in UnityEngine.Object.FindObjectsOfType<MeshFilter>())
             {
                 GameObject go = filter.gameObject;
@@ -1326,6 +1344,9 @@ namespace TokageWorks
                 Vector3[] path;
                 float halfWidth, radius;
                 if (!CableFollow.TryGetCable(go, out path, out halfWidth, out radius) || path.Length < 2) continue;
+                // 束ねる相手は、留める点のあるケーブルだけ
+                CableData asset;
+                if (mode == Mode.PickBundle && (!CableAssetBaker.TryFindAsset(go, out asset) || !CableFasten.Any(asset.controlPoints))) continue;
                 followCandidates.Add(go);
                 followCandidatePaths.Add(path);
             }

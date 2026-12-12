@@ -902,6 +902,11 @@ namespace TokageWorks
                     // 机の脚を伝って上がり、天板の出っ張りを回り込んで机の上へ：床の電源タップ、左手前の脚、机の上の機材が見える所から
                     view.LookAtDirect(new Vector3(-0.35f, 0.42f, 0.50f), Quaternion.Euler(18f, 135f, 0f), 1.05f);
                     break;
+                case 16:
+                    // 束ねて留める：机の脚から天板へ留めたケーブルを 1 本用意しておき、その横にもう 1 本を束ねる
+                    BuildDeskCable();
+                    view.LookAtDirect(new Vector3(-0.35f, 0.42f, 0.50f), Quaternion.Euler(18f, 135f, 0f), 1.05f);
+                    break;
                 case 11:
                     // 壁に沿ってケーブルを這わせる：床と、奥の壁の広い所が見える所から
                     view.LookAtDirect(new Vector3(2.40f, 0.75f, -1.10f), Quaternion.Euler(18f, 190f, 0f), 1.90f);
@@ -921,6 +926,41 @@ namespace TokageWorks
             }
             if (number == 14) CableCustomizeWindow.OpenConnectors(CableCustomizeWindow.FindDefinitions().Count > 0 ? CableCustomizeWindow.FindDefinitions()[0] : null);
             view.Repaint();
+        }
+
+        /// <summary>床の電源タップから机の脚を伝い、天板の縁を回り込んでミキサーの電源へ行くケーブルを、留めて保存しておく（課題 16）</summary>
+        private static void BuildDeskCable()
+        {
+            var data = ScriptableObject.CreateInstance<CableData>();
+            CablePresets.Find("機材の電源ケーブル").Apply(data.settings);
+            data.settings.color = CableColor.Gray;
+            data.settings.seed = 3;
+            data.settings.environmentCollision = true;
+            data.settings.useFloorPlane = false;
+            data.EnsureEndpoints(new Vector3(0.34f, 0.04f, 0.95f), new Vector3(-0.26f, 0.785f, 0.13f));
+            data.controlPoints[0].useDirection = true;
+            data.controlPoints[0].direction = Vector3.up;
+            data.controlPoints[1].useDirection = true;
+            data.controlPoints[1].direction = Vector3.forward;
+            data.autoLength = true;
+            data.lengthSlack = 0.05f;
+            const float x = -0.741f;
+            var pins = new[]
+            {
+                CableFasten.Create(new Vector3(x, 0.105f, 0.315f), Vector3.forward, data.settings.Radius, CableFastenerType.Clip),
+                CableFasten.Create(new Vector3(x, 0.60f, 0.315f), Vector3.forward, data.settings.Radius, CableFastenerType.Clip),
+                CableFasten.Create(new Vector3(x, 0.718f, 0.35f), Vector3.forward, data.settings.Radius, CableFastenerType.Clip),
+                CableFasten.Create(new Vector3(x, 0.74f, 0.25f), Vector3.up, data.settings.Radius, CableFastenerType.Tape),
+            };
+            data.controlPoints.InsertRange(1, pins);
+            data.ApplyAutoLength();
+            string message;
+            if (!CablePipeline.Generate(data, out message)) throw new Exception("机のケーブルを用意できません: " + message);
+            CablePipeline.SimulateBlocking(data);
+            CableData asset;
+            if (CableAssetBaker.BakeNew(data, CableAssetBaker.DEFAULT_FOLDER, "Cable_Power", out asset) == null) throw new Exception("机のケーブルを保存できません。");
+            UnityEngine.Object.DestroyImmediate(data);
+            Selection.activeObject = null;
         }
 
         /// <summary>スピーカーの背面につなぐ先を作り、ミキサーからフォーンのケーブルをつないでおく（課題 13）</summary>
