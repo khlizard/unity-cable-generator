@@ -1035,9 +1035,11 @@ namespace TokageWorks
                 if (EditorGUI.EndChangeCheck()) EditorPrefs.SetInt(PREF_FASTEN_TAPE, serializedWorking.FindProperty("settings.fastenTapeColor").enumValueIndex);
             }
             if (!CableFasten.Any(cps)) return;
-            // まっすぐ留めた所ごとに、長さを出し、数字で直せるようにする（マウスでは 2 m ちょうどに置きにくい）。かんたんでも詳細でも出す
+            // まっすぐ留めた所ごとに、長さを出し、数字で直せるようにする（マウスでは 2 m ちょうどに置きにくい）。
+            // 詳細だけ。かんたんでは、下の「区間」の行の中に出す
             foreach (Vector2Int run in CableFasten.StraightRuns(cps, working.settings.Radius))
             {
+                if (!detailed) break;
                 float runLength = Vector3.Distance(cps[run.x].position, cps[run.y].position);
                 if (runLength < 0.3f) continue;
                 using (new EditorGUILayout.HorizontalScope())
@@ -1190,38 +1192,67 @@ namespace TokageWorks
             var cps = working.controlPoints;
             int remove = -1;
             int removeCount = 1;
+            List<CableFasten.Section> sections = detailed ? null : CableFasten.Sections(cps, working.settings.Radius);
+            int sectionIndex = 0;
             for (int i = 1; i < cps.Count - 1; i++)
             {
                 CableControlPoint cp = cps[i];
                 bool fastened = CableFasten.IsValid(cp);
                 if (fastened && !detailed)
                 {
-                    // かんたんでは、続けて留めた点を 1 行にまとめる（自動で留めると数が多い）。1 つずつ直すのは、Scene ビューか詳細で
-                    int end = i;
-                    while (end + 1 < cps.Count - 1 && CableFasten.IsValid(cps[end + 1])) end++;
-                    int count = end - i + 1;
+                    // かんたんでは、留める点を「区間」（同じ面でまっすぐ続くひとまとまり）ごとに 1 行にする。
+                    // 点の番号は出さない（自動で留めると数が多く、中間点があると番号もずれる）。1 つずつ直すのは、Scene ビューか詳細で
+                    while (sectionIndex < sections.Count && sections[sectionIndex].end < i) sectionIndex++;
+                    CableFasten.Section section = sectionIndex < sections.Count ? sections[sectionIndex] : new CableFasten.Section { start = i, end = i, runStart = i };
+                    int number = sectionIndex + 1;
+                    int end = section.end;
+                    int count = section.Count;
+                    bool inRun = handles.selectedPoint >= i && handles.selectedPoint <= end;
                     using (new EditorGUILayout.HorizontalScope())
                     {
-                        bool inRun = handles.selectedPoint >= i && handles.selectedPoint <= end;
-                        if (GUILayout.Toggle(inRun, new GUIContent(count > 1 ? $"留め {i}〜{end}" : "留め " + i, "Scene ビューで、この行の最後の留める点を選ぶ（選ぶと、動かす矢印と、1 つだけ消すボタンが出る）"), EditorStyles.miniButton, GUILayout.Width(count > 1 ? 86f : 52f)) && !inRun)
+                        if (GUILayout.Toggle(inRun, new GUIContent("区間 " + number, "まっすぐ留めたひとまとまり（角と、面の変わり目で分かれる）。押すと、Scene ビューでこの区間の終わりの留める点を選ぶ"), EditorStyles.miniButton, GUILayout.Width(52f)) && !inRun)
                         {
                             handles.selectedPoint = end;
                             SceneView.RepaintAll();
                         }
-                        GUILayout.Label($"{count} か所（上の「数」か「間隔」で変える）", EditorStyles.miniLabel);
-                        GUILayout.FlexibleSpace();
                         CableGuiProbe.Mark("fastenrun:" + i);
-                        // 1 か所だけ消す：Scene ビューか左のボタンで選んだ点を消す
-                        if (inRun && count > 1 && GUILayout.Button(new GUIContent($"留め {handles.selectedPoint} を消す", "Scene ビューで選んでいる留める点を、1 つだけ消す。ほかの点を消すときは、Scene ビューでその点（橙）をクリックして選ぶ"), EditorStyles.miniButton, GUILayout.Width(92f)))
+                        GUILayout.Label(new GUIContent($"{count} か所", "この区間の留める点の数。上の「数」か「間隔」で変える"), EditorStyles.miniLabel, GUILayout.Width(44f));
+                        // まっすぐな区間は、長さを数字で直せる（マウスでは 2 m ちょうどに置きにくい）
+                        float runLength = Vector3.Distance(cps[section.runStart].position, cps[end].position);
+                        if (runLength >= 0.3f)
                         {
-                            remove = handles.selectedPoint;
-                            removeCount = 1;
+                            GUILayout.Label(new GUIContent("長さ (m)", "この区間の長さ。数字を入れると、始まりは動かさずに、終わりの留める点とその先の留める点を同じだけずらす"), EditorStyles.miniLabel, GUILayout.Width(48f));
+                            EditorGUI.BeginChangeCheck();
+                            float wantedLength = EditorGUILayout.DelayedFloatField(Mathf.Round(runLength * 100f) / 100f, GUILayout.Width(56f));
+                            bool lengthChanged = EditorGUI.EndChangeCheck() && Mathf.Abs(wantedLength - runLength) > 0.004f;
+                            CableGuiProbe.Mark("fastenlength:" + section.runStart);
+                            if (lengthChanged)
+                            {
+                                ApplyRunLength(new Vector2Int(section.runStart, end), wantedLength);
+                                GUIUtility.ExitGUI();
+                            }
                         }
-                        CableGuiProbe.Mark("fastenone:" + i);
-                        if (GUILayout.Button(new GUIContent(count > 1 ? $"{count} か所を消す" : "消す", "この行の留める点を、すべて消す"), EditorStyles.miniButton, GUILayout.Width(count > 1 ? 86f : 40f)))
+                        GUILayout.FlexibleSpace();
+                        if (GUILayout.Button(new GUIContent("×", "この区間の留める点を消す"), GUILayout.Width(22f)))
                         {
                             remove = i;
                             removeCount = count;
+                        }
+                        CableGuiProbe.Mark("fastenremove:" + i);
+                    }
+                    // 1 か所だけ消す：Scene ビューで選んだ留める点を消す（選んでいるあいだだけ出す）
+                    if (inRun && count > 1)
+                    {
+                        using (new EditorGUILayout.HorizontalScope())
+                        {
+                            GUILayout.Space(56f);
+                            if (GUILayout.Button(new GUIContent("選んだ留める点を消す", "Scene ビューで選んでいる留める点（矢印が出ている点）を、1 つだけ消す。ほかの点を消すときは、Scene ビューでその点（橙）をクリックして選ぶ"), EditorStyles.miniButton, GUILayout.Width(130f)))
+                            {
+                                remove = handles.selectedPoint;
+                                removeCount = 1;
+                            }
+                            CableGuiProbe.Mark("fastenone:" + i);
+                            GUILayout.FlexibleSpace();
                         }
                     }
                     i = end;
@@ -1646,6 +1677,22 @@ namespace TokageWorks
             else if (!string.IsNullOrEmpty(message))
             {
                 EditorGUILayout.HelpBox(message, messageType);
+            }
+            // Collider の無い物をクリックしたときは、ケーブル用の Collider を付けるボタンをその場に置く
+            colliderOffers.RemoveAll(go => go == null);
+            if (colliderOffers.Count > 0)
+            {
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    GUILayout.FlexibleSpace();
+                    if (GUILayout.Button(new GUIContent($"{OfferNames(colliderOffers)}にケーブル用の Collider を付ける",
+                            "この物の子に「Cable Collider」を作り、同じ形の Mesh Collider を付ける。この物そのものは変えない。タグが EditorOnly なので、アップロードしたワールドには入らない。Ctrl+Z で戻せる")))
+                    {
+                        AddOfferedColliders();
+                        GUIUtility.ExitGUI();
+                    }
+                    CableGuiProbe.Mark("addCableCollider");
+                }
             }
             // なじませたあとも突き抜けていれば、直す操作（中間点を足す）をその場に置く
             if (handles.penetrations.Count > 0 && shapeSettled && !runner.IsRunning && working.controlPoints.Count >= 2)

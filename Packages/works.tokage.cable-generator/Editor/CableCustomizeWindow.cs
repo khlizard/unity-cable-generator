@@ -16,7 +16,7 @@ namespace TokageWorks
         private const string PREF_TAG = "TokageWorks.CableCustomize.Tag";
         private const string NO_TAG = "決めない";
 
-        private static readonly string[] TABS = { "つなぐ先（差し込み口）", "登録した端子" };
+        private static readonly string[] TABS = { "つなぐ先（差し込み口）", "登録した端子", "ケーブル用の Collider" };
         private static readonly Color PORT_COLOR = new Color(0.3f, 0.85f, 1f, 1f);
         private static readonly Color PORT_FILL = new Color(0.3f, 0.85f, 1f, 0.18f);
         private static readonly Color UP_COLOR = new Color(1f, 0.85f, 0.2f, 1f);
@@ -101,6 +101,8 @@ namespace TokageWorks
         /// <summary>Hierarchy や Scene でつなぐ先を選んだら、一覧でも選ぶ（ほかの物を選んでも、一覧の選択は残す）</summary>
         private void OnSelectionChanged()
         {
+            // 「ケーブル用の Collider」は、選んでいる物の数を出している
+            if (tab == 2) Repaint();
             Transform active = Selection.activeTransform;
             if (active == null || active == selectedPort || !CablePort.IsPort(active)) return;
             if (portsDirty || !ports.Contains(active)) RefreshPorts();
@@ -162,12 +164,105 @@ namespace TokageWorks
             EditorGUILayout.Space(4f);
 
             if (tab == 0) DrawPorts();
-            else DrawConnectors();
+            else if (tab == 1) DrawConnectors();
+            else DrawColliders();
 
             if (!string.IsNullOrEmpty(message))
             {
                 EditorGUILayout.Space(2f);
                 EditorGUILayout.HelpBox(message, messageType);
+            }
+        }
+
+        // =====================================================================
+        // ケーブル用の Collider
+        // =====================================================================
+
+        private Vector2 colliderScroll;
+
+        private void DrawColliders()
+        {
+            EditorGUILayout.LabelField(
+                "ケーブルを置けるのも、ケーブルが乗るのも、Collider のある物だけです。Collider を付けていない机や機材には、ここでケーブル用の Collider を付けます。" +
+                "物そのものは変えず、子に「" + CableProxyCollider.NAME + "」（同じ形の Mesh Collider）を作ります。" +
+                "タグが EditorOnly なのでアップロードしたワールドには入らず、レイヤーが Walkthrough なのでプレイヤーは乗り上げません。", EditorStyles.wordWrappedMiniLabel);
+
+            Header("選んだ物に付ける・外す");
+            GameObject[] selected = Selection.gameObjects;
+            int meshes = 0, attached = 0;
+            foreach (GameObject go in selected)
+            {
+                foreach (MeshFilter filter in go.GetComponentsInChildren<MeshFilter>())
+                {
+                    if (filter.sharedMesh == null || CableProxyCollider.IsProxy(filter.gameObject)) continue;
+                    meshes++;
+                    if (CableProxyCollider.FindProxy(filter.gameObject) != null) attached++;
+                }
+            }
+            EditorGUILayout.LabelField(selected.Length == 0
+                ? "ヒエラルキーか Scene ビューで、机や機材を選んでください（親を選ぶと、子のメッシュにもまとめて付きます）。"
+                : $"選んでいる物：{selected.Length} 個（メッシュ {meshes} 個、うち {attached} 個に付いています）", EditorStyles.wordWrappedMiniLabel);
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                using (new EditorGUI.DisabledScope(meshes == 0))
+                {
+                    if (GUILayout.Button(new GUIContent("ケーブル用の Collider を付ける", "選んでいる物と、その子のメッシュに付ける。すでに Collider のあるメッシュと、ケーブルには付けない"), GUILayout.Height(24f)))
+                    {
+                        int added = 0;
+                        foreach (GameObject go in selected) added += CableProxyCollider.Add(go, CableSettings.DEFAULT_COLLISION_MASK);
+                        ShowMessage(added > 0 ? $"ケーブル用の Collider を {added} 個付けました。" : "付ける所がありませんでした（すでに Collider があるか、メッシュがありません）。", MessageType.Info);
+                    }
+                    CableGuiProbe.Mark("customize:addCollider");
+                }
+                using (new EditorGUI.DisabledScope(attached == 0))
+                {
+                    if (GUILayout.Button(new GUIContent("外す", "選んでいる物と、その子に付いているケーブル用の Collider を外す"), GUILayout.Height(24f), GUILayout.Width(60f)))
+                    {
+                        int removed = 0;
+                        foreach (GameObject go in selected) removed += CableProxyCollider.Remove(go);
+                        ShowMessage($"ケーブル用の Collider を {removed} 個外しました。", MessageType.Info);
+                    }
+                    CableGuiProbe.Mark("customize:removeCollider");
+                }
+            }
+
+            List<GameObject> proxies = CableProxyCollider.FindAll();
+            Header($"シーンのケーブル用の Collider（{proxies.Count}）");
+            if (proxies.Count == 0)
+            {
+                EditorGUILayout.LabelField("まだありません。", EditorStyles.miniLabel);
+                return;
+            }
+            colliderScroll = EditorGUILayout.BeginScrollView(colliderScroll);
+            foreach (GameObject proxy in proxies)
+            {
+                Transform owner = proxy.transform.parent;
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    if (GUILayout.Button(new GUIContent(owner != null ? CablePenetrationCheck.DisplayName(owner) : proxy.name, "ヒエラルキーで、この物を選ぶ"), EditorStyles.miniButton))
+                    {
+                        Selection.activeGameObject = owner != null ? owner.gameObject : proxy;
+                        EditorGUIUtility.PingObject(Selection.activeGameObject);
+                    }
+                    if (GUILayout.Button(new GUIContent("×", "このケーブル用の Collider を外す"), GUILayout.Width(22f)))
+                    {
+                        Undo.DestroyObjectImmediate(proxy);
+                        Physics.SyncTransforms();
+                        GUIUtility.ExitGUI();
+                    }
+                }
+            }
+            EditorGUILayout.EndScrollView();
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                GUILayout.FlexibleSpace();
+                if (GUILayout.Button(new GUIContent("すべて外す", "シーンにあるケーブル用の Collider を、すべて外す"), GUILayout.Width(90f)) &&
+                    EditorUtility.DisplayDialog("ケーブル用の Collider をすべて外す", $"シーンにあるケーブル用の Collider（{proxies.Count} 個）を、すべて外します。", "外す", "やめる"))
+                {
+                    foreach (GameObject proxy in proxies) Undo.DestroyObjectImmediate(proxy);
+                    Physics.SyncTransforms();
+                    GUIUtility.ExitGUI();
+                }
             }
         }
 

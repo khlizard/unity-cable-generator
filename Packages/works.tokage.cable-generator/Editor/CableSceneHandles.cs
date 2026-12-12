@@ -37,6 +37,8 @@ namespace TokageWorks
         public readonly List<string> penetrationNames = new List<string>();
         // 留めた点の間で、ケーブルが面から浮いている所（ウィンドウが調べて入れる）。橙の印を出す
         public readonly List<Vector3> floats = new List<Vector3>();
+        // 留める点の札を「区間 N」で出す（かんたんのとき。ウィンドウが入れる）
+        public bool sectionLabels;
         // 点と札を出さない（保存する前に、留め具やケーブルの仕上がりだけを見る）。何かを置き始めたら戻す
         public bool hideOverlay;
         // つまんだとき一緒に動く範囲（ケーブルに沿った長さ, m）
@@ -70,6 +72,11 @@ namespace TokageWorks
         public event Action<GameObject> BundlePicked;
         // 差し込み口の目印のある所に端を置いたが、どの目印からも外れていた（始点なら true）
         public event Action<bool> TerminalMissed;
+        /// <summary>
+        /// クリックした所に見えている物に、ケーブルが当たる Collider が無かった（物、置いた先の名前）。
+        /// 置いた先が null なら、どこにも置けなかった（留める点）
+        /// </summary>
+        public event Action<GameObject, string> ColliderMissing;
 
         // クリックした所からこの距離までにある目印を、つなぐ先にする (m)
         public const float TERMINAL_SNAP_DISTANCE = 0.03f;
@@ -371,6 +378,8 @@ namespace TokageWorks
                 }
 
                 string label = isStart ? "始点" : isEnd ? "終点" : (isFollow ? "沿う " : isWrap ? "巻きつけ " : isFastened ? "留め " : cp.pinned ? "固定 " : "中間 ") + i;
+                // かんたんでは、留める点を「区間」で呼ぶ（ウィンドウの行と同じ名前）
+                if (isFastened && sectionLabels) label = "区間 " + CableFasten.SectionNumber(data.controlPoints, i, data.settings.Radius);
                 if (locked) label += "（つなぐ先）";
                 // 留める点は数が多い。札は、置いているあいだと選んだ点にだけ出す（札で留め具が隠れないように）
                 if (isFastened && i != selectedPoint && mode != Mode.AddFastened) continue;
@@ -801,9 +810,18 @@ namespace TokageWorks
             {
                 // 留める点は面の上にだけ置ける（Collider の無い所では、遠くの高さ 0 の平面に置かれてしまう）
                 bool onSurface = onCollider || data.settings.useFloorPlane || !data.settings.environmentCollision;
+                string fastenedOn;
+                GameObject fastenMissed = FindUncollided(e.mousePosition, data.settings, out fastenedOn);
                 if (!onSurface)
                 {
                     ShowNotice("ここには Collider がありません。留める点は、Collider のある面（床・壁・机など）の上に置きます。");
+                    if (fastenMissed != null && ColliderMissing != null) ColliderMissing(fastenMissed, null);
+                }
+                else if (fastenMissed != null)
+                {
+                    // 見えている物を通り抜けて、奥の面に留めてしまう所。置かずに、理由を知らせる
+                    ShowNotice("ここに見えている物には Collider がありません。留める点は、Collider のある面の上に置きます。");
+                    if (ColliderMissing != null) ColliderMissing(fastenMissed, null);
                 }
                 else if (data.controlPoints.Count >= 2)
                 {
@@ -867,9 +885,42 @@ namespace TokageWorks
                 if (ControlPointsChanged != null) ControlPointsChanged();
                 if (found != null && TerminalFound != null) TerminalFound(foundForStart, found);
                 if (missedPort && TerminalMissed != null) TerminalMissed(foundForStart);
+                // 見えている物を通り抜けて、奥に置いたときは知らせる（Collider の無い机や機材。黙って床に置くと、気づけない）
+                string placedOn = null;
+                GameObject missed = found == null ? FindUncollided(e.mousePosition, data.settings, out placedOn) : null;
+                if (missed != null && ColliderMissing != null) ColliderMissing(missed, placedOn);
                 if (StateChanged != null) StateChanged();
                 e.Use();
             }
+        }
+
+        // 見えている面より、これより奥の Collider に当たったら、見えている物を通り抜けたとみなす (m)
+        private const float PASS_THROUGH_DEPTH = 0.03f;
+
+        /// <summary>
+        /// マウスの下に見えている物が、ケーブルの当たる Collider を持たず、クリックが通り抜けるなら、その物。
+        /// placedOn は、通り抜けた先（奥の Collider の物の名前。無ければ「高さ 0 の平面」か「仮の床」）。
+        /// 見えている面のすぐ近くに Collider の面があれば（見た目のメッシュと別に、当たり用の Collider を置いた物）、通り抜けとはみなさない
+        /// </summary>
+        public static GameObject FindUncollided(Vector2 mousePosition, CableSettings settings, out string placedOn)
+        {
+            placedOn = null;
+            if (settings == null || !settings.environmentCollision) return null;
+            GameObject visible = PickVisible(mousePosition);
+            if (visible == null) return null;
+            var filter = visible.GetComponent<MeshFilter>();
+            if (filter == null || filter.sharedMesh == null) return null;
+            CableData cable;
+            if (CableAssetBaker.TryFindAsset(visible, out cable)) return null;
+            Ray ray = HandleUtility.GUIPointToWorldRay(mousePosition);
+            Vector3 meshPoint, meshNormal;
+            if (!RaycastMesh(ray, filter.sharedMesh, visible.transform.localToWorldMatrix, 2000f, out meshPoint, out meshNormal)) return null;
+            float meshDistance = Vector3.Distance(ray.origin, meshPoint);
+            RaycastHit hit;
+            bool solid = Physics.Raycast(ray, out hit, 2000f, settings.collisionMask, QueryTriggerInteraction.Ignore);
+            if (solid && hit.distance <= meshDistance + PASS_THROUGH_DEPTH) return null;
+            placedOn = solid ? "「" + CablePenetrationCheck.DisplayName(hit.collider.transform) + "」" : settings.useFloorPlane ? "仮の床" : "高さ 0 の平面";
+            return visible;
         }
 
         /// <summary>マウスの下の物。見えている物を優先し、取れなければ Collider の持ち主</summary>
@@ -1444,7 +1495,7 @@ namespace TokageWorks
         private static System.Reflection.MethodInfo intersectRayMesh;
         private static bool intersectRayMeshSearched;
 
-        private static bool RaycastMesh(Ray ray, Mesh mesh, Matrix4x4 matrix, float maxDistance, out Vector3 point, out Vector3 normal)
+        internal static bool RaycastMesh(Ray ray, Mesh mesh, Matrix4x4 matrix, float maxDistance, out Vector3 point, out Vector3 normal)
         {
             point = Vector3.zero;
             normal = Vector3.up;

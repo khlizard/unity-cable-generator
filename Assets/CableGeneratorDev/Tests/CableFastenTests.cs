@@ -841,6 +841,46 @@ namespace TokageWorks
             }
         }
 
+        // かんたんの画面は、留める点を「区間」（同じ面でまっすぐ続くひとまとまり）で見せる。角で分かれ、番号は 1 から（中間点があってもずれない）
+        [Test]
+        public void Fasten_Sections_SplitAtTheCorner_AndAreNumberedFromOne()
+        {
+            CableData data = CreateData(new Vector3(-1f, 0f, 0f), new Vector3(3f, 0f, 2f), 3);
+            try
+            {
+                // 先に、ふつうの中間点を 1 つ（留める点の番号は 2 から始まる）
+                data.controlPoints.Insert(1, new CableControlPoint { position = new Vector3(-0.5f, 0.1f, 0f) });
+                foreach (float x in new[] { 0f, 0.5f, 1f }) AddFastener(data, new Vector3(x, 0f, 0f), Vector3.up);
+                foreach (float z in new[] { 0.5f, 1f }) AddFastener(data, new Vector3(1f, 0f, z), Vector3.up);
+                float r = data.settings.Radius;
+                List<CableFasten.Section> sections = CableFasten.Sections(data.controlPoints, r);
+                Assert.AreEqual(2, sections.Count, "まっすぐな 3 点と、角の先の 2 点で、2 区間");
+                Assert.AreEqual(2, sections[0].start);
+                Assert.AreEqual(4, sections[0].end);
+                Assert.AreEqual(5, sections[1].start);
+                Assert.AreEqual(6, sections[1].end);
+                Assert.AreEqual(4, sections[1].runStart, "2 つめの区間の長さは、角の点から測る");
+                Assert.AreEqual(0, CableFasten.SectionNumber(data.controlPoints, 1, r), "中間点は区間に入らない");
+                Assert.AreEqual(1, CableFasten.SectionNumber(data.controlPoints, 3, r));
+                Assert.AreEqual(2, CableFasten.SectionNumber(data.controlPoints, 6, r));
+                // 1 点だけ離して留めた点も、1 つの区間になる
+                data.controlPoints.Insert(7, new CableControlPoint { position = new Vector3(1.5f, 0.1f, 1.5f) });
+                AddFastener(data, new Vector3(2.5f, 0f, 2f), Vector3.up);
+                sections = CableFasten.Sections(data.controlPoints, r);
+                Assert.AreEqual(3, sections.Count);
+                Assert.AreEqual(1, sections[2].Count);
+                // 区間を消すと、その区間の点だけが無くなる（ウィンドウの × と同じ消し方）
+                data.controlPoints.RemoveRange(sections[1].start, sections[1].Count);
+                sections = CableFasten.Sections(data.controlPoints, r);
+                Assert.AreEqual(2, sections.Count);
+                Assert.AreEqual(3, sections[0].Count, "1 つめの区間は残る");
+            }
+            finally
+            {
+                Object.DestroyImmediate(data);
+            }
+        }
+
         // 机の脚に留めてから天板の上に留める：天板は脚より外へ出ているので、2 点をそのままつなぐと天板の中を通る。縁の外を回る
         [Test]
         public void Fasten_FromDeskLegToDeskTop_GoesAroundTheEdge_NotThroughTheTop()

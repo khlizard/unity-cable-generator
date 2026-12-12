@@ -372,5 +372,56 @@ namespace TokageWorks.Tests
                 AssetDatabase.DeleteAsset(TEMP_FOLDER);
             }
         }
+
+        // ケーブル用の Collider：Collider の無い物の子に、EditorOnly・Walkthrough の MeshCollider を作る。物そのものは変えない
+        [Test]
+        public void ProxyCollider_AddsAnEditorOnlyChild_AndLeavesTheObjectUntouched()
+        {
+            var desk = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var withCollider = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            try
+            {
+                desk.name = "Desk";
+                desk.transform.position = new Vector3(50f, 0.7f, 50f);
+                desk.transform.localScale = new Vector3(1.6f, 0.04f, 0.7f);
+                Object.DestroyImmediate(desk.GetComponent<Collider>());
+                withCollider.transform.SetParent(desk.transform, false);
+                withCollider.transform.localPosition = new Vector3(3f, 0f, 0f);
+                int mask = CableSettings.DEFAULT_COLLISION_MASK;
+                Physics.SyncTransforms();
+                Assert.IsNull(CableProxyCollider.WhyNotSolid(withCollider, mask), "Collider のある物");
+                withCollider.GetComponent<Collider>().isTrigger = true;
+                Assert.AreEqual("Collider が Trigger です", CableProxyCollider.WhyNotSolid(withCollider, mask));
+                withCollider.GetComponent<Collider>().isTrigger = false;
+                Assert.IsFalse(Physics.Raycast(new Vector3(50f, 2f, 50f), Vector3.down, 1.25f, mask), "付ける前は、天板に当たらない");
+
+                int added = CableProxyCollider.Add(desk, mask);
+                Assert.AreEqual(1, added, "Collider の無い天板にだけ付く（Collider のある子には付けない）");
+                GameObject proxy = CableProxyCollider.FindProxy(desk);
+                Assert.IsNotNull(proxy);
+                Assert.AreEqual(CableProxyCollider.NAME, proxy.name);
+                Assert.IsTrue(proxy.CompareTag("EditorOnly"), "ビルドに入らないよう EditorOnly");
+                Assert.AreEqual(17, proxy.layer, "プレイヤーが通り抜ける Walkthrough");
+                Assert.AreSame(desk.GetComponent<MeshFilter>().sharedMesh, proxy.GetComponent<MeshCollider>().sharedMesh);
+                Assert.IsNull(desk.GetComponent<Collider>(), "物そのものには Collider を足さない");
+                Assert.AreEqual(0, desk.layer, "物のレイヤーは変えない");
+                Assert.IsTrue(desk.CompareTag("Untagged"), "物のタグは変えない");
+                RaycastHit hit;
+                Assert.IsTrue(Physics.Raycast(new Vector3(50f, 2f, 50f), Vector3.down, out hit, 1.5f, mask), "付けたあとは、天板に当たる");
+                Assert.AreEqual(0.72f, hit.point.y, 0.001f);
+                Assert.IsNull(CableProxyCollider.WhyNotSolid(desk, mask));
+
+                Assert.AreEqual(0, CableProxyCollider.Add(desk, mask), "もう一度押しても、二重には付かない");
+                Assert.AreEqual(1, CableProxyCollider.FindAll().Count);
+                Assert.AreEqual(1, CableProxyCollider.Remove(desk));
+                Assert.IsNull(CableProxyCollider.FindProxy(desk));
+                // 衝突レイヤーに Walkthrough が無ければ、入っているレイヤーを使う
+                Assert.AreEqual(11, CableProxyCollider.PickLayer(1 << 11 | 1 << 20));
+            }
+            finally
+            {
+                Object.DestroyImmediate(desk);
+            }
+        }
     }
 }

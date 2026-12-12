@@ -907,6 +907,16 @@ namespace TokageWorks
                     BuildDeskCable();
                     view.LookAtDirect(new Vector3(-0.35f, 0.42f, 0.50f), Quaternion.Euler(18f, 135f, 0f), 1.05f);
                     break;
+                case 17:
+                    // Collider の無い机と機材（VRChat では、乗り上げないよう細かい物に Collider を付けないことが多い）。床と壁だけに Collider がある
+                    foreach (GameObject root in EditorSceneManager.GetActiveScene().GetRootGameObjects())
+                    {
+                        if (root.name != "Desk" && root.name != DemoSceneBuilder.MIXER && root.name != DemoSceneBuilder.PLAYER) continue;
+                        foreach (Collider collider in root.GetComponentsInChildren<Collider>(true)) UnityEngine.Object.DestroyImmediate(collider);
+                    }
+                    Physics.SyncTransforms();
+                    view.LookAtDirect(new Vector3(0.00f, 0.68f, 0.15f), Quaternion.Euler(24f, 198f, 0f), 0.80f);
+                    break;
                 case 11:
                     // 壁に沿ってケーブルを這わせる：床と、奥の壁の広い所が見える所から
                     view.LookAtDirect(new Vector3(2.40f, 0.75f, -1.10f), Quaternion.Euler(18f, 190f, 0f), 1.90f);
@@ -1056,6 +1066,14 @@ namespace TokageWorks
             return total + "(wall=" + onWall + ",clip=" + clips + ")" + pins;
         }
 
+        /// <summary>保存したケーブルの、いちばん低い所の高さ（机をすり抜けて床に落ちていないかを見る）</summary>
+        private static float LowestY(CableData data, Matrix4x4 m)
+        {
+            float lowest = float.PositiveInfinity;
+            if (data.positions != null) foreach (Vector3 p in data.positions) lowest = Mathf.Min(lowest, m.MultiplyPoint3x4(p).y);
+            return lowest;
+        }
+
         private static string Status()
         {
             var text = new StringBuilder();
@@ -1089,12 +1107,13 @@ namespace TokageWorks
                     " points=" + data.controlPoints.Count + " wraps=" + wraps +
                     " length=" + data.settings.cableLength.ToString("F2") +
                     " autoLength=" + data.autoLength + " slack=" + data.lengthSlack.ToString("F2") +
-                    " penetrations=" + CountPenetrations(data, m) +
+                    " penetrations=" + CountPenetrations(data, m) + " lowestY=" + LowestY(data, m).ToString("F3") +
                     " connectors=" + data.settings.startConnector + "/" + data.settings.endConnector +
                     " triple=" + cs.tripleCord + " follows=" + CountFollows(data) + " fasteners=" + DescribeFasteners(data, m) + " tape=" + cs.fastenTapeColor +
                     " from=" + data.fromPath + " to=" + data.toPath);
             }
             text.AppendLine("savedCount=" + count);
+            text.AppendLine("cableColliders=" + CableProxyCollider.FindAll().Count);
 
             // つなぐ先（名前が Port で始まる空のオブジェクト）。作った場所と向き、名前、つないであるケーブルの数
             List<Transform> ports = CablePort.FindInScene();

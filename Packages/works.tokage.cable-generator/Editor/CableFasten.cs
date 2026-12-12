@@ -192,6 +192,70 @@ namespace TokageWorks
         }
 
         /// <summary>
+        /// 留めた「区間」。同じ面でまっすぐ続く留める点のひとまとまりで、角と面の変わり目で切れる。
+        /// start〜end がこの区間の留める点（制御点の番号）。runStart は、長さを測る始まりの点
+        /// （角の点は手前の区間に入るので、次の区間の長さは、その角の点から測る）
+        /// </summary>
+        public struct Section
+        {
+            public int start;
+            public int end;
+            public int runStart;
+            public int Count { get { return end - start + 1; } }
+        }
+
+        /// <summary>
+        /// 留める点を、始点の側から順に区間へ分ける（どの留める点も、どれか 1 つの区間に入る）。
+        /// かんたんの画面は、点の番号ではなく「区間 1、2、…」で見せる
+        /// </summary>
+        public static List<Section> Sections(IList<CableControlPoint> cps, float radius)
+        {
+            var sections = new List<Section>();
+            if (cps == null) return sections;
+            List<Vector2Int> runs = StraightRuns(cps, radius);
+            int i = 1;
+            while (i < cps.Count - 1)
+            {
+                if (!IsValid(cps[i])) { i++; continue; }
+                var section = new Section { start = i, end = i, runStart = i };
+                bool found = false;
+                // ここから始まるまっすぐな列があれば、その終わりまで
+                foreach (Vector2Int run in runs)
+                {
+                    if (run.x != i) continue;
+                    section.end = run.y;
+                    found = true;
+                    break;
+                }
+                // 無ければ、手前の区間の終わり（角の点）から続く列の残り
+                if (!found)
+                {
+                    foreach (Vector2Int run in runs)
+                    {
+                        if (run.x != i - 1 || run.y < i) continue;
+                        section.end = run.y;
+                        section.runStart = run.x;
+                        break;
+                    }
+                }
+                sections.Add(section);
+                i = section.end + 1;
+            }
+            return sections;
+        }
+
+        /// <summary>留める点 index が入っている区間の番号（1 から）。留める点でなければ 0</summary>
+        public static int SectionNumber(IList<CableControlPoint> cps, int index, float radius)
+        {
+            List<Section> sections = Sections(cps, radius);
+            for (int k = 0; k < sections.Count; k++)
+            {
+                if (index >= sections[k].start && index <= sections[k].end) return k + 1;
+            }
+            return 0;
+        }
+
+        /// <summary>
         /// from から target への向きが、そろえる向きに SNAP_ANGLE より近ければ、そろえた点を返す（そろえなければ target のまま）。
         /// </summary>
         public static Vector3 Snap(Vector3 from, Vector3 normal, Vector3 target, Vector3 previousLeg, out bool snapped)
