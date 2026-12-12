@@ -558,8 +558,11 @@ namespace TokageWorks
         /// <summary>記録した階層パスから、つなぐ先を探し直す（読み込みと Undo のあと）</summary>
         private void ResolveTerminals()
         {
-            startTerminal = CableAutoRouter.FindByPath(working.fromPath);
-            endTerminal = CableAutoRouter.FindByPath(working.toPath);
+            // 編集中のケーブルから見て探す（機材ごと別の親の下へ移してあっても見つかる）。作業中の点はワールド座標
+            Transform cable = stage == Stage.Edit && editingObject != null ? editingObject.transform : null;
+            int n = working.controlPoints != null ? working.controlPoints.Count : 0;
+            startTerminal = CableAutoRouter.FindTerminal(cable, working.fromPath, n >= 2 ? working.controlPoints[0].position : (Vector3?)null);
+            endTerminal = CableAutoRouter.FindTerminal(cable, working.toPath, n >= 2 ? working.controlPoints[n - 1].position : (Vector3?)null);
         }
 
         // ---------- 操作 ----------

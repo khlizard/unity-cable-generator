@@ -1109,10 +1109,11 @@ namespace TokageWorks
                 if (go == followExclude) continue;
                 CableData asset;
                 if (!CableAssetBaker.TryFindAsset(go, out asset)) continue;
-                foreach (string path in new[] { asset.fromPath, asset.toPath })
+                for (int end = 0; end < 2; end++)
                 {
+                    string path = end == 0 ? asset.fromPath : asset.toPath;
                     if (string.IsNullOrEmpty(path)) continue;
-                    Transform t = CableAutoRouter.FindByPath(path);
+                    Transform t = CableAutoRouter.FindTerminal(go.transform, path, CableAutoRouter.EndWorld(asset, go, end == 0));
                     if (t != null && !portUsedBy.ContainsKey(t)) portUsedBy.Add(t, go.name);
                 }
             }

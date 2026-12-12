@@ -2939,6 +2939,87 @@ namespace TokageWorks
         }
 
         [Test]
+        public void FindTerminal_FindsThePortInTheSameGroup_AfterTheGroupIsMovedRenamedOrDuplicated()
+        {
+            GameObject root = null, go = null, holder = null, copy = null, decoyGroup = null;
+            try
+            {
+                CableBackup.RootFolder = BACKUP_FOLDER;
+                Transform from, to;
+                CableData asset;
+                go = BakeLinkedCable("TestRelative", out root, out from, out to, out asset);
+                string rootName = root.name;
+
+                // シーンのいちばん上にあるケーブル：今までどおり、階層パスで見つかる
+                Assert.AreSame(from, CableAutoRouter.FindTerminal(go.transform, asset.fromPath));
+                Assert.AreEqual(CableAutoRouter.RegenerateKind.Unchanged, CableAutoRouter.Plan(go).kind);
+
+                // 機材とケーブルを 1 つの親にまとめる（プレハブにする形）
+                go.transform.SetParent(root.transform, true);
+                Assert.AreEqual(CableAutoRouter.RegenerateKind.Unchanged, CableAutoRouter.Plan(go).kind);
+
+                // 複製して離れた所に置く：複製のケーブルは、複製の中のつなぐ先につながっている（元のほうではない）
+                copy = Object.Instantiate(root);
+                copy.transform.position += new Vector3(10f, 0f, 0f);
+                GameObject copyCable = copy.GetComponentInChildren<MeshFilter>().gameObject;
+                Transform copyFrom = copy.transform.Find("PortA");
+                CableAutoRouter.RegeneratePlan copyPlan = CableAutoRouter.Plan(copyCable);
+                Assert.AreSame(copyFrom, copyPlan.from, "複製のケーブルが、元の機材のつなぐ先を見ている");
+                Assert.AreEqual(CableAutoRouter.RegenerateKind.Unchanged, copyPlan.kind, copyPlan.Describe());
+                CollectionAssert.AreEquivalent(new[] { copyCable }, CablePort.CablesUsing(copyFrom));
+                CollectionAssert.AreEquivalent(new[] { go }, CablePort.CablesUsing(from));
+                Object.DestroyImmediate(copy);
+                copy = null;
+
+                // 別の親の下へ移し、名前も変え、場所も動かす：階層パスでは見つからないが、同じまとまりの中で見つかる
+                holder = new GameObject("__CableRelativeHolder");
+                root.transform.SetParent(holder.transform, true);
+                root.name = "Renamed";
+                holder.transform.position += new Vector3(3f, 0f, -2f);
+                Assert.IsNull(CableAutoRouter.FindByPath(asset.fromPath));
+                CableAutoRouter.RegeneratePlan moved = CableAutoRouter.Plan(go);
+                Assert.AreSame(from, moved.from);
+                Assert.AreSame(to, moved.to);
+                Assert.AreEqual(CableAutoRouter.RegenerateKind.Unchanged, moved.kind, moved.Describe());
+
+                // その中で機材（つなぐ先）だけを動かすと、合わせ直せる
+                to.position += new Vector3(0.4f, 0f, 0.3f);
+                CableAutoRouter.RegeneratePlan plan = CableAutoRouter.Plan(go);
+                Assert.AreNotEqual(CableAutoRouter.RegenerateKind.Fail, plan.kind, plan.note);
+                Assert.AreNotEqual(CableAutoRouter.RegenerateKind.Unchanged, plan.kind);
+                string message;
+                string line = CableAutoRouter.Regenerate(go, out message, true);
+                Assert.That(line, Does.Not.Contain("失敗"), line);
+                Assert.AreEqual(CableAutoRouter.RegenerateKind.Unchanged, CableAutoRouter.Plan(go).kind);
+
+                // つなぐ先の名前を変えても、ケーブルの記録がついて来る
+                Assert.AreEqual(1, CablePort.Rename(from, "PortRenamed"));
+                Assert.AreSame(from, CableAutoRouter.FindTerminal(go.transform, asset.fromPath));
+
+                // 元の場所へ戻す。ケーブルの親に、たまたま同じ名前の子があっても、端に近いほう（本物）を選ぶ
+                root.name = rootName;
+                root.transform.SetParent(null, true);
+                go.transform.SetParent(null, true);
+                decoyGroup = new GameObject("__CableRelativeDecoy");
+                var decoy = new GameObject(to.name).transform;
+                decoy.SetParent(decoyGroup.transform);
+                decoy.position = to.position + new Vector3(0f, 0f, 5f);
+                go.transform.SetParent(decoyGroup.transform, true);
+                Assert.AreSame(to, CableAutoRouter.Plan(go).to);
+            }
+            finally
+            {
+                if (go != null) Object.DestroyImmediate(go);
+                if (copy != null) Object.DestroyImmediate(copy);
+                AssetDatabase.DeleteAsset(TEMP_FOLDER);
+                if (root != null) Object.DestroyImmediate(root);
+                if (holder != null) Object.DestroyImmediate(holder);
+                if (decoyGroup != null) Object.DestroyImmediate(decoyGroup);
+                CleanBackup();
+            }
+        }
+
+        [Test]
         public void Regenerate_LargeMove_NeedsConfirm_AndBackupRestoresFile()
         {
             GameObject root = null, go = null;

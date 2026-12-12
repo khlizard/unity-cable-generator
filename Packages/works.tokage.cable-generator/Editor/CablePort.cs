@@ -285,19 +285,34 @@ namespace TokageWorks
             if (port == null || string.IsNullOrEmpty(newName)) return 0;
             newName = newName.Replace("/", "_").Trim();
             if (newName.Length == 0 || newName == port.name) return 0;
-            string oldPath = CableAutoRouter.GetPath(port);
+            // 名前を変える前に、このつなぐ先を使っているケーブルと、その記録を集める（変えたあとは探せない）
+            var records = new List<KeyValuePair<GameObject, string>>();
+            foreach (GameObject cable in CablesUsing(port))
+            {
+                CableData asset;
+                if (!CableAssetBaker.TryFindAsset(cable, out asset)) continue;
+                for (int end = 0; end < 2; end++)
+                {
+                    string path = end == 0 ? asset.fromPath : asset.toPath;
+                    if (UsesPort(cable, asset, end == 0, port)) records.Add(new KeyValuePair<GameObject, string>(cable, path));
+                }
+            }
             Undo.RecordObject(port.gameObject, "Rename Cable Port");
             port.name = newName;
             GameObjectUtility.EnsureUniqueNameForSibling(port.gameObject);
             EditorUtility.SetDirty(port.gameObject);
             string newPath = CableAutoRouter.GetPath(port);
-            int count = 0;
-            foreach (GameObject cable in CablesUsing(oldPath))
+            // 記録の最後の名前だけを書き換える（機材ごと別の親の下へ移したケーブルは、記録の前のほうが今の場所と違う）
+            string newLeaf = newPath.Substring(newPath.LastIndexOf('/') + 1);
+            var done = new HashSet<GameObject>();
+            foreach (KeyValuePair<GameObject, string> record in records)
             {
-                string log = CableAutoRouter.RewritePaths(cable, oldPath, newPath, true);
-                if (!log.Contains("スキップ") && !log.Contains("変更なし")) count++;
+                int slash = record.Value.LastIndexOf('/');
+                string renamed = (slash >= 0 ? record.Value.Substring(0, slash + 1) : "") + newLeaf;
+                string log = CableAutoRouter.RewritePaths(record.Key, record.Value, renamed, true);
+                if (!log.Contains("スキップ") && !log.Contains("変更なし")) done.Add(record.Key);
             }
-            return count;
+            return done.Count;
         }
 
         /// <summary>合う端子を変える（名前の [ ] を書き換える）。tag が空なら [ ] を外す。書き換えたケーブルの数を返す</summary>
@@ -314,6 +329,28 @@ namespace TokageWorks
         {
             if (port == null) return;
             Undo.DestroyObjectImmediate(port.gameObject);
+        }
+
+        /// <summary>ケーブルのその端が、つなぐ先 port につないであるか（ケーブルから見て探す）</summary>
+        private static bool UsesPort(GameObject cable, CableData asset, bool isStart, Transform port)
+        {
+            string path = isStart ? asset.fromPath : asset.toPath;
+            if (string.IsNullOrEmpty(path)) return false;
+            return CableAutoRouter.FindTerminal(cable.transform, path, CableAutoRouter.EndWorld(asset, cable, isStart)) == port;
+        }
+
+        /// <summary>つなぐ先 port を使っている、シーンの保存済みのケーブル</summary>
+        public static List<GameObject> CablesUsing(Transform port)
+        {
+            var found = new List<GameObject>();
+            if (port == null) return found;
+            foreach (MeshFilter filter in Object.FindObjectsOfType<MeshFilter>(true))
+            {
+                CableData asset;
+                if (!CableAssetBaker.TryFindAsset(filter.gameObject, out asset)) continue;
+                if (UsesPort(filter.gameObject, asset, true, port) || UsesPort(filter.gameObject, asset, false, port)) found.Add(filter.gameObject);
+            }
+            return found;
         }
 
         /// <summary>階層のパス path のつなぐ先を使っている、シーンの保存済みのケーブル</summary>
@@ -348,7 +385,7 @@ namespace TokageWorks
                 for (int end = 0; end < 2 && !wrong; end++)
                 {
                     bool isStart = end == 0;
-                    if ((isStart ? asset.fromPath : asset.toPath) != path) continue;
+                    if (!UsesPort(filter.gameObject, asset, isStart, port)) continue;
                     CableConnectorType connector = asset.settings.ResolvedConnector(isStart);
                     CableConnectorType expected;
                     string label;

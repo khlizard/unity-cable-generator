@@ -378,7 +378,7 @@ namespace TokageWorks
             plan.kind = RegenerateKind.Fail;
             if (!string.IsNullOrEmpty(fromPath))
             {
-                plan.from = FindByPath(fromPath);
+                plan.from = FindTerminal(bakedCable.transform, fromPath, EndWorld(asset, bakedCable, true));
                 if (plan.from == null)
                 {
                     plan.note = "始点のつなぐ先が見つかりません: " + fromPath;
@@ -387,7 +387,7 @@ namespace TokageWorks
             }
             if (!string.IsNullOrEmpty(toPath))
             {
-                plan.to = FindByPath(toPath);
+                plan.to = FindTerminal(bakedCable.transform, toPath, EndWorld(asset, bakedCable, false));
                 if (plan.to == null)
                 {
                     plan.note = "終点のつなぐ先が見つかりません: " + toPath;
@@ -473,7 +473,7 @@ namespace TokageWorks
             {
                 CableConnection c = JsonUtility.FromJson<CableConnection>(asset.routeJson);
                 // 経路の途中に自分自身が入らないよう、解くあいだは今のメッシュの衝突は考えない（コライダーを付けていないので影響しない）
-                working = Solve(c, asset, out message);
+                working = Solve(c, asset, out message, plan.from, plan.to);
             }
             else
             {
@@ -540,8 +540,8 @@ namespace TokageWorks
             AssetDatabase.SaveAssetIfDirty(asset);
 
             var sb = new StringBuilder($"{label}: {c.fromPath} → {c.toPath}");
-            if (!string.IsNullOrEmpty(c.fromPath) && FindByPath(c.fromPath) == null) sb.Append(" | 始点が見つかりません");
-            if (!string.IsNullOrEmpty(c.toPath) && FindByPath(c.toPath) == null) sb.Append(" | 終点が見つかりません");
+            if (!string.IsNullOrEmpty(c.fromPath) && FindTerminal(bakedCable.transform, c.fromPath) == null) sb.Append(" | 始点が見つかりません");
+            if (!string.IsNullOrEmpty(c.toPath) && FindTerminal(bakedCable.transform, c.toPath) == null) sb.Append(" | 終点が見つかりません");
             return sb.ToString();
         }
 
@@ -784,6 +784,56 @@ namespace TokageWorks
             return current;
         }
 
+        /// <summary>
+        /// 保存したケーブルから見て、記録したつなぐ先を探す。
+        /// 先に、ケーブルの親をさかのぼりながら、その下に記録の後ろの部分（「機材/差し込み口」など）があるかを見る。
+        /// 機材とケーブルをまとめた親ごと、別の親の下へ移す・名前を変える・複製する、をしても、同じまとまりの中のつなぐ先が見つかる。
+        /// 無ければ、シーンのいちばん上からの階層パスで探す（FindByPath）。
+        /// 両方で別の物が見つかったときは、ケーブルの端（endWorld）に近いほうにする。端が分からなければ、まとまりの中のほう。
+        /// cable が null なら FindByPath と同じ。
+        /// </summary>
+        public static Transform FindTerminal(Transform cable, string path, Vector3? endWorld = null)
+        {
+            if (string.IsNullOrEmpty(path)) return null;
+            Transform absolute = FindByPath(path);
+            Transform near = FindNear(cable, path);
+            if (near == null || near == absolute) return absolute;
+            if (absolute == null || endWorld == null) return near;
+            Vector3 end = endWorld.Value;
+            return (absolute.position - end).sqrMagnitude < (near.position - end).sqrMagnitude ? absolute : near;
+        }
+
+        /// <summary>保存したケーブルの端の位置（ワールド）。分からなければ null</summary>
+        public static Vector3? EndWorld(CableData asset, GameObject cable, bool isStart)
+        {
+            if (asset == null || cable == null || asset.controlPoints == null || asset.controlPoints.Count < 2) return null;
+            CableControlPoint cp = asset.controlPoints[isStart ? 0 : asset.controlPoints.Count - 1];
+            return cable.transform.TransformPoint(cp.position);
+        }
+
+        /// <summary>ケーブルの親をさかのぼり、その下に path の後ろの部分があるかを見る。長く合うものを先に、近い親を先に探す</summary>
+        private static Transform FindNear(Transform cable, string path)
+        {
+            if (cable == null || cable.parent == null) return null;
+            string[] parts = path.Split('/');
+            var candidates = new List<Transform>();
+            for (int skip = 0; skip < parts.Length; skip++)
+            {
+                for (Transform ancestor = cable.parent; ancestor != null; ancestor = ancestor.parent)
+                {
+                    Transform current = ancestor;
+                    for (int i = skip; current != null && i < parts.Length; i++)
+                    {
+                        candidates.Clear();
+                        for (int k = 0; k < current.childCount; k++) candidates.Add(current.GetChild(k));
+                        current = Pick(candidates, parts[i]);
+                    }
+                    if (current != null && current != cable && !current.IsChildOf(cable)) return current;
+                }
+            }
+            return null;
+        }
+
         private static Transform Pick(List<Transform> siblings, string segment)
         {
             string baseName = segment;
@@ -822,18 +872,24 @@ namespace TokageWorks
         /// </summary>
         private static CableData Solve(CableConnection c, CableData existing, out string message)
         {
+            return Solve(c, existing, out message, null, null);
+        }
+
+        /// <param name="knownFrom">つなぐ先が分かっているとき（保存したケーブルから探した結果）。null なら階層パスで探す</param>
+        private static CableData Solve(CableConnection c, CableData existing, out string message, Transform knownFrom, Transform knownTo)
+        {
             if (c == null)
             {
                 message = "指定が null です。";
                 return null;
             }
-            Transform from = FindByPath(c.fromPath);
+            Transform from = knownFrom != null ? knownFrom : FindByPath(c.fromPath);
             if (from == null)
             {
                 message = "始点のつなぐ先が見つかりません: " + c.fromPath;
                 return null;
             }
-            Transform to = FindByPath(c.toPath);
+            Transform to = knownTo != null ? knownTo : FindByPath(c.toPath);
             if (to == null)
             {
                 message = "終点のつなぐ先が見つかりません: " + c.toPath;
@@ -1016,7 +1072,7 @@ namespace TokageWorks
             Transform to = null;
             if (!string.IsNullOrEmpty(asset.fromPath))
             {
-                from = FindByPath(asset.fromPath);
+                from = FindTerminal(bakedCable != null ? bakedCable.transform : null, asset.fromPath, EndWorld(asset, bakedCable, true));
                 if (from == null)
                 {
                     message = "始点のつなぐ先が見つかりません: " + asset.fromPath;
@@ -1025,7 +1081,7 @@ namespace TokageWorks
             }
             if (!string.IsNullOrEmpty(asset.toPath))
             {
-                to = FindByPath(asset.toPath);
+                to = FindTerminal(bakedCable != null ? bakedCable.transform : null, asset.toPath, EndWorld(asset, bakedCable, false));
                 if (to == null)
                 {
                     message = "終点のつなぐ先が見つかりません: " + asset.toPath;

@@ -389,7 +389,7 @@ namespace TokageWorks
             using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
             {
                 bool nameFixed = CablePort.IsNameFixed(port);
-                List<GameObject> users = CablePort.CablesUsing(CableAutoRouter.GetPath(port));
+                List<GameObject> users = CablePort.CablesUsing(port);
                 EditorGUILayout.LabelField("選んだつなぐ先", EditorStyles.boldLabel);
 
                 using (new EditorGUI.DisabledScope(nameFixed))

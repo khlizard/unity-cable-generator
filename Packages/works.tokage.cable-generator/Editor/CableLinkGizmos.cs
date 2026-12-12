@@ -69,8 +69,8 @@ namespace TokageWorks
 
         private static void AddLinks(List<Link> list, GameObject cable, CableData asset)
         {
-            Transform from = CableAutoRouter.FindByPath(asset.fromPath);
-            Transform to = CableAutoRouter.FindByPath(asset.toPath);
+            Transform from = CableAutoRouter.FindTerminal(cable.transform, asset.fromPath, CableAutoRouter.EndWorld(asset, cable, true));
+            Transform to = CableAutoRouter.FindTerminal(cable.transform, asset.toPath, CableAutoRouter.EndWorld(asset, cable, false));
             if (from != null) list.Add(new Link { cable = cable, asset = asset, isStart = true, target = from });
             if (to != null) list.Add(new Link { cable = cable, asset = asset, isStart = false, target = to });
         }
