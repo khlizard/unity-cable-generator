@@ -69,7 +69,7 @@ A second window, `Tools > TokageWorks > Ports and Custom Connectors`, is for thi
 | 名前 / 合う端子 | Rename a port, or set which plug fits it. Cables already connected to the port stay connected |
 | 登録した端子 / ＋ 新しい端子を登録する | Custom plugs: register your own mesh as a plug, with a preview for aligning it |
 
-Details are in the [manual](Packages/works.tokage.cable-generator/Manual/CableGenerator_Manual.md) (Japanese, with pictures).
+Details are in the [manual](Packages/works.tokage.cable-generator/Manual/CableGenerator_Manual.md) (Japanese, with pictures). A version with more figures is at <https://khlizard.github.io/unity-cable-generator/>.
 
 ### Bundled props
 
@@ -105,3 +105,5 @@ To make a release, update `version` in `package.json` and `CHANGELOG.md`, then p
 ## License
 
 [MIT License](LICENSE)
+
+Cables made with this tool may be included in your own assets, free or paid. Ask the people who use your asset to install this tool too: without it, some materials go missing and the cables cannot be edited. See [chapter 9 of the manual](Packages/works.tokage.cable-generator/Manual/CableGenerator_Manual.md#自分のアセットにケーブルを入れて配布する) (Japanese).

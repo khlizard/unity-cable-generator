@@ -46,7 +46,7 @@ VRC Light Volumes や Mochie のシェーダーが入っていれば、それら
 
 自分の機材に差し込み口（つなぐ先）を作るとき、自分のメッシュを端子として登録するとき、Collider の無い机や機材にケーブル用の Collider をまとめて付けるときは、別のウィンドウ `Tools > TokageWorks > Ports and Custom Connectors` を使います。ケーブルを作るだけなら、開かなくてかまいません。
 
-くわしい説明は [マニュアル](Packages/works.tokage.cable-generator/Manual/CableGenerator_Manual.md) にあります。
+くわしい説明は [マニュアル](Packages/works.tokage.cable-generator/Manual/CableGenerator_Manual.md) にあります。図の多い版は <https://khlizard.github.io/unity-cable-generator/> で読めます。
 
 ### 同梱の小物
 
@@ -84,3 +84,5 @@ Unity.exe -batchmode -projectPath . -runTests -testPlatform EditMode -testResult
 ## ライセンス
 
 [MIT License](LICENSE)
+
+このツールで作ったケーブルは、自分のアセットに入れて配布しても販売してもかまいません。使う人のプロジェクトにも、このツールを入れてもらってください（入っていないと、マテリアルが外れ、ケーブルを直せません）。くわしくは [マニュアルの 9 章](Packages/works.tokage.cable-generator/Manual/CableGenerator_Manual.md#自分のアセットにケーブルを入れて配布する) にあります。

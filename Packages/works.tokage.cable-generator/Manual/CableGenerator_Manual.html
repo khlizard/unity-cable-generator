@@ -521,6 +521,7 @@ svg .brace { fill: none; stroke: var(--fg); stroke-width: 1.5; }
         <li><a href="#合う端子を決める">合う端子を決める <span class="new-mark" title="1.1.0 で追加">新</span></a></li>
         <li><a href="#自分の端子を登録する">自分の端子を登録する <span class="new-mark" title="1.1.0 で追加">新</span></a></li>
         <li><a href="#自分のマテリアルを使う">自分のマテリアルを使う</a></li>
+        <li><a href="#自分のアセットにケーブルを入れて配布する">自分のアセットにケーブルを入れて配布する <span class="new-mark" title="1.1.0 で追加">新</span></a></li>
       </ol>
     </li>
   </ol>
@@ -576,6 +577,7 @@ svg .brace { fill: none; stroke: var(--fg); stroke-width: 1.5; }
   <li><a href="#機材を動かしたあとに合わせ直す"><b>機材を動かしたあとに合わせ直す</b><span>置き去りになった端を寄せる</span></a></li>
   <li><a href="#自分の機材につなぐ先を作る"><b>差し込み口の無い機材につなぐ</b><span>自分の機材に差し込み口（つなぐ先）を作る</span></a></li>
   <li><a href="#自分の端子を登録する"><b>自分のメッシュを端子にする</b><span>端子を登録する</span></a></li>
+  <li><a href="#自分のアセットにケーブルを入れて配布する"><b>自分のアセットにケーブルを入れて配布する</b><span>機材やブースのプレハブに入れて配る</span></a></li>
   <li><a href="#保存したケーブルを直す"><b>保存したケーブルを直す</b><span>開いて直し、上書き保存する</span></a></li>
   <li><a href="#突き抜けたとき"><b>赤い印が出た</b><span>机や機材を突き抜けたとき</span></a></li>
   <li><a href="#collider-の無い物に引くケーブル用の-collider"><b>Collider を付けていない机や機材に引く</b><span>ケーブル用の Collider を付ける</span></a></li>
@@ -685,6 +687,7 @@ svg .brace { fill: none; stroke: var(--fg); stroke-width: 1.5; }
 <tr><td>ケーブルの種類、色、端子を選ぶ</td><td><a href="#6-ケーブルを選ぶ">6 章</a>、<a href="#7-端子">7 章</a></td></tr>
 <tr><td>自分の機材や電源タップに挿す。機材を動かしたあと、ボタン 1 つでケーブルの端を合わせ直せるようにする</td><td><a href="#8-機材につなぐ">8 章</a></td></tr>
 <tr><td>自分の機材に差し込み口を作る、自分の端子を登録する</td><td><a href="#9-自分で用意する">9 章</a></td></tr>
+<tr><td>作ったケーブルを、自分のアセットに入れて配布する</td><td><a href="#自分のアセットにケーブルを入れて配布する">9 章</a></td></tr>
 <tr><td>うまくいかない</td><td><a href="#10-困ったとき">10 章</a></td></tr>
 </tbody></table></div>
 <nav class="ch-nav" aria-label="前後の章"><a class="next" href="#1-画面と作る流れ"><span>次の章</span>1. 画面と作る流れ</a></nav>
@@ -1818,7 +1821,7 @@ svg .brace { fill: none; stroke: var(--fg); stroke-width: 1.5; }
 </section>
 <section class="chapter" id="9-自分で用意する" data-title="9. 自分で用意する" data-part="第 4 部　機材につなぐ・自分で用意する" data-part-id="part-4">
 <h2 class="ch-head"><span class="ch-num">9</span><span class="ch-title">自分で用意する <span class="new">1.1.0 で追加</span></span></h2>
-<p>自分の機材の差し込み口、一覧に無い端子、自分のマテリアルを使う方法です。ケーブルを作るだけなら、この章は要りません。</p>
+<p>自分の機材の差し込み口、一覧に無い端子、自分のマテリアルを使う方法と、作ったケーブルを自分のアセットに入れて配布するときの決まりです。ケーブルを作るだけなら、この章は要りません。</p>
 <h3 id="カスタマイズのウィンドウ">カスタマイズのウィンドウ</h3>
 <p>つなぐ先と端子は、ケーブル生成とは別の <strong>カスタマイズのウィンドウ</strong> で用意します。ウィンドウの題は「Ports &amp; Connectors」です。</p>
 <ul>
@@ -1991,6 +1994,41 @@ svg .brace { fill: none; stroke: var(--fg); stroke-width: 1.5; }
   <li>端子：詳細の「端子のマテリアル」に入れます（<a href="#端子に関わる設定">7 章「端子に関わる設定」</a>）。</li>
   <li>シェーダーの種類（Standard・Light Volumes・Mochie Standard）をまとめて選ぶときは、最初の画面の「マテリアル」を使います（<a href="#c-マテリアルの種類シェーダー">付録 C</a>）。</li>
 </ul>
+<h3 id="自分のアセットにケーブルを入れて配布する">自分のアセットにケーブルを入れて配布する <span class="new">1.1.0 で追加</span></h3>
+<p>このツールで作ったケーブルは、自分で作ったアセット（機材やブースのプレハブなど）に入れて、配布しても販売してもかまいません。連絡は要りません。</p>
+<p><strong>使う人のプロジェクトにも、このツール（無料）を入れてもらいます。</strong> アセットの説明に「先に Procedural Cable Generator を入れてください」と書き、入れ方（<a href="#ステップ-1インストール">はじめに</a>）を案内してください。ツールが入っているかどうかで、使う人にできることが変わります。</p>
+<div class="table-wrap"><table>
+<thead><tr><th></th><th>ツールを入れてある</th><th>入れていない</th></tr></thead>
+<tbody>
+<tr><td>ケーブルの形</td><td>出る</td><td>出る</td></tr>
+<tr><td>ケーブルと端子の見た目</td><td>出る</td><td>マテリアルが外れてピンクになる所が出る（黒いケーブルのマテリアル、端子のマテリアルとテクスチャは、ツールの中にある）</td></tr>
+<tr><td>長さ・色・経路を直す、つなぎ替える</td><td>できる</td><td>できない（ケーブルのデータを開けない）</td></tr>
+<tr><td>機材を動かしたあとに合わせ直す</td><td>できる</td><td>できない</td></tr>
+<tr><td>ケーブルを足す</td><td>できる</td><td>できない</td></tr>
+</tbody></table></div>
+<p>ツールが入っていれば、使う人は受け取ったケーブルを、自分のワールドに合わせて直せます。機材の置き場所を変えて合わせ直す、長さを変える、自分の機材へつなぎ替える、足りない 1 本を足す、といったことです。</p>
+<p><strong>作るときにしておくこと</strong></p>
+<ol class="steps">
+  <li><strong>機材に、つなぐ先（差し込み口）を作っておく</strong>（<a href="#自分の機材につなぐ先を作る">自分の機材につなぐ先を作る</a>）。使う人がケーブルを付け直すときも足すときも、水色の丸をクリックするだけで、端子の位置と向きが合います。合う端子も決めておくと（<a href="#合う端子を決める">合う端子を決める</a>）、端子の種類も自動で選ばれます。</li>
+  <li><strong>ケーブルの端は、つなぐ先につないで作る。</strong> つないだケーブルは、機材を動かしたあとにボタン 1 つで合わせ直せます（<a href="#機材を動かしたあとに合わせ直す">8 章</a>）。面をクリックして置いた端は、合わせ直しの対象になりません。</li>
+  <li><strong>保存先を、自分のアセットのフォルダにする。</strong> 詳細の「保存先フォルダ」で変えます（<a href="#保存する">5 章</a>）。既定の <code>Assets/CableGenerator/Cables</code> のままだと、使う人が自分で作ったケーブルと同じフォルダに混ざります。</li>
+  <li><strong>機材とケーブルを、1 つのプレハブにまとめる。</strong></li>
+</ol>
+<p><strong>書き出すとき（Export Package）</strong></p>
+<ul>
+  <li>「Include dependencies」を入れると、ケーブルのアセット（<code>.asset</code>。メッシュもこの中）と、色を付けたときにツールが作ったマテリアル（<code>Assets/CableGenerator/Materials</code>・<code>Connectors</code>）が一緒に入ります。</li>
+  <li>一覧に <code>Packages/works.tokage.cable-generator</code> の下のファイルが出たら、チェックを外します。ツールの一部だけが入ったパッケージになり、使う人が入れたツールと重なります。ツールは、使う人に別に入れてもらいます。</li>
+</ul>
+<details class="more">
+<summary>くわしく：使う人の側で起きること</summary>
+<div class="more-body">
+<ul>
+  <li>合わせ直しは、つなぐ先を、シーンの中の場所（階層と名前）で覚えています。使う人がプレハブをほかのオブジェクトの子にしたり、名前を変えたりすると、「つなぐ先が見つかりません」と出ます。そのときは、ケーブルを「編集」で開き、端を置き直して、つなぐ先（水色の丸）をクリックします。</li>
+  <li>同じプレハブを 2 つ置くと、ケーブルのデータは 2 つで共有になります。片方を直すと、もう片方の形も変わります。別々に直したいときは、ケーブルを作り直します。</li>
+  <li>マテリアルの種類（<a href="#c-マテリアルの種類シェーダー">付録 C</a>）は、使う人が自分のプロジェクトに合わせて切り替えられます。</li>
+</ul>
+</div>
+</details>
 <nav class="ch-nav" aria-label="前後の章"><a class="prev" href="#8-機材につなぐ"><span>前の章</span>8. 機材につなぐ</a><a class="next" href="#10-困ったとき"><span>次の章</span>10. 困ったとき</a></nav>
 </section>
 <div class="part" id="part-5"><span class="part-no">第 5 部</span><span class="part-title">調べる</span></div>
