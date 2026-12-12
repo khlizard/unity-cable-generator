@@ -381,6 +381,14 @@ namespace TokageWorks
         // 留めた所でケーブルが通る向き。ゼロなら、前後の点から決める（CableFasten.Direction）
         public Vector3 fastenDirection;
 
+        // ---- 束ねて留める（留める点だけ有効。既存の項目の後ろに足している） ----
+        // ゼロでなければ、この点の留め具が、束のほかのケーブルもまとめてまたぐ。
+        // この点（面の上）から、束の反対の端にあるケーブルの中心（面の上）へのベクトル
+        public Vector3 fastenCover;
+        // まとめてまたぐケーブルのうち、いちばん太いものの半径と、横幅の半分（3 本並びなら 3 本ぶん）
+        public float fastenCoverRadius;
+        public float fastenCoverHalfWidth;
+
         // 面の法線の Y がこれより大きければ「上向きの面」（床や机の上）とみなす
         public const float FACING_UP_NORMAL_Y = 0.7f;
 

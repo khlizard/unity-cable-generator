@@ -55,6 +55,9 @@ namespace TokageWorks
                         Assert.AreEqual(-0.5f + i * 0.5f, p.x, 1e-4f, "元の点の真横に並ぶ");
                         Assert.AreEqual(Mathf.Sign(endZ) * (2f * r + 0.0005f), p.z, 1e-4f, "太さぶんだけ、端のある側へずれる");
                         Assert.AreEqual(CableFastenerType.Clip, pins[i].fastener, "留め具は元の点と同じ");
+                        // 留め具は、元のケーブルまでをまとめてまたぐ
+                        Assert.AreEqual(-Mathf.Sign(endZ) * (2f * r + 0.0005f), pins[i].fastenCover.z, 1e-4f, "元のケーブルの中心までの向きと距離を持つ");
+                        Assert.AreEqual(r, pins[i].fastenCoverRadius, 1e-5f);
                     }
                 }
             }
@@ -82,7 +85,10 @@ namespace TokageWorks
                 Assert.IsTrue(CableBundle.TryBuild(leader.controlPoints, Matrix4x4.identity, leader.settings, r, r,
                     new Vector3(-1f, 0.004f, 0.4f), new Vector3(1f, 0.004f, 0.4f), Occupied(leader, second), null, out pins, out error), error);
                 foreach (CableControlPoint pin in pins)
+                {
                     Assert.AreEqual(4f * r + 0.001f, CableFasten.SurfacePoint(pin, r).z, 2e-4f, "2 本目のさらに外（太さ 2 本ぶん）に並ぶ");
+                    Assert.AreEqual(-(4f * r + 0.001f), pin.fastenCover.z, 2e-4f, "留め具は、1 本目までの 3 本をまたぐ");
+                }
             }
             finally
             {
@@ -184,6 +190,14 @@ namespace TokageWorks
                 CablePipeline.SimulateBlocking(second);
                 var hits = CablePenetrationCheck.Find(second.positions, s, CableShapeInitializer.EndClearance(s, true), CableShapeInitializer.EndClearance(s, false));
                 Assert.AreEqual(0, hits.Count, "束ねたケーブルが物の中を通る");
+                // 留め具のメッシュは、1 本目の向こうの端まで届く（まとめてまたぐ）
+                CableMeshStats stats;
+                Mesh mesh = CablePipeline.BuildMesh(second, null, false, out stats);
+                float far = float.NegativeInfinity;
+                foreach (Vector3 v in mesh.vertices)
+                    if (Mathf.Abs(v.y - 0.60f) < 0.02f && v.z > 0.31f) far = Mathf.Max(far, (x - v.x) * Mathf.Sign(offset));
+                Object.DestroyImmediate(mesh);
+                Assert.Greater(far, leader.settings.Radius, "脚のクリップが、1 本目の向こうの端まで届いていない");
                 // 脚から天板の上までの区間では、1 本目の同じ側にい続ける（よじれて交差しない）
                 foreach (Vector3 p in second.positions)
                 {

@@ -109,6 +109,9 @@ namespace TokageWorks
                     surfacePoint = CableFasten.HoldPoint(data.controlPoints, i, data.settings) - normal * radius,
                     normal = normal,
                     direction = CableFasten.Direction(data.controlPoints, i, data.settings),
+                    cover = cp.fastenCover,
+                    coverRadius = cp.fastenCoverRadius,
+                    coverHalfWidth = cp.fastenCoverHalfWidth,
                 });
             }
             return list.ToArray();

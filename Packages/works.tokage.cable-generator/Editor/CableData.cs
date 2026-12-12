@@ -154,6 +154,14 @@ namespace TokageWorks
                 Vector3 d = m.MultiplyVector(cp.direction);
                 cp.direction = d.sqrMagnitude > 1e-12f ? d.normalized : Vector3.forward;
                 if (cp.fastenDirection.sqrMagnitude > 1e-12f) cp.fastenDirection = m.MultiplyVector(cp.fastenDirection).normalized;
+                if (cp.fastenCover.sqrMagnitude > 1e-12f)
+                {
+                    float before = cp.fastenCover.magnitude;
+                    cp.fastenCover = m.MultiplyVector(cp.fastenCover);
+                    float ratio = cp.fastenCover.magnitude / before;
+                    cp.fastenCoverRadius *= ratio;
+                    cp.fastenCoverHalfWidth *= ratio;
+                }
                 if (cp.HasSurfaceNormal)
                 {
                     cp.surfaceNormal = m.MultiplyVector(cp.surfaceNormal).normalized;

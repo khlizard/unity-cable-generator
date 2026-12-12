@@ -16,7 +16,13 @@ namespace TokageWorks
             public Vector3 point;
             public Vector3 normal;
             public float halfWidth;
+            public float radius;
         }
+
+        // 束の端を探すとき、同じ留めた所とみなす、通る向きのずれ (m)
+        private const float SAME_PIN_ALONG = 0.03f;
+        // 隣のケーブルとみなす、すき間 (m)。これより離れたケーブルは、同じ束とみなさない
+        private const float NEIGHBOR_GAP = 0.004f;
 
         // 並べたケーブルどうしのすき間 (m)
         private const float GAP = 0.0005f;
@@ -42,6 +48,7 @@ namespace TokageWorks
                     point = toWorld.MultiplyPoint3x4(CableFasten.SurfacePoint(cps[i], settings.Radius)),
                     normal = toWorld.MultiplyVector(CableFasten.Normal(cps[i])).normalized,
                     halfWidth = CableFollow.HalfWidth(settings) * scale,
+                    radius = settings.Radius * scale,
                 });
             }
         }
@@ -64,6 +71,7 @@ namespace TokageWorks
             var normals = new List<Vector3>();
             var laterals = new List<Vector3>();
             var sources = new List<CableControlPoint>();
+            var alongs = new List<Vector3>();
             float scale = leaderToWorld.lossyScale.x;
             float leaderHalf = CableFollow.HalfWidth(leaderSettings) * scale;
             for (int i = 1; i < leader.Count - 1; i++)
@@ -80,6 +88,7 @@ namespace TokageWorks
                 normals.Add(normal);
                 laterals.Add(lateral.normalized);
                 sources.Add(leader[i]);
+                alongs.Add(along.normalized);
             }
             int n = points.Count;
             if (n == 0)
@@ -109,6 +118,7 @@ namespace TokageWorks
                 CableControlPoint pin = CableFasten.Create(placed[i], placedNormals[i], radius, sources[i].fastener);
                 if (sources[i].fastenDirection.sqrMagnitude > 1e-8f)
                     pin.fastenDirection = leaderToWorld.MultiplyVector(sources[i].fastenDirection).normalized;
+                SetCover(pin, placed[i], placedNormals[i], alongs[i], halfWidth, occupied);
                 pins.Add(pin);
             }
             // 元のケーブルと逆向きに引くときは、並びを逆にする
@@ -116,6 +126,47 @@ namespace TokageWorks
             float reversed = Vector3.Distance(start, points[n - 1]) + Vector3.Distance(end, points[0]);
             if (reversed < same) pins.Reverse();
             return true;
+        }
+
+        /// <summary>
+        /// 留め具が束をまとめてまたぐよう、束の反対の端のケーブルまでの向きと距離を点に書く。
+        /// 束は、この点の真横に、すき間なく並んでいるケーブル（の留める点）をたどって決める
+        /// </summary>
+        private static void SetCover(CableControlPoint pin, Vector3 point, Vector3 normal, Vector3 along, float halfWidth, IList<Occupied> occupied)
+        {
+            if (occupied == null) return;
+            Vector3 lateral = Vector3.Cross(normal, along).normalized;
+            foreach (float sign in new[] { 1f, -1f })
+            {
+                float reach = 0f;           // たどり着いたケーブルの中心までの距離
+                float edge = halfWidth;     // たどり着いた束の外の端までの距離
+                float farHalf = 0f, maxRadius = 0f;
+                bool grew = true;
+                while (grew)
+                {
+                    grew = false;
+                    for (int k = 0; k < occupied.Count; k++)
+                    {
+                        Occupied o = occupied[k];
+                        if (Vector3.Dot(o.normal, normal) < SAME_FACE_DOT) continue;
+                        Vector3 to = o.point - point;
+                        if (Mathf.Abs(Vector3.Dot(to, along)) > SAME_PIN_ALONG || Mathf.Abs(Vector3.Dot(to, normal)) > SAME_PIN_ALONG) continue;
+                        float t = Vector3.Dot(to, lateral) * sign;
+                        if (t <= reach + 1e-5f || t - o.halfWidth > edge + NEIGHBOR_GAP) continue;
+                        reach = t;
+                        edge = t + o.halfWidth;
+                        farHalf = o.halfWidth;
+                        if (o.radius > maxRadius) maxRadius = o.radius;
+                        grew = true;
+                    }
+                }
+                if (reach <= 0f) continue;
+                // 束は片側にだけ伸びる（この点がいちばん外）。先に見つかった側を使う
+                pin.fastenCover = lateral * (sign * reach);
+                pin.fastenCoverRadius = maxRadius;
+                pin.fastenCoverHalfWidth = farHalf;
+                return;
+            }
         }
 
         /// <summary>side の側で、ふさがっていない並びを外へ探す。面からはみ出したら false</summary>
