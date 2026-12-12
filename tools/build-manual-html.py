@@ -213,6 +213,7 @@ class Builder:
         self.parts = []      # 目次：[{'title', 'id', 'chapters': [...]}]。部が無いときは title が None の 1 つ
         self.chapter = None  # いまの章：{'title', 'id', 'new', 'subs': [(id, title, new)]}
         self.warnings = []
+        self.front_links = []  # 章の前にある一覧の題：[(id, 題)]。左の目次のいちばん上に出す
 
     # ---- 見出し ----
 
@@ -293,6 +294,13 @@ class Builder:
                         k += 1
                     if k >= len(lines):
                         sys.exit('<!-- tasks --> が閉じていません')
+                    # すぐ上の太字の 1 行は、この一覧の題。左の目次から飛べるようにする
+                    hm = re.match(r'<p><strong>(.*)</strong></p>$', out[-1]) if out and isinstance(out[-1], str) else None
+                    if hm:
+                        label = re.sub(r'<[^>]+>', '', hm.group(1))
+                        anchor = self.anchor(html.unescape(label))
+                        out[-1] = '<p class="front-head" id="%s"><strong>%s</strong></p>' % (anchor, hm.group(1))
+                        self.front_links.append((anchor, label))
                     out.append(self.tasks(lines[j + 1:k]))
                     j = k
                 elif m and name.startswith('fig:'):
@@ -596,6 +604,8 @@ class Builder:
     def toc(self):
         out = []
         mark = lambda new: ' <span class="new-mark" title="%s で追加">新</span>' % html.escape(new) if new else ''
+        for anchor, label in self.front_links:
+            out.append('  <div class="toc-front"><a href="#%s">%s</a></div>' % (anchor, label))
         for p in self.parts:
             if p['title']:
                 out.append('  <div class="toc-part"><a href="#%s">%s</a></div>' % (p['id'], html.escape(p['title'])))

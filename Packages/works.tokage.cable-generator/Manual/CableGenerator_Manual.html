@@ -143,6 +143,7 @@ nav.toc a:hover { color: var(--fg); }
 .toc-close { display: none; }
 .more-toggle { margin: 0 0 12px 10px; }
 .more-toggle[hidden] { display: none; }
+nav.toc .toc-front a { color: var(--fg); font-weight: 700; }
 nav.toc .toc-part { margin: 18px 0 4px; font-size: 12px; font-weight: 700; }
 nav.toc .toc-part:first-of-type { margin-top: 4px; }
 nav.toc .toc-part a { color: var(--fg); }
@@ -417,6 +418,7 @@ svg .brace { fill: none; stroke: var(--fg); stroke-width: 1.5; }
     <button type="button" class="btn toc-close" id="toc-close">閉じる</button>
   </div>
   <button type="button" class="btn more-toggle" id="more-toggle" aria-pressed="false" hidden>「くわしく」をすべて開く</button>
+  <div class="toc-front"><a href="#やりたいことから探す">やりたいことから探す</a></div>
   <div class="toc-part"><a href="#part-1">第 1 部　はじめる</a></div>
   <ol>
     <li class="ch" data-ch="はじめに"><a href="#はじめに">はじめに</a>
@@ -556,7 +558,7 @@ svg .brace { fill: none; stroke: var(--fg); stroke-width: 1.5; }
 <header class="doc" id="top">
 <h1>Procedural Cable Generator マニュアル</h1>
 <p>床や机に置いたケーブルを、クリック 2 回で作る Unity のツールです。置いたケーブルは重力でたるみ、床や机に沿います。</p>
-<p><strong>やりたいことから探す</strong></p>
+<p class="front-head" id="やりたいことから探す"><strong>やりたいことから探す</strong></p>
 <ul class="task-grid">
   <li><a href="#はじめに"><b>最初の 1 本を作る</b><span>インストールから保存まで</span></a></li>
   <li><a href="#床や壁に這わせるテープクリップで留める"><b>床や壁に這わせる</b><span>テープやクリップで留めてまっすぐ通す</span></a></li>
