@@ -3166,6 +3166,108 @@ namespace TokageWorks
         }
 
         [Test]
+        public void Reports_TellTheOutcomeWithoutReadingTheText()
+        {
+            GameObject root = null, go = null;
+            try
+            {
+                CableBackup.RootFolder = BACKUP_FOLDER;
+                Transform from, to;
+                CableData asset;
+                go = BakeLinkedCable("TestReports", out root, out from, out to, out asset);
+
+                // 動いていない
+                CableAutoRouter.Result same = CableAutoRouter.RegenerateReport(go, false);
+                Assert.AreEqual(CableAutoRouter.ResultKind.Unchanged, same.kind);
+                Assert.IsFalse(same.Changed);
+                Assert.AreSame(go, same.cable);
+
+                // 対象外（Bake 済みでない）
+                CableAutoRouter.Result skipped = CableAutoRouter.RegenerateReport(root, true);
+                Assert.AreEqual(CableAutoRouter.ResultKind.Skipped, skipped.kind);
+                Assert.That(skipped.line, Does.Contain("スキップ"));
+
+                // 大きく動いた：確認なしでは止める。まとめての入口は「やめた」
+                to.position += Vector3.up * 1.3f;
+                CableAutoRouter.Result held = CableAutoRouter.RegenerateReport(go, false);
+                Assert.AreEqual(CableAutoRouter.ResultKind.Held, held.kind);
+                Assert.IsFalse(held.Changed);
+                CableAutoRouter.Report refused = CableAutoRouter.RegenerateAllReport(new List<GameObject> { go }, text => false);
+                Assert.IsTrue(refused.cancelled);
+                Assert.IsFalse(refused.Ok);
+                Assert.AreEqual(0, refused.results.Count);
+                Assert.AreEqual(CableAutoRouter.RegenerateAll(new List<GameObject> { go }, text => false), refused.text, "文字列で返す入口と同じ文");
+
+                // 確かめたうえで作り直す
+                CableAutoRouter.Report done = CableAutoRouter.RegenerateAllReport(new List<GameObject> { go, root }, text => true);
+                Assert.IsFalse(done.cancelled);
+                Assert.IsTrue(done.Ok, done.text);
+                Assert.AreEqual(2, done.results.Count);
+                Assert.AreEqual(CableAutoRouter.ResultKind.Rebuilt, done.results[0].kind);
+                Assert.IsTrue(done.results[0].Changed);
+                Assert.AreEqual(CableAutoRouter.ResultKind.Skipped, done.results[1].kind);
+                Assert.AreEqual(done.results[0].line + System.Environment.NewLine + done.results[1].line + System.Environment.NewLine, done.text);
+
+                // つなぐ先が無くなった：失敗
+                string toPath = asset.toPath;
+                Object.DestroyImmediate(to.gameObject);
+                CableAutoRouter.Report failed = CableAutoRouter.RegenerateAllReport(new List<GameObject> { go }, text => true);
+                Assert.IsTrue(failed.AnyFailed, failed.text);
+                Assert.IsFalse(failed.Ok);
+                Assert.That(failed.text, Does.Contain("失敗"));
+
+                // 記録の書き換え：当たらなければ「変更なし」、当たれば「書き換えた」
+                CableAutoRouter.Result none = CableAutoRouter.RewritePathsReport(go, "どこにも無い名前", "x");
+                Assert.AreEqual(CableAutoRouter.ResultKind.Unchanged, none.kind);
+                Assert.IsFalse(none.Changed);
+                CableAutoRouter.Result rewritten = CableAutoRouter.RewritePathsReport(go, toPath, toPath + "_renamed", true);
+                Assert.AreEqual(CableAutoRouter.ResultKind.Rewritten, rewritten.kind);
+                Assert.IsTrue(rewritten.Changed);
+                Assert.AreEqual(toPath + "_renamed", asset.toPath);
+                Assert.AreEqual(CableAutoRouter.ResultKind.Skipped, CableAutoRouter.RewritePathsReport(root, "a", "b").kind);
+
+                // 接続：指定が無いものは失敗
+                CableAutoRouter.Report connect = CableAutoRouter.ConnectAllReport(new CableConnection[] { null }, TEMP_FOLDER, null, false);
+                Assert.IsTrue(connect.AnyFailed);
+                Assert.AreEqual(CableAutoRouter.ConnectAll(new CableConnection[] { null }, TEMP_FOLDER, null, false), connect.text);
+                Assert.IsTrue(CableAutoRouter.ConnectAllReport(null, TEMP_FOLDER, null, false).AnyFailed);
+            }
+            finally
+            {
+                if (go != null) Object.DestroyImmediate(go);
+                AssetDatabase.DeleteAsset(TEMP_FOLDER);
+                if (root != null) Object.DestroyImmediate(root);
+                CleanBackup();
+            }
+        }
+
+        [Test]
+        public void PresetMenu_GivesTheLabelWithoutTheCategory()
+        {
+            int[] typeOfItem;
+            string[] labels;
+            string[] names = CablePresets.BuildTypeMenu(out typeOfItem, out labels);
+            Assert.AreEqual(names.Length, labels.Length);
+            Assert.AreEqual("カスタム", labels[0]);
+            for (int i = 0; i < names.Length; i++)
+            {
+                Assert.AreEqual(names[i].Substring(names[i].LastIndexOf('/') + 1), labels[i], "これまで「/」で切って出していた名前と同じ");
+            }
+        }
+
+        [Test]
+        public void ConnectorShortName_DropsTheNoteInBrackets()
+        {
+            foreach (CableConnectorType type in System.Enum.GetValues(typeof(CableConnectorType)))
+            {
+                string full = CableConnectorBuilder.DisplayName(type, null);
+                int paren = full.IndexOf('（');
+                Assert.AreEqual(paren > 0 ? full.Substring(0, paren) : full, CableConnectorBuilder.ShortName(type, null), type.ToString());
+            }
+            Assert.AreEqual("電源プラグ 平行 2P", CableConnectorBuilder.ShortName(CableConnectorType.AcPlug2P, null));
+        }
+
+        [Test]
         public void Regenerate_LargeMove_NeedsConfirm_AndBackupRestoresFile()
         {
             GameObject root = null, go = null;

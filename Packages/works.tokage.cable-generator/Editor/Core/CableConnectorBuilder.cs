@@ -217,6 +217,14 @@ namespace TokageWorks
             return definition != null ? definition.Label : "登録した端子（未設定）";
         }
 
+        /// <summary>端子の短い名前。画面に出す名前から、説明の括弧（「（機材の電源入口）」など）を外したもの</summary>
+        public static string ShortName(CableConnectorType type, CableConnectorDefinition definition)
+        {
+            string full = DisplayName(type, definition);
+            int paren = full.IndexOf('（');
+            return paren > 0 ? full.Substring(0, paren) : full;
+        }
+
         private static readonly List<Vector3> customVertices = new List<Vector3>();
         private static readonly List<Vector3> customNormals = new List<Vector3>();
         private static readonly List<Vector4> customTangents = new List<Vector4>();

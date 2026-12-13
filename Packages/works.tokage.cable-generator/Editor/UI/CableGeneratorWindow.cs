@@ -69,11 +69,42 @@ namespace TokageWorks
         private CableMeshStats stats;
         private string message;
         private MessageType messageType = MessageType.None;
+        // なじませの進み具合の行。あとから文を足したり外したりするので、部分に分けて持つ（文の中身を見て判断しない）
         private string simulationStatus;
+        // simulationStatus が、形を戻した知らせ（SHAPE_RESET_NOTICE）か
+        private bool statusIsResetNotice;
+        private enum PenetrationNote { None, Clear, Found }
+        // なじませたあとに調べた、突き抜けの有無
+        private PenetrationNote statusPenetration;
+        // 調べられなかった物の断り（「（Collider の無い…は調べていません）」）
+        private string statusUnchecked;
+        // Collider の無い物をすり抜けている、という但し書き
+        private string statusPassed;
         // なじませ終わった形か（設定を変えて形が作り直されたとき、なじませ直すよう知らせるため）
         private bool shapeSettled;
         private const string SHAPE_RESET_NOTICE = "設定が変わったので、なじませる前の形に戻しました。もう一度「重力でなじませる」を押してください";
         private bool hidEditingObject;
+
+        private void SetStatus(string text, bool resetNotice = false)
+        {
+            simulationStatus = text;
+            statusIsResetNotice = resetNotice;
+            statusPenetration = PenetrationNote.None;
+            statusUnchecked = null;
+            statusPassed = null;
+        }
+
+        /// <summary>進み具合の行に出す文</summary>
+        private string StatusText
+        {
+            get
+            {
+                if (string.IsNullOrEmpty(simulationStatus)) return simulationStatus;
+                string check = statusPenetration == PenetrationNote.Clear ? "。机や機材を突き抜けている所はありません"
+                    : statusPenetration == PenetrationNote.Found ? "。突き抜けている所があります（下のお知らせ）" : "";
+                return simulationStatus + check + statusUnchecked + statusPassed;
+            }
+        }
 
         [MenuItem(MENU_PATH, false, 100)]
         public static void Open()
@@ -686,7 +717,7 @@ namespace TokageWorks
             editingObject = null;
             handles.selectedPoint = -1;
             handles.SetMode(CableSceneHandles.Mode.None);
-            simulationStatus = null;
+            SetStatus(null);
             shapeSettled = false;
             stage = Stage.Idle;
             changed = false;
@@ -769,7 +800,7 @@ namespace TokageWorks
             if (CableMaterialLibrary.IsToolMaterial(working.connectorMaterial)) working.connectorMaterial = null;
             handles.selectedPoint = -1;
             handles.SetMode(CableSceneHandles.Mode.PlaceStart);
-            simulationStatus = null;
+            SetStatus(null);
             shapeSettled = false;
             stage = Stage.New;
             changed = false;
@@ -797,7 +828,7 @@ namespace TokageWorks
             if (!string.IsNullOrEmpty(folder)) bakeFolder = folder.Replace('\\', '/');
             handles.selectedPoint = -1;
             handles.SetMode(CableSceneHandles.Mode.None);
-            simulationStatus = null;
+            SetStatus(null);
             shapeSettled = working != null && working.HasShape;
             // 保存した端がつなぐ先とずれていたら、黙って合わせない。どちらへ合わせるかは人が決める
             holdStart = !CableAutoRouter.MeasureEnd(working, true, startTerminal).Matches;
@@ -846,8 +877,8 @@ namespace TokageWorks
             runner.Stop();
             // なじませた形が、設定の変更で作り直される。黙って戻すと、なじませ直すことに気づかない。
             // 1 回の変更で続けて作り直されることがあるので、知らせはなじませ直すか形を戻すまで残す
-            if (shapeSettled) simulationStatus = SHAPE_RESET_NOTICE;
-            else if (simulationStatus != SHAPE_RESET_NOTICE) simulationStatus = null;
+            if (shapeSettled) SetStatus(SHAPE_RESET_NOTICE, true);
+            else if (!statusIsResetNotice || statusPassed != null) SetStatus(null);
             shapeSettled = false;
             if (recordUndo) Undo.RecordObject(working, "Generate Cable");
             if (working.ApplyAutoLength()) serializedWorking.Update();
@@ -914,12 +945,12 @@ namespace TokageWorks
             // なじませたあとは、突き抜けが無いことも知らせる（警告が出ないだけでは、調べたのか分からない）
             if (settled && s.collisionMask != 0 && !string.IsNullOrEmpty(simulationStatus))
             {
-                simulationStatus += hits.Count == 0 ? "。机や機材を突き抜けている所はありません" : "。突き抜けている所があります（下のお知らせ）";
+                statusPenetration = hits.Count == 0 ? PenetrationNote.Clear : PenetrationNote.Found;
                 // Collider の無い物は調べられない。クリックが通り抜けた物があれば、言い切らずに断る
                 uncollided.RemoveAll(go => go == null || CableProxyCollider.WhyNotSolid(go, s.collisionMask) == null);
                 if (hits.Count == 0 && uncollided.Count > 0)
                 {
-                    simulationStatus += $"（Collider の無い「{CablePenetrationCheck.DisplayName(uncollided[0].transform)}」{(uncollided.Count > 1 ? "など" : "")}は調べていません）";
+                    statusUnchecked = $"（Collider の無い「{CablePenetrationCheck.DisplayName(uncollided[0].transform)}」{(uncollided.Count > 1 ? "など" : "")}は調べていません）";
                 }
             }
             // Collider の無い机や機材を、ケーブルがすり抜けていないか（突き抜けの判定は Collider しか見ない）
@@ -933,7 +964,12 @@ namespace TokageWorks
                     text = (settled ? $"ケーブルが、Collider の無い{OfferNames(passed)}をすり抜けています。" : $"いまの形は、Collider の無い{OfferNames(passed)}を通り抜けています。このままなじませても、すり抜けます。") +
                            "ケーブルが乗るのは、Collider のある物だけです。" +
                            "このお知らせの上のボタンでケーブル用の Collider を付けると、その上に乗ります（アップロードしたワールドには入りません）。";
-                    if (!string.IsNullOrEmpty(simulationStatus)) simulationStatus = simulationStatus.Replace("。机や機材を突き抜けている所はありません", "") + $"。ただし、Collider の無い{OfferNames(passed)}をすり抜けています";
+                    if (!string.IsNullOrEmpty(simulationStatus))
+                    {
+                        // すり抜けているので、「突き抜けている所はありません」とは言わない
+                        if (statusPenetration == PenetrationNote.Clear) statusPenetration = PenetrationNote.None;
+                        statusPassed += $"。ただし、Collider の無い{OfferNames(passed)}をすり抜けています";
+                    }
                 }
             }
             if (text != null) ShowMessage(string.IsNullOrEmpty(message) ? text : text + "\n" + message, MessageType.Warning);
@@ -953,7 +989,7 @@ namespace TokageWorks
             runner.Stop();
             Undo.RecordObject(working, "Reset Cable");
             CablePipeline.ResetShape(working);
-            simulationStatus = null;
+            SetStatus(null);
             shapeSettled = false;
             UpdatePreview();
         }
@@ -978,7 +1014,7 @@ namespace TokageWorks
             CableSimulationSolver solver = runner.Solver;
             if (solver == null || working == null || !working.HasShape) return;
             if (working.positions.Length == solver.Count) System.Array.Copy(solver.Pos, working.positions, solver.Count);
-            simulationStatus = $"なじませています…（{solver.StepCount} / {solver.MaxSteps}）";
+            SetStatus($"なじませています…（{solver.StepCount} / {solver.MaxSteps}）");
             UpdatePreview();
             Repaint();
         }
@@ -989,8 +1025,8 @@ namespace TokageWorks
             if (solver != null)
             {
                 // 回数の上限まで回って終わったときは「終わりました」（「止めました」だと、自分で止めたのか分からない人がいた）
-                simulationStatus = solver.Converged ? "落ち着きました"
-                    : solver.StepCount >= solver.MaxSteps ? "終わりました（計算の上限まで回しました。形はこのまま使えます）" : "止めました";
+                SetStatus(solver.Converged ? "落ち着きました"
+                    : solver.StepCount >= solver.MaxSteps ? "終わりました（計算の上限まで回しました。形はこのまま使えます）" : "止めました");
             }
             shapeSettled = true;
             CheckPenetration(true);

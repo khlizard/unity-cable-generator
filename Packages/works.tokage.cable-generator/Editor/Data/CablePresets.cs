@@ -451,19 +451,29 @@ namespace TokageWorks
         /// </summary>
         public static string[] BuildTypeMenu(out int[] typeOfItem)
         {
-            var labels = new System.Collections.Generic.List<string> { "カスタム" };
+            string[] labels;
+            return BuildTypeMenu(out typeOfItem, out labels);
+        }
+
+        /// <param name="labels">分類を付けない、項目だけの名前（選んだあとの欄に出す）</param>
+        public static string[] BuildTypeMenu(out int[] typeOfItem, out string[] labels)
+        {
+            var items = new System.Collections.Generic.List<string> { "カスタム" };
+            var plain = new System.Collections.Generic.List<string> { "カスタム" };
             var indices = new System.Collections.Generic.List<int> { -1 };
             foreach (string category in CATEGORIES)
             {
                 for (int i = 0; i < TYPES.Length; i++)
                 {
                     if (CategoryOf(TYPES[i]) != category) continue;
-                    labels.Add(category + "/" + TYPES[i].MenuLabel);
+                    items.Add(category + "/" + TYPES[i].MenuLabel);
+                    plain.Add(TYPES[i].MenuLabel);
                     indices.Add(i);
                 }
             }
             typeOfItem = indices.ToArray();
-            return labels.ToArray();
+            labels = plain.ToArray();
+            return items.ToArray();
         }
 
         private const string OLD_GATHER_NAME = "置き方: 余りを巻いて置いた";

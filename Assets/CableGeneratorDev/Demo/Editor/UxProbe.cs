@@ -999,8 +999,8 @@ namespace TokageWorks
                     seed = 5,
                 },
             };
-            string log = CableAutoRouter.ConnectAll(list, CableAssetBaker.DEFAULT_FOLDER, null, true);
-            if (log.Contains("失敗")) throw new Exception("ケーブルを用意できません: " + log);
+            CableAutoRouter.Report made = CableAutoRouter.ConnectAllReport(list, CableAssetBaker.DEFAULT_FOLDER, null, true);
+            if (made.AnyFailed) throw new Exception("ケーブルを用意できません: " + made.text);
             Selection.activeObject = null;
         }
 
@@ -1043,8 +1043,8 @@ namespace TokageWorks
                     seed = 7,
                 },
             };
-            string log = CableAutoRouter.ConnectAll(list, CableAssetBaker.DEFAULT_FOLDER, null, true);
-            if (log.Contains("失敗")) throw new Exception("ケーブルを用意できません: " + log);
+            CableAutoRouter.Report made = CableAutoRouter.ConnectAllReport(list, CableAssetBaker.DEFAULT_FOLDER, null, true);
+            if (made.AnyFailed) throw new Exception("ケーブルを用意できません: " + made.text);
             Selection.activeObject = null;
         }
 

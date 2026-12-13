@@ -190,6 +190,12 @@ namespace TokageWorks
             return CableConnectorBuilder.DisplayName(isStart ? startConnector : endConnector, CustomConnector(isStart));
         }
 
+        /// <summary>端子の、1 行に収める短い名前（説明の括弧を外したもの）</summary>
+        public string ConnectorShortName(bool isStart)
+        {
+            return CableConnectorBuilder.ShortName(isStart ? startConnector : endConnector, CustomConnector(isStart));
+        }
+
         public float Radius => diameter * 0.5f;
 
         /// <summary>メッシュ用に中心線を取り直す、実際の間隔 (m)</summary>

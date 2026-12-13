@@ -316,9 +316,10 @@ namespace TokageWorks
                 if (GUILayout.Button(new GUIContent($"離れているケーブルを合わせ直す（{toAlign.Count} 本）",
                         "つなぐ先（機材）を動かしたあとに使う。ケーブルの端をつなぐ先へ合わせて、上書き保存する"), GUILayout.Height(26f)))
                 {
-                    string log = CableAutoRouter.RegenerateAll(toAlign);
+                    CableAutoRouter.Report report = CableAutoRouter.RegenerateAllReport(toAlign);
+                    string log = report.text;
                     Debug.Log(log);
-                    bool failed = log.Contains("失敗") || log.Contains("やめました");
+                    bool failed = !report.Ok;
                     // 作り直した形が机や機材を突き抜けていても、一覧からは見えない。ここで調べて知らせる
                     string penetration = failed ? null : DescribePenetrations(toAlign);
                     ShowMessage(failed ? log.TrimEnd() : penetration, MessageType.Warning);

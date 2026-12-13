@@ -309,8 +309,7 @@ namespace TokageWorks
             {
                 int slash = record.Value.LastIndexOf('/');
                 string renamed = (slash >= 0 ? record.Value.Substring(0, slash + 1) : "") + newLeaf;
-                string log = CableAutoRouter.RewritePaths(record.Key, record.Value, renamed, true);
-                if (!log.Contains("スキップ") && !log.Contains("変更なし")) done.Add(record.Key);
+                if (CableAutoRouter.RewritePathsReport(record.Key, record.Value, renamed, true).Changed) done.Add(record.Key);
             }
             return done.Count;
         }

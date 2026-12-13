@@ -244,13 +244,14 @@ namespace TokageWorks
 
             // プリセットが多いので、音響・映像・電源などの分類から選ぶ（「分類/名前」で Unity がサブメニューにする）
             int[] typeOfItem;
-            string[] names = CablePresets.BuildTypeMenu(out typeOfItem);
+            string[] labels;
+            string[] names = CablePresets.BuildTypeMenu(out typeOfItem, out labels);
             typeIndex = Mathf.Clamp(typeIndex, 0, CablePresets.TYPES.Length);
             int current = Mathf.Max(System.Array.IndexOf(typeOfItem, typeIndex - 1), 0);
             // 欄には名前だけを出す（Popup に任せると「分類/」まで出る）。押すとメニューを開き、選んだ結果は次の描画で受け取る
             Rect row = EditorGUILayout.GetControlRect();
             Rect field = EditorGUI.PrefixLabel(row, new GUIContent("プリセット", "用途（音響・映像・PC・電源・その他）から選ぶ。選ぶと、太さ・硬さ・端子・曲がり方がまとめて入る"));
-            string label = names[current].Substring(names[current].LastIndexOf('/') + 1);
+            string label = labels[current];
             if (EditorGUI.DropdownButton(field, new GUIContent(label), FocusType.Keyboard, EditorStyles.popup))
             {
                 var menu = new GenericMenu();
@@ -580,8 +581,7 @@ namespace TokageWorks
                     {
                         string full = connector != CableConnectorType.None ? s.ConnectorDisplayName(isStart) : "端子なし";
                         // 1 行に収めるため、端子の名前の説明（「（機材の電源入口）」など）は外す。全部の名前はツールチップに出す
-                        int paren = full.IndexOf('（');
-                        string summary = paren > 0 ? full.Substring(0, paren) : full;
+                        string summary = connector != CableConnectorType.None ? s.ConnectorShortName(isStart) : full;
                         summary += linked ? " → " + terminal.name : "";
                         string tip = linked ? $"{full} を、差し込み口（つなぐ先）「{terminal.name}」につないでいる" : $"{full}。差し込み口（つなぐ先）には、つないでいない";
                         GUILayout.Label(new GUIContent(summary, tip), EditorStyles.miniLabel, GUILayout.MinWidth(40f));
@@ -1534,7 +1534,7 @@ namespace TokageWorks
             }
             // 進み具合の行は、空でも場所を取っておく（なじませ始めたときに下の「保存」がずれて、押し間違えないように）
             // 形ができて、まだなじませていないときは、次に押すボタンを書く（押すまで突き抜けの有無も確かでない）
-            string status = simulationStatus;
+            string status = StatusText;
             if (string.IsNullOrEmpty(status) && working.HasShape && !shapeSettled && !runner.IsRunning)
             {
                 bool followed = false;
