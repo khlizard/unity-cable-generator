@@ -71,8 +71,8 @@ VRC Light Volumes や Mochie のシェーダーが入っていれば、それら
 
 | フォルダ | 中身 |
 |---|---|
-| `UI` | ウィンドウ、Scene ビューのハンドル、インスペクター |
-| `Services` | 保存、差し込み口、マテリアル、控え、合わせ直しなど、Unity のシーンやアセットを読み書きする処理 |
+| `UI` | ウィンドウ、Scene ビューのハンドル、インスペクター。描いて、入力を受けて、下の `Services` を呼ぶ |
+| `Services` | 保存、差し込み口、マテリアル、控え、合わせ直しなど、Unity のシーンやアセットを読み書きする処理。ケーブルを 1 本作っているあいだの状態と操作（`CableEditSession`）、Scene ビューでの書き換え（`CableSceneEdits`）と調べる処理（`CableSceneQueries`）もここにあり、ウィンドウを開かずにテストから呼べる |
 | `Core` | 形とメッシュを作る計算（初期形状、なじませ、巻きつけ、留め具、端子） |
 | `Data` | 保存するデータ（`CableData`、`CableSettings`）、列挙型、プリセット |
 | `Text` | 画面に出す文の仕組み（`L`） |
@@ -87,7 +87,7 @@ VRC Light Volumes や Mochie のシェーダーが入っていれば、それら
 Unity.exe -batchmode -projectPath . -runTests -testPlatform EditMode -testResults results.xml
 ```
 
-`Tests/Golden` には、生成される形（プリセット・置き方・端子などの 74 場面）、fixture のケーブルを読んだ結果、公開している型とメンバーの一覧を記録してあり、テストはそれと比べます。わざと変えたときは、環境変数 `CABLE_GOLDEN_RECORD=1` を付けて実行すると記録し直します。
+`Tests/Golden` には、生成される形（プリセット・置き方・端子などの 74 場面）、fixture のケーブルを読んだ結果、公開している型とメンバーの一覧、操作ごとの Undo（名前と、1 回で戻る範囲）を記録してあり、テストはそれと比べます。わざと変えたときは、環境変数 `CABLE_GOLDEN_RECORD=1` を付けて実行すると記録し直します。
 
 紹介動画は、`pwsh tools/record-demo.ps1 -Cut 4`（全カットは `-All`）で、Unity を自動で操作しながら録画します。Windows と ffmpeg が要ります。カットの内容は [コンテ](promo/video/storyboard.md) にあります。 1.1.0 の動画と告知の画像は、画面を録画せずに作ります。`PromoShots.ShootAll`（写真）と `PromoShots.ShootVideo`（動画のコマ）をバッチモードで動かし、`tools/promo/` の `booth_slides.py`・`sns_images.py`・`promo_video.py` でまとめます（手順はコンテにあります）。Booth の画像のうち画面を見せる 3 枚は、Unity の画面を `tools/ux-probe.ps1` で撮り、`booth_two_clicks.py`・`booth_refit.py`・`booth_slides.py` に渡して作ります。
 

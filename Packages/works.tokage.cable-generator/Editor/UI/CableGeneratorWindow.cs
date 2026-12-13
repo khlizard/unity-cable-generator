@@ -69,7 +69,7 @@ namespace TokageWorks
         [SerializeField, FormerlySerializedAs("showPhysics")] private bool keptShowPhysics;
         [SerializeField, FormerlySerializedAs("showMesh")] private bool keptShowMesh;
 
-        public void OnBeforeSerialize()
+        void ISerializationCallbackReceiver.OnBeforeSerialize()
         {
             if (session == null) return;
             keptWorking = session.working;
@@ -90,7 +90,7 @@ namespace TokageWorks
             keptShowMesh = session.showMesh;
         }
 
-        public void OnAfterDeserialize()
+        void ISerializationCallbackReceiver.OnAfterDeserialize()
         {
         }
 

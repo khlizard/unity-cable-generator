@@ -94,8 +94,8 @@ The package code (`Packages/works.tokage.cable-generator/Editor`) is split into 
 
 | Folder | Contents |
 |---|---|
-| `UI` | Windows, Scene view handles, inspectors |
-| `Services` | Things that read and write Unity scenes and assets: saving, ports, materials, backups, refitting |
+| `UI` | Windows, Scene view handles, inspectors. They draw, take input, and call `Services` below |
+| `Services` | Things that read and write Unity scenes and assets: saving, ports, materials, backups, refitting. The state and operations of the cable being made (`CableEditSession`), the Scene view edits (`CableSceneEdits`) and scene lookups (`CableSceneQueries`) also live here, so tests can call them without opening the window |
 | `Core` | The math that builds the shape and the mesh (initial shape, settling, wrapping, fasteners, connectors) |
 | `Data` | Saved data (`CableData`, `CableSettings`), enums, presets |
 | `Text` | The mechanism for on-screen text (`L`) |
@@ -110,7 +110,7 @@ Run the tests in the Test Runner (EditMode). From the command line:
 Unity.exe -batchmode -projectPath . -runTests -testPlatform EditMode -testResults results.xml
 ```
 
-`Tests/Golden` records the generated shapes (74 cases across presets, layouts, connectors and so on), the result of reading the fixture cables, and the list of public types and members; the tests compare against those records. After an intended change, run with the environment variable `CABLE_GOLDEN_RECORD=1` to record them again.
+`Tests/Golden` records the generated shapes (74 cases across presets, layouts, connectors and so on), the result of reading the fixture cables, the list of public types and members, and the undo of each operation (its name and what one undo restores); the tests compare against those records. After an intended change, run with the environment variable `CABLE_GOLDEN_RECORD=1` to record them again.
 
 The demo video is recorded with `pwsh tools/record-demo.ps1 -Cut 4` (`-All` for every cut), which operates Unity automatically while recording. It needs Windows and ffmpeg. The cuts are described in the [storyboard](promo/video/storyboard.md) (Japanese). The 1.1.0 video and promo images are made without screen recording: run `PromoShots.ShootAll` (stills) and `PromoShots.ShootVideo` (video frames) in batch mode, then assemble them with `booth_slides.py`, `sns_images.py` and `promo_video.py` in `tools/promo/` (steps are in the storyboard). The three Booth images that show the editor are built from Unity screenshots taken with `tools/ux-probe.ps1`, passed to `booth_two_clicks.py`, `booth_refit.py` and `booth_slides.py`.
 

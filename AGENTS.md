@@ -32,6 +32,7 @@ VRChat ワールド向けに、床や机に沿ったケーブルのメッシュ�
 - マニュアルは `Manual/CableGenerator_Manual.md` を直し、`python tools/build-manual-html.py` で `.html` を作り直す（HTML は手で直さない）。画像は `Manual/Images~`、HTML だけの図は `tools/manual/figures.html`。
 - 画面やログに出す文は、日本語のまま `L.T("文")` か `L.F("{0} 本", 数)` で包む（`$"…"` や `+` でつながない）。メソッドの外に作り置く名前は `L.N("文")` で印を付け、出す所で `L.T` を通す。保存するデータや比較に使う名前は訳さない。成否は文の中の言葉で判断せず、型（`CableAutoRouter.Result` など）で返す。
 - 生成される形や公開している型をわざと変えたときは、`CABLE_GOLDEN_RECORD=1` を付けてテストを回し、`Tests/Golden` を記録し直す（差分を見て、意図した変更だけか確かめる）。
+- 操作（データの書き換え）は、画面のコード（`UI`）に書かず、`CableEditSession`（ウィンドウの操作）か `CableSceneEdits`（Scene ビューの操作）に足して、画面からはそれを呼ぶ。Undo の記録もそこで行い、テストから直接呼んで確かめる。Undo の名前や戻る範囲をわざと変えたときは、`Tests/Golden/undo.txt` を記録し直す。
 - `CHANGELOG.md` の開発中の節に書く。種類・端子・ボタンの一覧が変わったら、リポジトリ直下の `README.md`・`README.en.md` も直す。
 - パッケージに足したファイルとフォルダには `.meta` を付ける（`bash tools/check-meta.sh Packages/works.tokage.cable-generator`）。
 
