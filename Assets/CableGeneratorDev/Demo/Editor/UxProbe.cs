@@ -1158,9 +1158,8 @@ namespace TokageWorks
             CableGeneratorWindow tool = FindTool();
             if (tool != null)
             {
-                const BindingFlags FLAGS = BindingFlags.Instance | BindingFlags.NonPublic;
-                object stage = typeof(CableGeneratorWindow).GetField("stage", FLAGS).GetValue(tool);
-                var working = typeof(CableGeneratorWindow).GetField("working", FLAGS).GetValue(tool) as CableData;
+                object stage = tool.Session.stage;
+                CableData working = tool.Session.working;
                 text.Append("window stage=" + stage);
                 if (working != null)
                 {

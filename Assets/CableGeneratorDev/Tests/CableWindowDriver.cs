@@ -168,6 +168,9 @@ namespace TokageWorks
 
         private object GetRaw(string name)
         {
+            // 編集の状態は CableEditSession に、画面の部品（handles、runner など）はウィンドウにある
+            FieldInfo state = typeof(CableEditSession).GetField(name, FLAGS);
+            if (state != null) return state.GetValue(window.Session);
             FieldInfo field = typeof(CableGeneratorWindow).GetField(name, FLAGS);
             if (field == null) throw new MissingFieldException("CableGeneratorWindow." + name);
             return field.GetValue(window);

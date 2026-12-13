@@ -480,8 +480,6 @@ namespace TokageWorks
         /// <summary>ケーブル生成ウィンドウの中身を、下へ送る（ホイールを回す代わり）</summary>
         private static void ScrollWindow(float pixels, float seconds)
         {
-            FieldInfo field = typeof(CableGeneratorWindow).GetField("scroll", BindingFlags.Instance | BindingFlags.NonPublic);
-            if (field == null) throw new Exception("ウィンドウのスクロール位置が見つかりません。");
             var watch = System.Diagnostics.Stopwatch.StartNew();
             while (true)
             {
@@ -492,7 +490,7 @@ namespace TokageWorks
                 {
                     CableGeneratorWindow window = FindWindow();
                     if (window == null) return;
-                    field.SetValue(window, new Vector2(0f, y));
+                    window.Session.scroll = new Vector2(0f, y);
                     window.Repaint();
                 });
                 if (t >= 1f) break;

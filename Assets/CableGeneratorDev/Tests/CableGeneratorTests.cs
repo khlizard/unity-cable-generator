@@ -3148,10 +3148,10 @@ namespace TokageWorks
                 System.Reflection.MethodInfo load = typeof(CableGeneratorWindow).GetMethod("LoadSelected", FLAGS);
                 Assert.IsNotNull(load);
                 load.Invoke(window, new object[] { go });
-                Assert.AreSame(from, typeof(CableGeneratorWindow).GetField("startTerminal", FLAGS).GetValue(window));
-                Assert.AreSame(to, typeof(CableGeneratorWindow).GetField("endTerminal", FLAGS).GetValue(window));
-                Assert.IsFalse((bool)typeof(CableGeneratorWindow).GetField("holdStart", FLAGS).GetValue(window), "動かしていないのに、端が離れている扱いになった");
-                Assert.IsFalse((bool)typeof(CableGeneratorWindow).GetField("holdEnd", FLAGS).GetValue(window));
+                Assert.AreSame(from, window.Session.startTerminal);
+                Assert.AreSame(to, window.Session.endTerminal);
+                Assert.IsFalse(window.Session.holdStart, "動かしていないのに、端が離れている扱いになった");
+                Assert.IsFalse(window.Session.holdEnd);
             }
             finally
             {

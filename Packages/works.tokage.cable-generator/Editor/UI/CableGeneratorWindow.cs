@@ -2,6 +2,8 @@
 using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Serialization;
+using Stage = TokageWorks.CableEditSession.Stage;
 
 namespace TokageWorks
 {
@@ -10,20 +12,10 @@ namespace TokageWorks
     /// 形状生成・シミュレーション・メッシュ化・保存はそれぞれのクラスに任せる。
     /// このファイルはライフサイクルと操作、画面の描画は CableGeneratorWindow.Gui.cs。
     /// </summary>
-    public partial class CableGeneratorWindow : EditorWindow
+    public partial class CableGeneratorWindow : EditorWindow, ISerializationCallbackReceiver
     {
         private const string MENU_PATH = "Tools/TokageWorks/Cable Generator";
 
-        /// <summary>ウィンドウの状態。待機中はホーム画面を出し、Scene ビューにも何も出さない</summary>
-        private enum Stage
-        {
-            // 何も編集していない
-            Idle,
-            // 新しいケーブルを作っている
-            New,
-            // 保存済みのケーブルを編集している
-            Edit,
-        }
         private const string PREF_DETAILED = "TokageWorks.CableGenerator.Detailed";
         // 「留める点を足す」で使う、留め具の種類と、自動で留める間隔（置くときだけ使うので、ケーブルには保存しない）
         private const string PREF_FASTEN_TYPE = "TokageWorks.CableGenerator.FastenType";
@@ -33,31 +25,100 @@ namespace TokageWorks
         private CableFastenerType fastenType = CableFastenerType.Tape;
         private float fastenInterval = DEFAULT_FASTEN_INTERVAL;
 
-        // 作業中のケーブル（シーンにもアセットにも保存しない。Undo とドメインリロードには耐える）
-        [SerializeField] private CableData working;
-        // 再編集中の保存済みアセットと、そのオブジェクト
-        [SerializeField] private CableData editingAsset;
-        [SerializeField] private GameObject editingObject;
-        // つなぐ先（指定した端は、位置・向き・回転がこれに従う）。保存するときは階層パスにして CableData に書く
-        [SerializeField] private Transform startTerminal;
-        [SerializeField] private Transform endTerminal;
-        [SerializeField] private string bakeFolder = CableAssetBaker.DEFAULT_FOLDER;
-        [SerializeField] private string bakeName = CableAssetBaker.DEFAULT_NAME;
-        [SerializeField] private bool autoGenerate = true;
-        // 「種類」の選択。0 はカスタム、1 以上は CablePresets.TYPES の番号 + 1
-        // 初めは「電源ケーブル（標準）」。作業用のケーブルを作るときに、この種類を当てる
-        [SerializeField] private int typeIndex = 1;
+        // 編集の状態（作業中のケーブル、つなぐ先、段階など）。Undo に記録するので、ウィンドウとは別のオブジェクトに持つ
+        [SerializeField] private CableEditSession session;
+        /// <summary>編集の状態（テストと、開発用の道具が読む）</summary>
+        internal CableEditSession Session => session;
+
+        // 状態は session にある。下は、その読み書きの近道
+        private CableData working { get => session.working; set => session.working = value; }
+        private CableData editingAsset { get => session.editingAsset; set => session.editingAsset = value; }
+        private GameObject editingObject { get => session.editingObject; set => session.editingObject = value; }
+        private Transform startTerminal { get => session.startTerminal; set => session.startTerminal = value; }
+        private Transform endTerminal { get => session.endTerminal; set => session.endTerminal = value; }
+        private string bakeFolder { get => session.bakeFolder; set => session.bakeFolder = value; }
+        private string bakeName { get => session.bakeName; set => session.bakeName = value; }
+        private bool autoGenerate { get => session.autoGenerate; set => session.autoGenerate = value; }
+        private int typeIndex { get => session.typeIndex; set => session.typeIndex = value; }
+        private bool holdStart { get => session.holdStart; set => session.holdStart = value; }
+        private bool holdEnd { get => session.holdEnd; set => session.holdEnd = value; }
+        private Stage stage { get => session.stage; set => session.stage = value; }
+        private bool changed { get => session.changed; set => session.changed = value; }
+        private Vector2 scroll { get => session.scroll; set => session.scroll = value; }
+        private bool showPhysics { get => session.showPhysics; set => session.showPhysics = value; }
+        private bool showMesh { get => session.showMesh; set => session.showMesh = value; }
         // 種類のメニューで選んだ値（typeIndex と同じ数え方）。メニューは描画の外で閉じるので、次の描画で当てる。-1 は無し
         private int pickedType = -1;
-        // 読み込んだケーブルの端がつなぐ先とずれていたら true。どちらへ合わせるか決めるまで、その端は自動で合わせない
-        [SerializeField] private bool holdStart;
-        [SerializeField] private bool holdEnd;
-        [SerializeField] private Stage stage;
-        // 新規・読み込みのあとに何か変えたら true（やめるときに確かめるため）
-        [SerializeField] private bool changed;
-        [SerializeField] private Vector2 scroll;
-        [SerializeField] private bool showPhysics;
-        [SerializeField] private bool showMesh;
+
+        // 状態の控え。ウィンドウと一緒に Unity のレイアウトに保存される（session は保存されない）ので、
+        // Unity を開き直したときに、保存先のフォルダや折りたたみを前のまま出せる。
+        // 項目の名前は、状態をウィンドウ自身に持っていた 1.1.0 までと同じ（編集中にパッケージを更新しても、続きができる）
+        [SerializeField, FormerlySerializedAs("working")] private CableData keptWorking;
+        [SerializeField, FormerlySerializedAs("editingAsset")] private CableData keptEditingAsset;
+        [SerializeField, FormerlySerializedAs("editingObject")] private GameObject keptEditingObject;
+        [SerializeField, FormerlySerializedAs("startTerminal")] private Transform keptStartTerminal;
+        [SerializeField, FormerlySerializedAs("endTerminal")] private Transform keptEndTerminal;
+        [SerializeField, FormerlySerializedAs("bakeFolder")] private string keptBakeFolder = CableAssetBaker.DEFAULT_FOLDER;
+        [SerializeField, FormerlySerializedAs("bakeName")] private string keptBakeName = CableAssetBaker.DEFAULT_NAME;
+        [SerializeField, FormerlySerializedAs("autoGenerate")] private bool keptAutoGenerate = true;
+        [SerializeField, FormerlySerializedAs("typeIndex")] private int keptTypeIndex = 1;
+        [SerializeField, FormerlySerializedAs("holdStart")] private bool keptHoldStart;
+        [SerializeField, FormerlySerializedAs("holdEnd")] private bool keptHoldEnd;
+        [SerializeField, FormerlySerializedAs("stage")] private Stage keptStage;
+        [SerializeField, FormerlySerializedAs("changed")] private bool keptChanged;
+        [SerializeField, FormerlySerializedAs("scroll")] private Vector2 keptScroll;
+        [SerializeField, FormerlySerializedAs("showPhysics")] private bool keptShowPhysics;
+        [SerializeField, FormerlySerializedAs("showMesh")] private bool keptShowMesh;
+
+        public void OnBeforeSerialize()
+        {
+            if (session == null) return;
+            keptWorking = session.working;
+            keptEditingAsset = session.editingAsset;
+            keptEditingObject = session.editingObject;
+            keptStartTerminal = session.startTerminal;
+            keptEndTerminal = session.endTerminal;
+            keptBakeFolder = session.bakeFolder;
+            keptBakeName = session.bakeName;
+            keptAutoGenerate = session.autoGenerate;
+            keptTypeIndex = session.typeIndex;
+            keptHoldStart = session.holdStart;
+            keptHoldEnd = session.holdEnd;
+            keptStage = session.stage;
+            keptChanged = session.changed;
+            keptScroll = session.scroll;
+            keptShowPhysics = session.showPhysics;
+            keptShowMesh = session.showMesh;
+        }
+
+        public void OnAfterDeserialize()
+        {
+        }
+
+        /// <summary>session が無ければ作り、控えておいた状態を入れる（Unity を開き直したあとと、1.1.0 から更新した直後）</summary>
+        private void EnsureSession()
+        {
+            if (session != null) return;
+            session = CreateInstance<CableEditSession>();
+            session.hideFlags = HideFlags.DontSave;
+            session.name = "CableEditSession";
+            session.working = keptWorking;
+            session.editingAsset = keptEditingAsset;
+            session.editingObject = keptEditingObject;
+            session.startTerminal = keptStartTerminal;
+            session.endTerminal = keptEndTerminal;
+            session.bakeFolder = keptBakeFolder;
+            session.bakeName = keptBakeName;
+            session.autoGenerate = keptAutoGenerate;
+            session.typeIndex = keptTypeIndex;
+            session.holdStart = keptHoldStart;
+            session.holdEnd = keptHoldEnd;
+            session.stage = keptStage;
+            session.changed = keptChanged;
+            session.scroll = keptScroll;
+            session.showPhysics = keptShowPhysics;
+            session.showMesh = keptShowMesh;
+        }
 
         private SerializedObject serializedWorking;
         private readonly CableSceneHandles handles = new CableSceneHandles();
@@ -150,6 +211,7 @@ namespace TokageWorks
         private void OnEnable()
         {
             active = this;
+            EnsureSession();
             detailed = EditorPrefs.GetBool(PREF_DETAILED, false);
             fastenType = EditorPrefs.GetInt(PREF_FASTEN_TYPE, (int)CableFastenerType.Tape) == (int)CableFastenerType.Clip
                 ? CableFastenerType.Clip : CableFastenerType.Tape;
@@ -342,7 +404,7 @@ namespace TokageWorks
             Transform terminal = isStart ? startTerminal : endTerminal;
             if (terminal == null) return;
             runner.Stop();
-            Undo.RecordObjects(new Object[] { this, working }, "Align Cable End");
+            Undo.RecordObjects(new Object[] { session, working }, "Align Cable End");
             changed = true;
             if (isStart) holdStart = false;
             else holdEnd = false;
@@ -400,7 +462,7 @@ namespace TokageWorks
                 return;
             }
             runner.Stop();
-            Undo.RecordObjects(new Object[] { this, working }, "Set Cable Terminal");
+            Undo.RecordObjects(new Object[] { session, working }, "Set Cable Terminal");
             changed = true;
             string path = terminal != null ? CableAutoRouter.GetPath(terminal) : null;
             if (isStart)
@@ -748,7 +810,7 @@ namespace TokageWorks
         {
             if (working.controlPoints.Count < 2) return;
             runner.Stop();
-            Undo.RecordObjects(new Object[] { this, working }, "Swap Cable Ends");
+            Undo.RecordObjects(new Object[] { session, working }, "Swap Cable Ends");
             working.ReverseEnds();
             Transform keepTerminal = startTerminal;
             startTerminal = endTerminal;
@@ -773,7 +835,7 @@ namespace TokageWorks
         {
             runner.Stop();
             RestoreEditingObject();
-            Undo.RecordObjects(new Object[] { this, working }, "New Cable");
+            Undo.RecordObjects(new Object[] { session, working }, "New Cable");
             working.controlPoints.Clear();
             working.ClearShape();
             working.fromPath = null;
@@ -810,7 +872,7 @@ namespace TokageWorks
             if (!CableAssetBaker.TryFindAsset(selected, out asset)) return;
             runner.Stop();
             RestoreEditingObject();
-            Undo.RecordObjects(new Object[] { this, working }, "Load Cable");
+            Undo.RecordObjects(new Object[] { session, working }, "Load Cable");
             CableAssetBaker.LoadToWorking(asset, selected, working);
             // つなぐ先は、このケーブルから見て探す。だから、探す前に編集の相手を入れておく
             editingAsset = asset;
