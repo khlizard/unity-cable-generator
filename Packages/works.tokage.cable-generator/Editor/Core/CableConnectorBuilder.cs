@@ -210,19 +210,26 @@ namespace TokageWorks
             return Mathf.Max(GetSeatLength(type, definition, scale, cableRadius) - INSERT_DEPTH * s, 0f);
         }
 
+        // 登録した端子を選んだのに、定義が入っていないときの名前
+        private const string CUSTOM_UNSET = "登録した端子（未設定）";
+
         /// <summary>端子の、画面に出す名前（登録した端子は、定義の名前）</summary>
         public static string DisplayName(CableConnectorType type, CableConnectorDefinition definition)
         {
             if (type != CableConnectorType.Custom) return DisplayName(type);
-            return definition != null ? definition.Label : "登録した端子（未設定）";
+            return definition != null ? definition.Label : L.T(CUSTOM_UNSET);
         }
 
         /// <summary>端子の短い名前。画面に出す名前から、説明の括弧（「（機材の電源入口）」など）を外したもの</summary>
         public static string ShortName(CableConnectorType type, CableConnectorDefinition definition)
         {
-            string full = DisplayName(type, definition);
+            // ツールが持っている名前は、訳す前の名前から括弧を外して、それを訳す（訳した文を切らない）。登録した端子は、付けた名前のまま切る
+            if (type == CableConnectorType.None) return DisplayName(type);
+            bool bundled = type != CableConnectorType.Custom || definition == null;
+            string full = type != CableConnectorType.Custom ? SourceName(type) : definition == null ? CUSTOM_UNSET : definition.Label;
             int paren = full.IndexOf('（');
-            return paren > 0 ? full.Substring(0, paren) : full;
+            string cut = paren > 0 ? full.Substring(0, paren) : full;
+            return bundled ? L.T(cut) : cut;
         }
 
         private static readonly List<Vector3> customVertices = new List<Vector3>();
@@ -297,7 +304,18 @@ namespace TokageWorks
         /// <summary>端子の、画面に出す名前（「端子」の欄と同じ）。どちらに挿す側かが名前から分からないものには、それを足す</summary>
         public static string DisplayName(CableConnectorType type)
         {
-            if (type == CableConnectorType.None) return "なし";
+            if (type == CableConnectorType.None) return L.T("なし");
+            string label = L.T(SourceName(type));
+            if (type == CableConnectorType.AcPlug2P || type == CableConnectorType.AcPlug2PE) label += L.T("（コンセントに挿す側）");
+            return label;
+        }
+
+        /// <summary>
+        /// 端子の名前の、訳す前の文字（「端子」の欄に出す名前。enum の InspectorName に書いてある日本語）。
+        /// 差し込み口の名前の [ ] に書かれた日本語の名前と比べるのに使う
+        /// </summary>
+        public static string SourceName(CableConnectorType type)
+        {
             string label = type.ToString();
             System.Reflection.FieldInfo field = typeof(CableConnectorType).GetField(label);
             if (field != null)
@@ -305,7 +323,6 @@ namespace TokageWorks
                 object[] found = field.GetCustomAttributes(typeof(UnityEngine.InspectorNameAttribute), false);
                 if (found.Length > 0) label = ((UnityEngine.InspectorNameAttribute)found[0]).displayName;
             }
-            if (type == CableConnectorType.AcPlug2P || type == CableConnectorType.AcPlug2PE) label += "（コンセントに挿す側）";
             return label;
         }
 

@@ -54,7 +54,7 @@ namespace TokageWorks
             Manifest manifest = Read();
             if (manifest == null)
             {
-                Begin("上書き");
+                Begin(L.T("上書き"));
                 manifest = Read();
             }
             if (manifest.assetPaths.Contains(path)) return true;
@@ -81,7 +81,7 @@ namespace TokageWorks
         {
             Manifest manifest = Read();
             if (manifest == null || manifest.assetPaths.Count == 0) return null;
-            return $"{manifest.label}（{manifest.time}、{manifest.assetPaths.Count} 本）";
+            return L.F("{0}（{1}、{2} 本）", manifest.label, manifest.time, manifest.assetPaths.Count);
         }
 
         /// <summary>
@@ -91,7 +91,7 @@ namespace TokageWorks
         public static string RestoreLast()
         {
             Manifest manifest = Read();
-            if (manifest == null || manifest.assetPaths.Count == 0) return "戻せる控えがありません。";
+            if (manifest == null || manifest.assetPaths.Count == 0) return L.T("戻せる控えがありません。");
             var sb = new StringBuilder();
             for (int i = 0; i < manifest.assetPaths.Count; i++)
             {
@@ -99,18 +99,18 @@ namespace TokageWorks
                 string file = root + "/" + manifest.files[i];
                 if (!File.Exists(file))
                 {
-                    sb.AppendLine(path + ": 控えのファイルがありません");
+                    sb.AppendLine(L.F("{0}: 控えのファイルがありません", path));
                     continue;
                 }
                 if (!File.Exists(path))
                 {
                     // アセットごと消されている。戻すと別の GUID になり、シーンの参照は戻らないので触らない
-                    sb.AppendLine(path + ": 元のアセットがないので戻しません");
+                    sb.AppendLine(L.F("{0}: 元のアセットがないので戻しません", path));
                     continue;
                 }
                 File.Copy(file, path, true);
                 AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
-                sb.AppendLine(path + ": 戻した");
+                sb.AppendLine(L.F("{0}: 戻した", path));
             }
             Directory.Delete(root, true);
             if (Restored != null) Restored();

@@ -122,7 +122,7 @@ namespace TokageWorks
                 {
                     Handles.DrawDottedLine(end, target, 4f);
                     Handles.DrawWireDisc(end, view.camera.transform.forward, size * 0.6f);
-                    text += distance >= 0.01f ? $"　ケーブルの端と {distance * 100f:0} cm" : $"　ケーブルの端と {distance * 1000f:0.#} mm";
+                    text += distance >= 0.01f ? L.F("　ケーブルの端と {0:0} cm", distance * 100f) : L.F("　ケーブルの端と {0:0.#} mm", distance * 1000f);
                 }
                 labelStyle.normal.textColor = off ? OFF_COLOR : LINKED_COLOR;
                 Handles.Label(target + view.camera.transform.up * size * 3f + view.camera.transform.right * size * 1.5f, text, labelStyle);

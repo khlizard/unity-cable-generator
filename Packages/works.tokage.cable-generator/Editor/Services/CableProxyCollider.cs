@@ -53,9 +53,9 @@ namespace TokageWorks
                 if ((mask.value & (1 << collider.gameObject.layer)) == 0) { layer = true; continue; }
                 return null;
             }
-            if (!any) return "Collider がありません";
-            if (layer) return $"Collider のレイヤー（{LayerMask.LayerToName(go.layer)}）が、衝突レイヤーに入っていません";
-            return trigger ? "Collider が Trigger です" : "Collider がありません";
+            if (!any) return L.T("Collider がありません");
+            if (layer) return L.F("Collider のレイヤー（{0}）が、衝突レイヤーに入っていません", LayerMask.LayerToName(go.layer));
+            return trigger ? L.T("Collider が Trigger です") : L.T("Collider がありません");
         }
 
         /// <summary>

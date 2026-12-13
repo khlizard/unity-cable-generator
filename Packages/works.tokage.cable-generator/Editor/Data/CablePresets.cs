@@ -27,7 +27,11 @@ namespace TokageWorks
             public string summary;
 
             /// <summary>種類の一覧に出す文字</summary>
-            public string MenuLabel => string.IsNullOrEmpty(menuNote) ? name : name + "　— " + menuNote;
+            public string MenuLabel => string.IsNullOrEmpty(menuNote) ? L.T(name) : L.F("{0}　— {1}", L.T(name), L.T(menuNote));
+            /// <summary>置き方のボタンに出す名前</summary>
+            public string ShortLabel => L.T(shortName);
+            /// <summary>置き方のひとことの説明</summary>
+            public string Summary => L.T(summary);
 
             /// <summary>
             /// プリセットを当てる。種類のときは、種類が決める項目（端子とカール）をまず既定に戻してから当てる
@@ -88,7 +92,7 @@ namespace TokageWorks
         {
             new Preset
             {
-                id = "power-standard", name = "電源ケーブル（標準）", category = "電源", menuNote = "接地 2P → IEC C13",
+                id = "power-standard", name = L.N("電源ケーブル（標準）"), category = L.N("電源"), menuNote = L.N("接地 2P → IEC C13"),
                 apply = s =>
                 {
                     s.diameter = 0.008f; s.segmentLength = 0.02f; s.bendStiffness = 0.5f; s.shapeMemory = 0.6f;
@@ -98,7 +102,7 @@ namespace TokageWorks
             },
             new Preset
             {
-                id = "power-heavy", name = "電源ケーブル（太・硬い）", category = "電源", menuNote = "接地 2P → IEC C13",
+                id = "power-heavy", name = L.N("電源ケーブル（太・硬い）"), category = L.N("電源"), menuNote = L.N("接地 2P → IEC C13"),
                 apply = s =>
                 {
                     // 1.0.0 では 11mm。IEC C13 の端子に入る太さ（9mm）にした
@@ -109,7 +113,7 @@ namespace TokageWorks
             },
             new Preset
             {
-                id = "mic-xlr-phone", name = "マイク・音響ケーブル (XLR)", category = "音響", menuNote = "XLR メス → フォーン",
+                id = "mic-xlr-phone", name = L.N("マイク・音響ケーブル (XLR)"), category = L.N("音響"), menuNote = L.N("XLR メス → フォーン"),
                 apply = s =>
                 {
                     s.diameter = 0.006f; s.segmentLength = 0.018f; s.bendStiffness = 0.4f; s.shapeMemory = 0.65f;
@@ -120,7 +124,7 @@ namespace TokageWorks
             },
             new Preset
             {
-                id = "thin-usb-a-c", name = "細いケーブル (USB・RCA)", category = "映像・PC", menuNote = "USB Type-A → Type-C",
+                id = "thin-usb-a-c", name = L.N("細いケーブル (USB・RCA)"), category = L.N("映像・PC"), menuNote = "USB Type-A → Type-C",
                 apply = s =>
                 {
                     s.diameter = 0.004f; s.segmentLength = 0.012f; s.bendStiffness = 0.25f; s.shapeMemory = 0.5f;
@@ -131,7 +135,7 @@ namespace TokageWorks
             },
             new Preset
             {
-                id = "rca", name = "RCA ケーブル（両端に端子）", category = "音響",
+                id = "rca", name = L.N("RCA ケーブル（両端に端子）"), category = L.N("音響"),
                 apply = s =>
                 {
                     s.diameter = 0.005f; s.segmentLength = 0.014f; s.bendStiffness = 0.3f; s.shapeMemory = 0.55f;
@@ -141,7 +145,7 @@ namespace TokageWorks
             },
             new Preset
             {
-                id = "usb-a-b", name = "USB ケーブル（Type-A → Type-B）", category = "映像・PC",
+                id = "usb-a-b", name = L.N("USB ケーブル（Type-A → Type-B）"), category = L.N("映像・PC"),
                 apply = s =>
                 {
                     s.diameter = 0.004f; s.segmentLength = 0.012f; s.bendStiffness = 0.25f; s.shapeMemory = 0.5f;
@@ -151,7 +155,7 @@ namespace TokageWorks
             },
             new Preset
             {
-                id = "xlr", name = "XLR ケーブル（メス → オス）", category = "音響",
+                id = "xlr", name = L.N("XLR ケーブル（メス → オス）"), category = L.N("音響"),
                 apply = s =>
                 {
                     s.diameter = 0.006f; s.segmentLength = 0.018f; s.bendStiffness = 0.4f; s.shapeMemory = 0.65f;
@@ -161,7 +165,7 @@ namespace TokageWorks
             },
             new Preset
             {
-                id = "phone", name = "フォーンケーブル（両端 6.3mm）", category = "音響",
+                id = "phone", name = L.N("フォーンケーブル（両端 6.3mm）"), category = L.N("音響"),
                 apply = s =>
                 {
                     s.diameter = 0.006f; s.segmentLength = 0.018f; s.bendStiffness = 0.4f; s.shapeMemory = 0.65f;
@@ -171,7 +175,7 @@ namespace TokageWorks
             },
             new Preset
             {
-                id = "power-2p-iec", name = "機材の電源ケーブル（平行 2P → IEC C13）", category = "電源", menuNote = "両端に端子",
+                id = "power-2p-iec", name = L.N("機材の電源ケーブル（平行 2P → IEC C13）"), category = L.N("電源"), menuNote = L.N("両端に端子"),
                 apply = s =>
                 {
                     s.diameter = 0.007f; s.segmentLength = 0.02f; s.bendStiffness = 0.5f; s.shapeMemory = 0.6f;
@@ -181,7 +185,7 @@ namespace TokageWorks
             },
             new Preset
             {
-                id = "extension-reel", name = "延長コード・リール（接地 2P プラグ）", category = "電源", menuNote = "片側だけ端子",
+                id = "extension-reel", name = L.N("延長コード・リール（接地 2P プラグ）"), category = L.N("電源"), menuNote = L.N("片側だけ端子"),
                 apply = s =>
                 {
                     s.diameter = 0.010f; s.segmentLength = 0.025f; s.bendStiffness = 0.7f; s.shapeMemory = 0.7f;
@@ -191,7 +195,7 @@ namespace TokageWorks
             },
             new Preset
             {
-                id = "mains-c30", name = "幹線（C 型 30A、太い）", category = "電源", menuNote = "片側だけ端子",
+                id = "mains-c30", name = L.N("幹線（C 型 30A、太い）"), category = L.N("電源"), menuNote = L.N("片側だけ端子"),
                 apply = s =>
                 {
                     s.diameter = 0.018f; s.segmentLength = 0.04f; s.bendStiffness = 0.9f; s.shapeMemory = 0.75f;
@@ -201,7 +205,7 @@ namespace TokageWorks
             },
             new Preset
             {
-                id = "multicore", name = "太い多芯ケーブル", category = "音響", menuNote = "両端 スピコン",
+                id = "multicore", name = L.N("太い多芯ケーブル"), category = L.N("音響"), menuNote = L.N("両端 スピコン"),
                 apply = s =>
                 {
                     // 多芯のスピーカーケーブル（バイアンプ用など）。1.0.0 では 16mm。スピコンの端子に入る太さ（15mm）にした
@@ -213,7 +217,7 @@ namespace TokageWorks
             // ここから下の種類は 1.1.0 で足した。スクリプト（CableConnection.preset）が名前で呼ぶので名前は変えず、ウィンドウが番号で覚えているので並びも変えない
             new Preset
             {
-                id = "hdmi", name = "HDMI ケーブル（両端に端子）", category = "映像・PC",
+                id = "hdmi", name = L.N("HDMI ケーブル（両端に端子）"), category = L.N("映像・PC"),
                 apply = s =>
                 {
                     s.diameter = 0.007f; s.segmentLength = 0.02f; s.bendStiffness = 0.55f; s.shapeMemory = 0.6f;
@@ -223,7 +227,7 @@ namespace TokageWorks
             },
             new Preset
             {
-                id = "usb-c", name = "USB Type-C ケーブル（両端に端子）", category = "映像・PC",
+                id = "usb-c", name = L.N("USB Type-C ケーブル（両端に端子）"), category = L.N("映像・PC"),
                 apply = s =>
                 {
                     s.diameter = 0.004f; s.segmentLength = 0.012f; s.bendStiffness = 0.25f; s.shapeMemory = 0.5f;
@@ -233,7 +237,7 @@ namespace TokageWorks
             },
             new Preset
             {
-                id = "lan", name = "LAN ケーブル（両端 RJ45）", category = "映像・PC",
+                id = "lan", name = L.N("LAN ケーブル（両端 RJ45）"), category = L.N("映像・PC"),
                 apply = s =>
                 {
                     s.diameter = 0.0055f; s.segmentLength = 0.016f; s.bendStiffness = 0.45f; s.shapeMemory = 0.6f;
@@ -243,7 +247,7 @@ namespace TokageWorks
             },
             new Preset
             {
-                id = "mini-plug", name = "ミニプラグ ケーブル（両端 3.5mm）", category = "音響",
+                id = "mini-plug", name = L.N("ミニプラグ ケーブル（両端 3.5mm）"), category = L.N("音響"),
                 apply = s =>
                 {
                     s.diameter = 0.0035f; s.segmentLength = 0.012f; s.bendStiffness = 0.2f; s.shapeMemory = 0.5f;
@@ -253,7 +257,7 @@ namespace TokageWorks
             },
             new Preset
             {
-                id = "speakon", name = "スピーカーケーブル（両端 スピコン）", category = "音響",
+                id = "speakon", name = L.N("スピーカーケーブル（両端 スピコン）"), category = L.N("音響"),
                 apply = s =>
                 {
                     s.diameter = 0.009f; s.segmentLength = 0.022f; s.bendStiffness = 0.6f; s.shapeMemory = 0.65f;
@@ -263,7 +267,7 @@ namespace TokageWorks
             },
             new Preset
             {
-                id = "dmx", name = "DMX ケーブル（5 ピン メス → オス）", category = "その他",
+                id = "dmx", name = L.N("DMX ケーブル（5 ピン メス → オス）"), category = L.N("その他"),
                 apply = s =>
                 {
                     s.diameter = 0.006f; s.segmentLength = 0.018f; s.bendStiffness = 0.4f; s.shapeMemory = 0.65f;
@@ -273,7 +277,7 @@ namespace TokageWorks
             },
             new Preset
             {
-                id = "bnc", name = "BNC ケーブル（同軸、両端に端子）", category = "映像・PC",
+                id = "bnc", name = L.N("BNC ケーブル（同軸、両端に端子）"), category = L.N("映像・PC"),
                 apply = s =>
                 {
                     s.diameter = 0.006f; s.segmentLength = 0.018f; s.bendStiffness = 0.6f; s.shapeMemory = 0.65f;
@@ -283,7 +287,7 @@ namespace TokageWorks
             },
             new Preset
             {
-                id = "iec-extension", name = "電源の延長ケーブル（IEC C14 → C13）", category = "電源", menuNote = "両端に端子",
+                id = "iec-extension", name = L.N("電源の延長ケーブル（IEC C14 → C13）"), category = L.N("電源"), menuNote = L.N("両端に端子"),
                 apply = s =>
                 {
                     s.diameter = 0.007f; s.segmentLength = 0.02f; s.bendStiffness = 0.5f; s.shapeMemory = 0.6f;
@@ -293,7 +297,7 @@ namespace TokageWorks
             },
             new Preset
             {
-                id = "dc-adapter", name = "AC アダプターのコード（DC プラグ）", category = "電源", menuNote = "片側だけ端子",
+                id = "dc-adapter", name = L.N("AC アダプターのコード（DC プラグ）"), category = L.N("電源"), menuNote = L.N("片側だけ端子"),
                 apply = s =>
                 {
                     s.diameter = 0.0035f; s.segmentLength = 0.012f; s.bendStiffness = 0.2f; s.shapeMemory = 0.5f;
@@ -303,7 +307,7 @@ namespace TokageWorks
             },
             new Preset
             {
-                id = "vga", name = "VGA ケーブル（両端 D-sub 15 ピン）", category = "映像・PC",
+                id = "vga", name = L.N("VGA ケーブル（両端 D-sub 15 ピン）"), category = L.N("映像・PC"),
                 apply = s =>
                 {
                     s.diameter = 0.0075f; s.segmentLength = 0.02f; s.bendStiffness = 0.55f; s.shapeMemory = 0.65f;
@@ -313,7 +317,7 @@ namespace TokageWorks
             },
             new Preset
             {
-                id = "dvi", name = "DVI ケーブル（両端 DVI-D）", category = "映像・PC",
+                id = "dvi", name = L.N("DVI ケーブル（両端 DVI-D）"), category = L.N("映像・PC"),
                 apply = s =>
                 {
                     s.diameter = 0.008f; s.segmentLength = 0.02f; s.bendStiffness = 0.6f; s.shapeMemory = 0.65f;
@@ -323,7 +327,7 @@ namespace TokageWorks
             },
             new Preset
             {
-                id = "printer", name = "プリンターのケーブル（D-sub 25 → セントロニクス 36）", category = "映像・PC", menuNote = "両端に端子",
+                id = "printer", name = L.N("プリンターのケーブル（D-sub 25 → セントロニクス 36）"), category = L.N("映像・PC"), menuNote = L.N("両端に端子"),
                 apply = s =>
                 {
                     s.diameter = 0.0065f; s.segmentLength = 0.02f; s.bendStiffness = 0.5f; s.shapeMemory = 0.6f;
@@ -334,7 +338,7 @@ namespace TokageWorks
             new Preset
             {
                 // 「直径」はカールの外径。線の太さは coilWireDiameter
-                id = "headphone-curl", name = "ヘッドホンのカールコード（ミニプラグ）", category = "音響", menuNote = "片側だけ端子",
+                id = "headphone-curl", name = L.N("ヘッドホンのカールコード（ミニプラグ）"), category = L.N("音響"), menuNote = L.N("片側だけ端子"),
                 apply = s =>
                 {
                     s.diameter = 0.010f; s.segmentLength = 0.015f; s.bendStiffness = 0.3f; s.shapeMemory = 0.6f;
@@ -346,7 +350,7 @@ namespace TokageWorks
             },
             new Preset
             {
-                id = "guitar-curl", name = "ギターのカールシールド（フォーン）", category = "音響", menuNote = "両端に端子",
+                id = "guitar-curl", name = L.N("ギターのカールシールド（フォーン）"), category = L.N("音響"), menuNote = L.N("両端に端子"),
                 apply = s =>
                 {
                     s.diameter = 0.022f; s.segmentLength = 0.025f; s.bendStiffness = 0.2f; s.shapeMemory = 0.6f;
@@ -358,7 +362,7 @@ namespace TokageWorks
             },
             new Preset
             {
-                id = "dc-adapter-angled", name = "AC アダプターのコード（DC プラグ L字）", category = "電源", menuNote = "片側だけ端子",
+                id = "dc-adapter-angled", name = L.N("AC アダプターのコード（DC プラグ L字）"), category = L.N("電源"), menuNote = L.N("片側だけ端子"),
                 apply = s =>
                 {
                     s.diameter = 0.0035f; s.segmentLength = 0.012f; s.bendStiffness = 0.2f; s.shapeMemory = 0.5f;
@@ -368,7 +372,7 @@ namespace TokageWorks
             },
             new Preset
             {
-                id = "av-rca", name = "AV ケーブル（3 色の RCA）", category = "映像・PC",
+                id = "av-rca", name = L.N("AV ケーブル（3 色の RCA）"), category = L.N("映像・PC"),
                 apply = s =>
                 {
                     s.diameter = 0.004f; s.segmentLength = 0.014f; s.bendStiffness = 0.3f; s.shapeMemory = 0.55f;
@@ -379,17 +383,17 @@ namespace TokageWorks
             },
             new Preset
             {
-                id = "neat", name = "置き方: きれいめ（ゆるい蛇行）", isStyle = true, shortName = "きれいめ", summary = "ゆるく蛇行",
+                id = "neat", name = L.N("置き方: きれいめ（ゆるい蛇行）"), isStyle = true, shortName = L.N("きれいめ"), summary = L.N("ゆるく蛇行"),
                 apply = s => { s.meanderStrength = 0.3f; s.loopAmount = 0f; s.curlStrength = 0.1f; s.spreadWidth = 0.35f; s.gatherLoops = false; },
             },
             new Preset
             {
-                id = "casual", name = "置き方: 無造作", isStyle = true, shortName = "無造作", summary = "ばらけたループ",
+                id = "casual", name = L.N("置き方: 無造作"), isStyle = true, shortName = L.N("無造作"), summary = L.N("ばらけたループ"),
                 apply = s => { s.meanderStrength = 0.7f; s.loopAmount = 0.35f; s.curlStrength = 0.3f; s.spreadWidth = 0.7f; s.gatherLoops = false; },
             },
             new Preset
             {
-                id = "gathered", name = "置き方: 余りを束ねて置いた", isStyle = true, shortName = "輪にして置く", summary = "たるみを 1 か所に",
+                id = "gathered", name = L.N("置き方: 余りを束ねて置いた"), isStyle = true, shortName = L.N("輪にして置く"), summary = L.N("たるみを 1 か所に"),
                 // 余りを 1 か所に巻いて束ね、束ねた所のほかは素直に流す
                 apply = s => { s.meanderStrength = 0.3f; s.loopAmount = 0.85f; s.curlStrength = 0.15f; s.spreadWidth = 0.45f; s.gatherLoops = true; },
             },
@@ -401,12 +405,14 @@ namespace TokageWorks
         public static readonly Preset[] STYLES = Array.FindAll(ALL, p => p.isStyle);
 
         /// <summary>種類の一覧の分類（この順に並べる）。一覧が長いので、まず用途で選べるようにする</summary>
-        public static readonly string[] CATEGORIES = { "音響", "映像・PC", "電源", "その他" };
+        public static readonly string[] CATEGORIES = { L.N("音響"), L.N("映像・PC"), L.N("電源"), L.N("その他") };
+        // 分類を決めていない種類の行き先（CATEGORIES の最後）
+        private const string OTHER = "その他";
 
         /// <summary>種類の分類。分類の無い種類（足し忘れ）は「その他」</summary>
         public static string CategoryOf(Preset type)
         {
-            return type != null && !string.IsNullOrEmpty(type.category) ? type.category : "その他";
+            return type != null && !string.IsNullOrEmpty(type.category) ? type.category : OTHER;
         }
 
         /// <summary>分類を決めてある種類か（テスト用。足し忘れを見つける）</summary>
@@ -428,15 +434,15 @@ namespace TokageWorks
         /// <param name="labels">分類を付けない、項目だけの名前（選んだあとの欄に出す）</param>
         public static string[] BuildTypeMenu(out int[] typeOfItem, out string[] labels)
         {
-            var items = new System.Collections.Generic.List<string> { "カスタム" };
-            var plain = new System.Collections.Generic.List<string> { "カスタム" };
+            var items = new System.Collections.Generic.List<string> { L.T("カスタム") };
+            var plain = new System.Collections.Generic.List<string> { L.T("カスタム") };
             var indices = new System.Collections.Generic.List<int> { -1 };
             foreach (string category in CATEGORIES)
             {
                 for (int i = 0; i < TYPES.Length; i++)
                 {
                     if (CategoryOf(TYPES[i]) != category) continue;
-                    items.Add(category + "/" + TYPES[i].MenuLabel);
+                    items.Add(L.T(category) + "/" + TYPES[i].MenuLabel);
                     plain.Add(TYPES[i].MenuLabel);
                     indices.Add(i);
                 }
@@ -446,6 +452,8 @@ namespace TokageWorks
             return items.ToArray();
         }
 
+        // いまの名前（上の STYLES の定義と同じ文字）
+        private const string NEW_GATHER_NAME = "置き方: 余りを束ねて置いた";
         private const string OLD_GATHER_NAME = "置き方: 余りを巻いて置いた";
         // 新旧の名前で同じなのは「置き方: 余りを」まで
         private const int OLD_GATHER_COMMON = 8;
@@ -468,7 +476,7 @@ namespace TokageWorks
             Preset byId = FindById(namePrefix);
             if (byId != null) return byId;
             // 以前の名前（「巻いて置く」は、棒への巻きつけと紛らわしいので変えた）
-            if (OLD_GATHER_NAME.StartsWith(namePrefix, StringComparison.Ordinal) && namePrefix.Length > OLD_GATHER_COMMON) namePrefix = "置き方: 余りを束ねて置いた";
+            if (OLD_GATHER_NAME.StartsWith(namePrefix, StringComparison.Ordinal) && namePrefix.Length > OLD_GATHER_COMMON) namePrefix = NEW_GATHER_NAME;
             foreach (Preset p in ALL)
             {
                 if (p.name.StartsWith(namePrefix, StringComparison.Ordinal)) return p;

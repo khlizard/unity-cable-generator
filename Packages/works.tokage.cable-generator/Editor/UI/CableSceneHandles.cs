@@ -205,7 +205,7 @@ namespace TokageWorks
             {
                 float size = HandleUtility.GetHandleSize(p) * 0.15f;
                 Handles.DrawWireDisc(p, SceneView.currentDrawingSceneView != null ? SceneView.currentDrawingSceneView.camera.transform.forward : Vector3.up, size, 3f);
-                Handles.Label(p + Vector3.up * size * 1.4f, "面から浮いている", PenetrationStyle);
+                Handles.Label(p + Vector3.up * size * 1.4f, L.T("面から浮いている"), PenetrationStyle);
             }
             Handles.color = Color.red;
             for (int k = 0; k < penetrations.Count; k++)
@@ -213,7 +213,7 @@ namespace TokageWorks
                 Vector3 p = penetrations[k];
                 float size = HandleUtility.GetHandleSize(p) * 0.15f;
                 Handles.DrawWireDisc(p, SceneView.currentDrawingSceneView != null ? SceneView.currentDrawingSceneView.camera.transform.forward : Vector3.up, size, 3f);
-                string what = k < penetrationNames.Count && !string.IsNullOrEmpty(penetrationNames[k]) ? "「" + penetrationNames[k] + "」を突き抜け" : "突き抜け";
+                string what = k < penetrationNames.Count && !string.IsNullOrEmpty(penetrationNames[k]) ? L.F("「{0}」を突き抜け", penetrationNames[k]) : L.T("突き抜け");
                 Handles.Label(p + Vector3.up * size * 1.4f, what, PenetrationStyle);
             }
             Handles.color = old;
@@ -350,7 +350,7 @@ namespace TokageWorks
                             cp.wrapEnd = movedEnd;
                             if (ControlPointsChanged != null) ControlPointsChanged();
                         }
-                        Handles.Label(cp.wrapEnd + Vector3.up * size * 4f, "巻き終わり", LabelStyle);
+                        Handles.Label(cp.wrapEnd + Vector3.up * size * 4f, L.T("巻き終わり"), LabelStyle);
                     }
                 }
                 else if (Handles.Button(pos, Quaternion.identity, size, size * 1.4f, Handles.SphereHandleCap))
@@ -364,10 +364,10 @@ namespace TokageWorks
                     DrawLExitArrow(data, cp, isStart, size);
                 }
 
-                string label = isStart ? "始点" : isEnd ? "終点" : (isFollow ? "沿う " : isWrap ? "巻きつけ " : isFastened ? "留め " : cp.pinned ? "固定 " : "中間 ") + i;
+                string label = isStart ? L.T("始点") : isEnd ? L.T("終点") : (isFollow ? L.T("沿う ") : isWrap ? L.T("巻きつけ ") : isFastened ? L.T("留め ") : cp.pinned ? L.T("固定 ") : L.T("中間 ")) + i;
                 // かんたんでは、留める点を「区間」で呼ぶ（ウィンドウの行と同じ名前）
-                if (isFastened && sectionLabels) label = "区間 " + CableFasten.SectionNumber(data.controlPoints, i, data.settings.Radius);
-                if (locked) label += "（つなぐ先）";
+                if (isFastened && sectionLabels) label = L.F("区間 {0}", CableFasten.SectionNumber(data.controlPoints, i, data.settings.Radius));
+                if (locked) label += L.T("（つなぐ先）");
                 // 留める点は数が多い。札は、置いているあいだと選んだ点にだけ出す（札で留め具が隠れないように）
                 if (isFastened && i != selectedPoint && mode != Mode.AddFastened) continue;
                 Handles.Label(pos + Vector3.up * size * 4f, label, LabelStyle);
@@ -511,7 +511,7 @@ namespace TokageWorks
                 if (Vector3.Distance(CableFasten.SurfacePoint(cps[i], s.Radius), surfacePoint) < near)
                 {
                     // 何 cm 離せばよいかも出す（「少し離して」だけでは、何度も置き直すことになる）
-                    ShowNotice($"ほかの留める点に近すぎます。{Mathf.CeilToInt(near * 100f)} cm 以上離してクリックしてください。");
+                    ShowNotice(L.F("ほかの留める点に近すぎます。{0} cm 以上離してクリックしてください。", Mathf.CeilToInt(near * 100f)));
                     return false;
                 }
             }
@@ -526,10 +526,10 @@ namespace TokageWorks
             // 留めた所と同じ場所にある中間点（先に角へ置いたものなど）は、留める点が代わりになるので消す
             Vector3 to = surfacePoint + normal * s.Radius;
             CableFasten.RemoveGuidesNear(cps, previous != null ? previous.position : to, to, CableFasten.GUIDE_ABSORB_DISTANCE, ref selectedPoint);
-            if (split) ShowNotice("角なので、手前と先の 2 か所で留めました（間は自然に曲がります）。");
+            if (split) ShowNotice(L.T("角なので、手前と先の 2 か所で留めました（間は自然に曲がります）。"));
             else if (previous != null && Vector3.Angle(CableFasten.Normal(previous), normal) > CableFasten.SAME_SURFACE_ANGLE && fastenInterval > 0f)
             {
-                ShowNotice("面が変わる所は、間を自動では留めません。手前と先を、それぞれクリックしてください。");
+                ShowNotice(L.T("面が変わる所は、間を自動では留めません。手前と先を、それぞれクリックしてください。"));
             }
             return true;
         }
@@ -669,13 +669,13 @@ namespace TokageWorks
         private static string PlaceHint(string what, CableSettings settings, bool isStart)
         {
             string side = "";
-            if (settings.ResolvedConnector(isStart) != CableConnectorType.None) side = "：" + settings.ConnectorDisplayName(isStart);
+            if (settings.ResolvedConnector(isStart) != CableConnectorType.None) side = L.F("：{0}", settings.ConnectorDisplayName(isStart));
             else if (settings.ResolvedConnector(!isStart) != CableConnectorType.None)
             {
                 // 端子の付く端を先に機材へ置いてしまわないよう、端子がもう一方の端に付くことを書く
-                side = "：端子なし（" + settings.ConnectorDisplayName(!isStart) + " は" + (isStart ? "終点" : "始点") + "に付きます）";
+                side = L.F("：端子なし（{0} は{1}に付きます）", settings.ConnectorDisplayName(!isStart), (isStart ? L.T("終点") : L.T("始点")));
             }
-            return "クリックで" + what + "を置く" + side + "（Esc で終了）";
+            return L.F("クリックで{0}を置く{1}（Esc で終了）", what, side);
         }
 
         private void DrawHint(SceneView view, CableData data)
@@ -683,25 +683,23 @@ namespace TokageWorks
             string text = null;
             switch (mode)
             {
-                case Mode.PlaceStart: text = PlaceHint("始点", data.settings, true); break;
-                case Mode.PlaceEnd: text = PlaceHint("終点", data.settings, false); break;
-                case Mode.AddPoint: text = "クリックで中間点を追加（Esc で終了）"; break;
+                case Mode.PlaceStart: text = PlaceHint(L.T("始点"), data.settings, true); break;
+                case Mode.PlaceEnd: text = PlaceHint(L.T("終点"), data.settings, false); break;
+                case Mode.AddPoint: text = L.T("クリックで中間点を追加（Esc で終了）"); break;
                 case Mode.AddFastened:
-                    text = "クリックした所を" + (fastenType == CableFastenerType.Clip ? "クリップ" : "テープ") + "で留める。始まり・角・終わりを順にクリック"
-                        + (fastenInterval > 0f ? $"。間は {fastenInterval * 100f:0.#} cm ごとに自動で留める" : "")
-                        + "（前の点から、まっすぐか直角にそろう。斜めに置くときは Shift を押しながら。Esc で終了）";
+                    text = L.F("クリックした所を{0}で留める。始まり・角・終わりを順にクリック{1}（前の点から、まっすぐか直角にそろう。斜めに置くときは Shift を押しながら。Esc で終了）", (fastenType == CableFastenerType.Clip ? L.T("クリップ") : L.T("テープ")), (fastenInterval > 0f ? L.F("。間は {0:0.#} cm ごとに自動で留める", fastenInterval * 100f) : ""));
                     break;
-                case Mode.Grab: text = "点をクリックしてつまみ、矢印で動かす（Esc で終了）"; break;
-                case Mode.PickBundle: text = "束ねる相手のケーブル（テープやクリップで留めて保存したケーブル）をクリック。留めた所の横に並べて留めます（Esc で終了）"; break;
-                case Mode.PickFollow: text = "沿わせるケーブル（保存したケーブル）をクリック。作っている途中のケーブルは白い線で出しています（Esc で終了）"; break;
+                case Mode.Grab: text = L.T("点をクリックしてつまみ、矢印で動かす（Esc で終了）"); break;
+                case Mode.PickBundle: text = L.T("束ねる相手のケーブル（テープやクリップで留めて保存したケーブル）をクリック。留めた所の横に並べて留めます（Esc で終了）"); break;
+                case Mode.PickFollow: text = L.T("沿わせるケーブル（保存したケーブル）をクリック。作っている途中のケーブルは白い線で出しています（Esc で終了）"); break;
                 case Mode.PickWrap:
-                    text = wrapStartPicked ? "棒の、巻く範囲のもう一方の端をクリック（巻いた所の先は棒を離れる。床へ下ろすなら根元の近くまで。Esc で終了）" : "棒の、巻く範囲の端をクリック（上下どちらからでもよい。Esc で終了）";
+                    text = wrapStartPicked ? L.T("棒の、巻く範囲のもう一方の端をクリック（巻いた所の先は棒を離れる。床へ下ろすなら根元の近くまで。Esc で終了）") : L.T("棒の、巻く範囲の端をクリック（上下どちらからでもよい。Esc で終了）");
                     break;
             }
             if (text == null) return;
             if ((mode == Mode.PlaceStart || mode == Mode.PlaceEnd) && portShown.Count > 0)
             {
-                text += "　水色の丸は差し込み口。丸の中をクリックすると、つながります";
+                text += L.T("　水色の丸は差し込み口。丸の中をクリックすると、つながります");
             }
             bool warn = notice != null && EditorApplication.timeSinceStartup < noticeUntil;
             if (warn) text = "⚠ " + notice;
@@ -774,14 +772,14 @@ namespace TokageWorks
                     Handles.color = FASTEN_COLOR;
                     Handles.DrawDottedLine(from.position, point, 3f);
                     string label = $"{Vector3.Distance(from.position, point):0.00} m";
-                    if (snapped) label += "　そろえた";
+                    if (snapped) label += L.T("　そろえた");
                     // 壁では、床（下の面）からの高さも出す
                     Vector3 below;
                     Vector3 belowNormal;
                     if (Mathf.Abs(normal.y) < CableControlPoint.FACING_UP_NORMAL_Y &&
                         ProbeSurface(data.settings, point + normal * 0.02f, Vector3.down, 5f, out below, out belowNormal))
                     {
-                        label += $"　高さ {(point.y - below.y) * 100f:0} cm";
+                        label += L.F("　高さ {0:0} cm", (point.y - below.y) * 100f);
                     }
                     Handles.Label((from.position + point) * 0.5f, label, LabelStyle);
                 }
@@ -797,14 +795,14 @@ namespace TokageWorks
                 {
                     string label = "";
                     var points = data.controlPoints;
-                    if (mode == Mode.PlaceEnd && points.Count >= 1 && Vector3.Distance(points[0].position, point) > 0.1f) label = $"始点から {Vector3.Distance(points[0].position, point):0.00} m";
-                    else if (mode == Mode.PlaceStart && points.Count >= 2 && Vector3.Distance(points[points.Count - 1].position, point) > 0.1f) label = $"終点から {Vector3.Distance(points[points.Count - 1].position, point):0.00} m";
+                    if (mode == Mode.PlaceEnd && points.Count >= 1 && Vector3.Distance(points[0].position, point) > 0.1f) label = L.F("始点から {0:0.00} m", Vector3.Distance(points[0].position, point));
+                    else if (mode == Mode.PlaceStart && points.Count >= 2 && Vector3.Distance(points[points.Count - 1].position, point) > 0.1f) label = L.F("終点から {0:0.00} m", Vector3.Distance(points[points.Count - 1].position, point));
                     Vector3 below;
                     Vector3 belowNormal;
                     if (onCollider && Mathf.Abs(normal.y) < CableControlPoint.FACING_UP_NORMAL_Y &&
                         ProbeSurface(data.settings, point + normal * 0.02f, Vector3.down, 5f, out below, out belowNormal))
                     {
-                        label += (label.Length > 0 ? "　" : "") + $"高さ {(point.y - below.y) * 100f:0} cm";
+                        label += L.F("{0}高さ {1:0} cm", (label.Length > 0 ? L.T("　") : ""), (point.y - below.y) * 100f);
                     }
                     // 始点のすぐそばでは出さない（始点の名札に重なって読めなくなる）
                     if (mode == Mode.PlaceEnd && points.Count >= 1 && Vector3.Distance(points[0].position, point) <= 0.1f) label = "";
@@ -828,13 +826,13 @@ namespace TokageWorks
                 GameObject fastenMissed = FindUncollided(e.mousePosition, data.settings, out fastenedOn);
                 if (!onSurface)
                 {
-                    ShowNotice("ここには Collider がありません。留める点は、Collider のある面（床・壁・机など）の上に置きます。");
+                    ShowNotice(L.T("ここには Collider がありません。留める点は、Collider のある面（床・壁・机など）の上に置きます。"));
                     if (fastenMissed != null && ColliderMissing != null) ColliderMissing(fastenMissed, null);
                 }
                 else if (fastenMissed != null)
                 {
                     // 見えている物を通り抜けて、奥の面に留めてしまう所。置かずに、理由を知らせる
-                    ShowNotice("ここに見えている物には Collider がありません。留める点は、Collider のある面の上に置きます。");
+                    ShowNotice(L.T("ここに見えている物には Collider がありません。留める点は、Collider のある面の上に置きます。"));
                     if (ColliderMissing != null) ColliderMissing(fastenMissed, null);
                 }
                 else if (data.controlPoints.Count >= 2)
@@ -933,7 +931,7 @@ namespace TokageWorks
             RaycastHit hit;
             bool solid = Physics.Raycast(ray, out hit, 2000f, settings.collisionMask, QueryTriggerInteraction.Ignore);
             if (solid && hit.distance <= meshDistance + PASS_THROUGH_DEPTH) return null;
-            placedOn = solid ? "「" + CablePenetrationCheck.DisplayName(hit.collider.transform) + "」" : settings.useFloorPlane ? "仮の床" : "高さ 0 の平面";
+            placedOn = solid ? L.F("「{0}」", CablePenetrationCheck.DisplayName(hit.collider.transform)) : settings.useFloorPlane ? L.T("仮の床") : L.T("高さ 0 の平面");
             return visible;
         }
 
@@ -1151,13 +1149,13 @@ namespace TokageWorks
                 Transform t = label.Key;
                 string user;
                 string text = t.name;
-                if (t == portSnap) text = "クリックでつなぐ：" + text;
-                if (portUsedBy.TryGetValue(t, out user)) text += "（「" + user + "」が使用中）";
+                if (t == portSnap) text = L.F("クリックでつなぐ：{0}", text);
+                if (portUsedBy.TryGetValue(t, out user)) text += L.F("（「{0}」が使用中）", user);
                 CableConnectorType expected;
                 string expectedLabel;
                 if (t == portSnap && portConnector != CableConnectorType.Custom && CablePort.Mismatch(t, portConnector, out expected, out expectedLabel))
                 {
-                    text += "（" + expectedLabel + " 用。いまの端子と違います）";
+                    text += L.F("（{0} 用。いまの端子と違います）", expectedLabel);
                 }
                 var content = new GUIContent(text);
                 GUIStyle style = t == portSnap ? PortSnapStyle : LabelStyle;
@@ -1289,7 +1287,7 @@ namespace TokageWorks
             if (!click) return;
             if (!rodHover)
             {
-                ShowNotice("ここは棒として測れません。棒の上をクリックしてください（細い棒は、寄ると当てやすい）");
+                ShowNotice(L.T("ここは棒として測れません。棒の上をクリックしてください（細い棒は、寄ると当てやすい）"));
             }
             else
             {
@@ -1303,11 +1301,11 @@ namespace TokageWorks
                 }
                 else if ((rodAxisPoint - wrapAxisStart).sqrMagnitude <= 1e-4f)
                 {
-                    ShowNotice("巻き始めと同じ所です。棒の、離れた所をクリックしてください");
+                    ShowNotice(L.T("巻き始めと同じ所です。棒の、離れた所をクリックしてください"));
                 }
                 else if (rodRadius > wrapStartRadius * ROD_RADIUS_RATIO || rodRadius * ROD_RADIUS_RATIO < wrapStartRadius)
                 {
-                    ShowNotice("巻き始めと太さが大きく違います。同じ棒の上をクリックしてください");
+                    ShowNotice(L.T("巻き始めと太さが大きく違います。同じ棒の上をクリックしてください"));
                 }
                 else
                 {
@@ -1391,19 +1389,19 @@ namespace TokageWorks
                 if (mode == Mode.PickBundle)
                 {
                     ShowNotice(!followCandidateOk.Contains(true)
-                        ? "束ねられるケーブルがありません。先に、1 本目をテープやクリップで留めて保存してください"
-                        : "ここにはケーブルがありません。留めて保存したケーブルにマウスを近づけ、緑の線が出たらクリックしてください");
+                        ? L.T("束ねられるケーブルがありません。先に、1 本目をテープやクリップで留めて保存してください")
+                        : L.T("ここにはケーブルがありません。留めて保存したケーブルにマウスを近づけ、緑の線が出たらクリックしてください"));
                 }
                 else
                 {
                     ShowNotice(followCandidates.Count == 0
-                        ? "沿わせられるケーブルがありません。先に、ほかのケーブルを保存してください"
-                        : "ここには沿わせられるケーブルがありません。ケーブルにマウスを近づけ、緑の線が出たらクリックしてください");
+                        ? L.T("沿わせられるケーブルがありません。先に、ほかのケーブルを保存してください")
+                        : L.T("ここには沿わせられるケーブルがありません。ケーブルにマウスを近づけ、緑の線が出たらクリックしてください"));
                 }
             }
             else if (!followHoverOk)
             {
-                ShowNotice(NOT_FASTENED_NOTICE);
+                ShowNotice(L.T(NOT_FASTENED_NOTICE));
             }
             else if (mode == Mode.PickBundle)
             {

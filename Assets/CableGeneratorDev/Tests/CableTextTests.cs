@@ -73,6 +73,95 @@ namespace TokageWorks
         }
 
         [Test]
+        public void Each_TranslatesAList_AndNMarksWithoutTranslating()
+        {
+            string[] labels = { L.N("かんたん"), L.N("詳細") };
+            Assert.AreSame(labels, L.Each(labels), "日本語のときは、同じ配列をそのまま返す");
+            L.SetOverride(L.PSEUDO);
+            Assert.AreEqual("かんたん", L.N("かんたん"), "N は印だけ");
+            CollectionAssert.AreEqual(new[] { "⟦かんたん⟧", "⟦詳細⟧" }, L.Each(labels));
+            Assert.AreEqual("かんたん", labels[0], "元の一覧は書き換えない");
+        }
+
+        /// <summary>
+        /// 名前がデータになっている所は、言語を変えても同じ値のまま。画面に出す名前だけが変わる。
+        /// （仮の言語は全部の文を ⟦ ⟧ で囲むので、訳した文がデータや比較に流れていれば、ここで食い違う）
+        /// </summary>
+        [Test]
+        public void OtherLanguage_ChangesOnlyWhatIsShown()
+        {
+            int[] typesJa;
+            string[] labelsJa;
+            string[] menuJa = CablePresets.BuildTypeMenu(out typesJa, out labelsJa);
+            var itemsJa = new System.Collections.Generic.List<string>();
+            var tagsJa = new System.Collections.Generic.List<string>();
+            CablePort.TagMenu(itemsJa, tagsJa);
+
+            L.SetOverride(L.PSEUDO);
+
+            // プリセット：並び・分類・探し方は同じ。出す名前だけが変わる
+            int[] types;
+            string[] labels;
+            string[] menu = CablePresets.BuildTypeMenu(out types, out labels);
+            CollectionAssert.AreEqual(typesJa, types);
+            Assert.AreEqual(menuJa.Length, menu.Length);
+            Assert.AreEqual("⟦カスタム⟧", menu[0]);
+            for (int i = 1; i < menu.Length; i++)
+            {
+                Assert.That(menu[i], Does.StartWith("⟦"), menu[i]);
+                Assert.AreEqual(1, menu[i].Split('/').Length - 1, "分類/名前 の形のまま: " + menu[i]);
+                Assert.That(labels[i], Does.Contain("⟦" + CablePresets.TYPES[types[i]].name + "⟧"));
+            }
+            foreach (CablePresets.Preset p in CablePresets.ALL)
+            {
+                Assert.AreSame(p, CablePresets.Find(p.name), "保存した名前で引ける");
+                Assert.That(p.name, Does.Not.Contain("⟦"));
+            }
+            foreach (CablePresets.Preset type in CablePresets.TYPES)
+            {
+                Assert.IsTrue(CablePresets.HasCategory(type));
+                CollectionAssert.Contains(CablePresets.CATEGORIES, CablePresets.CategoryOf(type));
+            }
+            Assert.AreEqual("その他", CablePresets.CategoryOf(new CablePresets.Preset { name = "分類の無い種類" }));
+            Assert.AreSame(CablePresets.Find("置き方: 余りを束ねて置いた"), CablePresets.Find("置き方: 余りを巻いて置いた"), "前の版の名前でも引ける");
+            foreach (CablePresets.Preset style in CablePresets.STYLES) Assert.AreEqual("⟦" + style.shortName + "⟧", style.ShortLabel);
+
+            // 差し込み口：書く名前と、[ ] の読み方は同じ。メニューに出す名前だけが変わる
+            Assert.AreEqual("Port [フォーン]", CablePort.NameFor(CableConnectorType.Phone));
+            Assert.AreEqual("フォーン", CablePort.TagOf(CableConnectorType.Phone));
+            var items = new System.Collections.Generic.List<string>();
+            var tags = new System.Collections.Generic.List<string>();
+            CablePort.TagMenu(items, tags);
+            CollectionAssert.AreEqual(tagsJa, tags);
+            Assert.AreEqual(itemsJa.Count, items.Count);
+            Assert.AreEqual(23, tags.Count);
+            Assert.AreEqual("⟦フォーン⟧", CablePort.TagLabel("フォーン"));
+            Assert.AreEqual("手で書いた名前", CablePort.TagLabel("手で書いた名前"));
+            foreach (string name in new[] { "Port [フォーン]", "Port [phone]", "Port [Phone]", "Port [フォーン 6.3mm]" })
+            {
+                var port = new GameObject(name);
+                try
+                {
+                    var found = new System.Collections.Generic.List<CableConnectorType>();
+                    string label;
+                    Assert.IsTrue(CablePort.TryExpected(port.transform, found, out label), name);
+                    CollectionAssert.AreEqual(new[] { CableConnectorType.Phone }, found, name);
+                    Assert.AreEqual("⟦フォーン⟧", label);
+                }
+                finally { Object.DestroyImmediate(port); }
+            }
+
+            // 端子の名前：訳す前の名前は変わらない。短い名前は、訳す前に括弧を外してから訳す
+            foreach (CableConnectorType type in System.Enum.GetValues(typeof(CableConnectorType)))
+            {
+                Assert.That(CableConnectorBuilder.SourceName(type), Does.Not.Contain("⟦"));
+                string shortName = CableConnectorBuilder.ShortName(type, null);
+                Assert.That(shortName, Does.StartWith("⟦").And.EndWith("⟧"), type.ToString());
+                Assert.That(shortName, Does.Not.Contain("（"), "括弧の説明は外れている: " + type);
+            }
+        }
+
+        [Test]
         public void Changing_RaisesChangedAndBumpsVersion()
         {
             int raised = 0;

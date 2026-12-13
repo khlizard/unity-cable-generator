@@ -93,7 +93,7 @@ namespace TokageWorks
             int n = points.Count;
             if (n == 0)
             {
-                error = "このケーブルには留める点がありません。テープやクリップで留めて保存したケーブルをクリックしてください";
+                error = L.T("このケーブルには留める点がありません。テープやクリップで留めて保存したケーブルをクリックしてください");
                 return false;
             }
 
@@ -111,8 +111,8 @@ namespace TokageWorks
             {
                 // どの点で並べられなかったかを、相手を編集で開いたときの行の名前（かんたんは区間 N、詳細は留め N）で言う（「面の幅が足りません」だけでは、どこを直せばよいか分からなかった）
                 error = failed >= 0
-                    ? $"相手の「区間 {CableFasten.SectionNumber(leader, leader.IndexOf(sources[failed]), leaderHalf)}」（詳細では「留め {leader.IndexOf(sources[failed])}」）の横に、並べる場所がありません（面の幅が足りないか、面の端に近すぎます）。相手のその点を面の内側へ動かして保存し直すか、束ねずに 1 本ずつ留めてください"
-                    : "横に並べる場所がありません（留めた面の幅が足りません）。束ねずに、1 本ずつ留めてください";
+                    ? L.F("相手の「区間 {0}」（詳細では「留め {1}」）の横に、並べる場所がありません（面の幅が足りないか、面の端に近すぎます）。相手のその点を面の内側へ動かして保存し直すか、束ねずに 1 本ずつ留めてください", CableFasten.SectionNumber(leader, leader.IndexOf(sources[failed]), leaderHalf), leader.IndexOf(sources[failed]))
+                    : L.T("横に並べる場所がありません（留めた面の幅が足りません）。束ねずに、1 本ずつ留めてください");
                 return false;
             }
 

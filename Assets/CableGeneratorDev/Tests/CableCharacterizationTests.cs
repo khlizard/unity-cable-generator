@@ -55,6 +55,22 @@ namespace TokageWorks
         }
 
         // 場面の数が減っていないこと（プリセットや端子を足したのに、記録を足し忘れていないこと）
+        /// <summary>画面の言語を変えても、生成される形は変わらない（文を訳す所が、形を決める値に流れていない）</summary>
+        [Test]
+        public void GeneratedShapeAndMesh_DoNotDependOnTheLanguage()
+        {
+            if (CableGolden.Recording) Assert.Ignore("記録の実行では比べない");
+            L.SetOverride(L.PSEUDO);
+            try
+            {
+                foreach (string key in Cases()) CableGolden.Check(key, Fingerprint(key));
+            }
+            finally
+            {
+                L.SetOverride(null);
+            }
+        }
+
         [Test]
         public void Golden_HasNoStaleEntries()
         {

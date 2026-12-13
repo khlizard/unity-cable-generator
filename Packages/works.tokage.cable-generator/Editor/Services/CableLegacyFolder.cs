@@ -37,7 +37,7 @@ namespace TokageWorks
                 string parent = Path.GetDirectoryName(to).Replace('\\', '/');
                 if (!CableAssetBaker.EnsureFolder(parent)) return null;
                 string error = AssetDatabase.MoveAsset(from, to);
-                if (!string.IsNullOrEmpty(error)) return $"{from} を {to} へ移せませんでした：{error}";
+                if (!string.IsNullOrEmpty(error)) return L.F("{0} を {1} へ移せませんでした：{2}", from, to, error);
             }
             else
             {
@@ -62,10 +62,10 @@ namespace TokageWorks
             CableBackup.RenamePaths(from, to);
 
             int moved = cableGuids.Count(guid => AssetDatabase.GUIDToAssetPath(guid).StartsWith(to + "/"));
-            string message = $"前の版の保存先 {from} のケーブルを、{to} へ移しました（{moved} 個）。";
+            string message = L.F("前の版の保存先 {0} のケーブルを、{1} へ移しました（{2} 個）。", from, to, moved);
             if (skipped.Count > 0)
             {
-                message += $" 同じ名前があったので移していないもの：{string.Join("、", skipped)}（{from} に残しています）。";
+                message += L.F(" 同じ名前があったので移していないもの：{0}（{1} に残しています）。", string.Join(L.T("、"), skipped), from);
             }
             return message;
         }

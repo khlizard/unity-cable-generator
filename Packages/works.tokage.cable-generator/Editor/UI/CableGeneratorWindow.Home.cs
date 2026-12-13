@@ -95,8 +95,8 @@ namespace TokageWorks
                         case CableAutoRouter.RegenerateKind.Nudge:
                         case CableAutoRouter.RegenerateKind.Rebuild:
                             row.note = plan.MaxDistance > CableAutoRouter.END_TOLERANCE
-                                ? (plan.MaxDistance >= 0.01f ? $"端が {plan.MaxDistance * 100f:0} cm 離れている" : $"端が {plan.MaxDistance * 1000f:0.#} mm 離れている")
-                                : $"向きが {plan.MaxAngle:0} 度ずれている";
+                                ? (plan.MaxDistance >= 0.01f ? L.F("端が {0:0} cm 離れている", plan.MaxDistance * 100f) : L.F("端が {0:0.#} mm 離れている", plan.MaxDistance * 1000f))
+                                : L.F("向きが {0:0} 度ずれている", plan.MaxAngle);
                             row.canAlign = true;
                             break;
                     }
@@ -136,12 +136,11 @@ namespace TokageWorks
                 List<CablePenetrationCheck.Hit> hits = CablePenetrationCheck.Find(world, s,
                     CableShapeInitializer.EndClearance(s, true), CableShapeInitializer.EndClearance(s, false));
                 if (hits.Count == 0) continue;
-                found.Add($"「{cable.name}」が「{hits[0].objectName}」");
+                found.Add(L.F("「{0}」が「{1}」", cable.name, hits[0].objectName));
                 penetratingCables.Add(cable);
             }
             if (found.Count == 0) return null;
-            return $"合わせ直しました。ただし、{string.Join("、", found)}を突き抜けています。" +
-                   "一覧の「編集して直す」で開くと赤い印が出るので、その外側に中間点を足して、「重力でなじませる」を押してください。";
+            return L.F("合わせ直しました。ただし、{0}を突き抜けています。一覧の「編集して直す」で開くと赤い印が出るので、その外側に中間点を足して、「重力でなじませる」を押してください。", string.Join(L.T("、"), found));
         }
 
         private IEnumerable<GameObject> HomeCables()
@@ -157,11 +156,11 @@ namespace TokageWorks
         {
             CableMaterialKind selected = CableMaterialLibrary.Selected;
             string label = CableMaterialLibrary.Label(selected);
-            if (selected == CableMaterialKind.Auto) label += "（" + CableMaterialLibrary.Label(CableMaterialLibrary.Current) + "）";
-            else if (!CableMaterialLibrary.IsAvailable(selected)) label += "（シェーダーが無いので Standard）";
+            if (selected == CableMaterialKind.Auto) label += L.F("（{0}）", CableMaterialLibrary.Label(CableMaterialLibrary.Current));
+            else if (!CableMaterialLibrary.IsAvailable(selected)) label += L.T("（シェーダーが無いので Standard）");
             using (new EditorGUILayout.HorizontalScope())
             {
-                EditorGUILayout.PrefixLabel(new GUIContent("マテリアル", "新しく作るケーブルに使うマテリアルの種類（シェーダー）。自動は、プロジェクトにあるシェーダーで決める"));
+                EditorGUILayout.PrefixLabel(new GUIContent(L.T("マテリアル"), L.T("新しく作るケーブルに使うマテリアルの種類（シェーダー）。自動は、プロジェクトにあるシェーダーで決める")));
                 if (EditorGUILayout.DropdownButton(new GUIContent(label), FocusType.Keyboard))
                 {
                     var menu = new GenericMenu();
@@ -185,17 +184,17 @@ namespace TokageWorks
             {
                 CableMaterialKind target = CableMaterialLibrary.Current;
                 // 小物が無ければ、今までどおりケーブルだけの文言にする
-                string what = propCount == 0 ? $"ケーブル {homeSwitchable} 本"
-                    : homeSwitchable == 0 ? $"小物 {propCount} 個"
-                    : $"ケーブル {homeSwitchable} 本と小物 {propCount} 個";
-                string button = propCount == 0 ? $"シーンのケーブルのマテリアルを切り替える（{homeSwitchable} 本）"
-                    : $"シーンのケーブルと小物のマテリアルを切り替える（{homeSwitchable} 本・{propCount} 個）";
+                string what = propCount == 0 ? L.F("ケーブル {0} 本", homeSwitchable)
+                    : homeSwitchable == 0 ? L.F("小物 {0} 個", propCount)
+                    : L.F("ケーブル {0} 本と小物 {1} 個", homeSwitchable, propCount);
+                string button = propCount == 0 ? L.F("シーンのケーブルのマテリアルを切り替える（{0} 本）", homeSwitchable)
+                    : L.F("シーンのケーブルと小物のマテリアルを切り替える（{0} 本・{1} 個）", homeSwitchable, propCount);
                 if (GUILayout.Button(new GUIContent(button,
-                        "保存済みのケーブルと、同梱の小物（電源タップ、ケーブルリール）のマテリアルを、上で選んだ種類に差し替える。独自のマテリアルを付けたものは変えない")))
+                        L.T("保存済みのケーブルと、同梱の小物（電源タップ、ケーブルリール）のマテリアルを、上で選んだ種類に差し替える。独自のマテリアルを付けたものは変えない"))))
                 {
                     // 既定のボタン（Enter）は「やめる」
-                    if (!EditorUtility.DisplayDialog("マテリアルを切り替える",
-                            $"シーンの{what}のマテリアルを {CableMaterialLibrary.Label(target)} に切り替えます。\n形は変わりません。Undo で戻せます。", "やめる", "切り替える"))
+                    if (!EditorUtility.DisplayDialog(L.T("マテリアルを切り替える"),
+                            L.F("シーンの{0}のマテリアルを {1} に切り替えます。\n形は変わりません。Undo で戻せます。", what, CableMaterialLibrary.Label(target)), L.T("やめる"), L.T("切り替える")))
                     {
                         var targets = new List<GameObject>(HomeCables());
                         targets.AddRange(homeSwitchableProps);
@@ -214,14 +213,14 @@ namespace TokageWorks
         {
             using (new EditorGUILayout.HorizontalScope())
             {
-                EditorGUILayout.PrefixLabel(new GUIContent("小物を置く", "差し込み口に「つなぐ先」の目印が付いた小物を、Scene ビューの中心に置く。マテリアルは上で選んだ種類になる"));
+                EditorGUILayout.PrefixLabel(new GUIContent(L.T("小物を置く"), L.T("差し込み口に「つなぐ先」の目印が付いた小物を、Scene ビューの中心に置く。マテリアルは上で選んだ種類になる")));
                 foreach (CableProps.Entry entry in CableProps.ENTRIES)
                 {
-                    if (GUILayout.Button(new GUIContent(entry.label, entry.tooltip), EditorStyles.miniButton))
+                    if (GUILayout.Button(new GUIContent(L.T(entry.label), L.T(entry.tooltip)), EditorStyles.miniButton))
                     {
                         SceneView view = SceneView.lastActiveSceneView;
                         GameObject placed = CableProps.Place(entry, view != null ? view.pivot : Vector3.zero, CableMaterialLibrary.Selected);
-                        if (placed == null) ShowMessage($"{entry.label}のプレハブが見つかりません（{CableProps.PrefabPath(entry)}）", MessageType.Warning);
+                        if (placed == null) ShowMessage(L.F("{0}のプレハブが見つかりません（{1}）", L.T(entry.label), CableProps.PrefabPath(entry)), MessageType.Warning);
                         else
                         {
                             Selection.activeGameObject = placed;
@@ -240,8 +239,8 @@ namespace TokageWorks
         {
             using (new EditorGUILayout.HorizontalScope())
             {
-                EditorGUILayout.PrefixLabel(new GUIContent("カスタマイズ", "自分の機材につなぐ先（差し込み口）を作る、自分のメッシュを端子として登録する。別のウィンドウで行う"));
-                if (GUILayout.Button(new GUIContent("つなぐ先・登録した端子を作る", "カスタマイズのウィンドウを開く（Tools > TokageWorks > Ports and Custom Connectors）"), EditorStyles.miniButton))
+                EditorGUILayout.PrefixLabel(new GUIContent(L.T("カスタマイズ"), L.T("自分の機材につなぐ先（差し込み口）を作る、自分のメッシュを端子として登録する。別のウィンドウで行う")));
+                if (GUILayout.Button(new GUIContent(L.T("つなぐ先・登録した端子を作る"), L.T("カスタマイズのウィンドウを開く（Tools > TokageWorks > Ports and Custom Connectors）")), EditorStyles.miniButton))
                 {
                     CableCustomizeWindow.Open();
                     GUIUtility.ExitGUI();
@@ -253,7 +252,7 @@ namespace TokageWorks
         private void DrawHome()
         {
             EditorGUILayout.Space(8f);
-            if (GUILayout.Button("＋ 新しいケーブルを作る", GUILayout.Height(32f)))
+            if (GUILayout.Button(L.T("＋ 新しいケーブルを作る"), GUILayout.Height(32f)))
             {
                 StartNew();
                 GUIUtility.ExitGUI();
@@ -263,9 +262,9 @@ namespace TokageWorks
             EditorGUILayout.Space(8f);
             using (new EditorGUILayout.HorizontalScope())
             {
-                EditorGUILayout.LabelField($"シーンのケーブル（{homeRows.Count}）", EditorStyles.boldLabel);
+                EditorGUILayout.LabelField(L.F("シーンのケーブル（{0}）", homeRows.Count), EditorStyles.boldLabel);
                 CableGuiProbe.Mark("list");
-                if (GUILayout.Button(new GUIContent("更新", "一覧を作り直す"), EditorStyles.miniButton, GUILayout.Width(44f)))
+                if (GUILayout.Button(new GUIContent(L.T("更新"), L.T("一覧を作り直す")), EditorStyles.miniButton, GUILayout.Width(44f)))
                 {
                     MarkHomeDirty();
                     GUIUtility.ExitGUI();
@@ -281,7 +280,7 @@ namespace TokageWorks
                 using (new EditorGUILayout.HorizontalScope())
                 {
                     bool selected = Selection.Contains(row.cable);
-                    if (GUILayout.Toggle(selected, new GUIContent(row.cable.name, "Scene でこのケーブルを選ぶ"), EditorStyles.miniButtonLeft) && !selected)
+                    if (GUILayout.Toggle(selected, new GUIContent(row.cable.name, L.T("Scene でこのケーブルを選ぶ")), EditorStyles.miniButtonLeft) && !selected)
                     {
                         Selection.activeGameObject = row.cable;
                         EditorGUIUtility.PingObject(row.cable);
@@ -298,10 +297,10 @@ namespace TokageWorks
                     {
                         Color old = GUI.contentColor;
                         GUI.contentColor = NOTE_COLOR;
-                        GUILayout.Label(new GUIContent("突き抜けている", "合わせ直した形が、机や機材を突き抜けている。右のボタンで開いて直す"), EditorStyles.miniLabel, GUILayout.ExpandWidth(false));
+                        GUILayout.Label(new GUIContent(L.T("突き抜けている"), L.T("合わせ直した形が、机や機材を突き抜けている。右のボタンで開いて直す")), EditorStyles.miniLabel, GUILayout.ExpandWidth(false));
                         GUI.contentColor = old;
                     }
-                    if (GUILayout.Button(penetrating ? "編集して直す" : "編集", EditorStyles.miniButtonRight, GUILayout.Width(penetrating ? 84f : 44f)))
+                    if (GUILayout.Button(penetrating ? L.T("編集して直す") : L.T("編集"), EditorStyles.miniButtonRight, GUILayout.Width(penetrating ? 84f : 44f)))
                     {
                         Selection.activeGameObject = row.cable;
                         LoadSelected(row.cable);
@@ -313,8 +312,8 @@ namespace TokageWorks
 
             if (toAlign.Count > 0)
             {
-                if (GUILayout.Button(new GUIContent($"離れているケーブルを合わせ直す（{toAlign.Count} 本）",
-                        "つなぐ先（機材）を動かしたあとに使う。ケーブルの端をつなぐ先へ合わせて、上書き保存する"), GUILayout.Height(26f)))
+                if (GUILayout.Button(new GUIContent(L.F("離れているケーブルを合わせ直す（{0} 本）", toAlign.Count),
+                        L.T("つなぐ先（機材）を動かしたあとに使う。ケーブルの端をつなぐ先へ合わせて、上書き保存する")), GUILayout.Height(26f)))
                 {
                     CableAutoRouter.Report report = CableAutoRouter.RegenerateAllReport(toAlign);
                     string log = report.text;
@@ -339,11 +338,11 @@ namespace TokageWorks
                 EditorGUILayout.Space(4f);
                 using (new EditorGUILayout.HorizontalScope(EditorStyles.helpBox))
                 {
-                    EditorGUILayout.LabelField("直前の保存：" + homeBackup, EditorStyles.wordWrappedMiniLabel);
-                    if (GUILayout.Button(new GUIContent("元に戻す", "この保存の前の状態に、ケーブルを戻す"), GUILayout.Width(70f)))
+                    EditorGUILayout.LabelField(L.F("直前の保存：{0}", homeBackup), EditorStyles.wordWrappedMiniLabel);
+                    if (GUILayout.Button(new GUIContent(L.T("元に戻す"), L.T("この保存の前の状態に、ケーブルを戻す")), GUILayout.Width(70f)))
                     {
                         // 既定のボタン（Enter）は「やめる」
-                        if (!EditorUtility.DisplayDialog("元に戻す", homeBackup + "\n\nこの保存の前の状態に、ケーブルを戻します。", "やめる", "戻す"))
+                        if (!EditorUtility.DisplayDialog(L.T("元に戻す"), L.F("{0}\n\nこの保存の前の状態に、ケーブルを戻します。", homeBackup), L.T("やめる"), L.T("戻す")))
                         {
                             Debug.Log(CableBackup.RestoreLast());
                             ShowMessage(null, MessageType.None);

@@ -60,7 +60,7 @@ namespace TokageWorks
         {
             switch (kind)
             {
-                case CableMaterialKind.Auto: return "自動";
+                case CableMaterialKind.Auto: return L.T("自動");
                 case CableMaterialKind.LightVolumes: return "Light Volumes";
                 case CableMaterialKind.Mochie: return "Mochie Standard";
                 default: return "Standard";
@@ -463,7 +463,7 @@ namespace TokageWorks
                 }
                 changed++;
             }
-            log.Append($"マテリアルを {Label(target)} に切り替えました（{changed} 個）");
+            log.Append(L.F("マテリアルを {0} に切り替えました（{1} 個）", Label(target), changed));
             return log.ToString();
         }
     }

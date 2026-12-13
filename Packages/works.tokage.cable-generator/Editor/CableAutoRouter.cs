@@ -98,7 +98,7 @@ namespace TokageWorks
                 GameObject go = CableAssetBaker.BakeNew(working, folder, name, out asset);
                 if (go == null)
                 {
-                    message = "Bake できませんでした（フォルダを作れないか、形状がありません）。";
+                    message = L.T("Bake できませんでした（フォルダを作れないか、形状がありません）。");
                     return null;
                 }
                 // BakeNew は working を丸ごと写して保存するので、記録も asset に入っている。念のため確かめて書き足す
@@ -141,8 +141,8 @@ namespace TokageWorks
             }
             if (list == null)
             {
-                report.results.Add(Make(null, ResultKind.Failed, "list が null です。"));
-                report.text = "list が null です。";
+                report.results.Add(Make(null, ResultKind.Failed, L.T("list が null です。")));
+                report.text = L.T("list が null です。");
                 return report;
             }
             var colliders = new List<MeshCollider>();
@@ -157,7 +157,7 @@ namespace TokageWorks
                     string label = c != null && !string.IsNullOrEmpty(c.name) ? c.name : "#" + i;
                     if (c == null)
                     {
-                        Add(Make(null, ResultKind.Failed, $"{label}: 指定が null です。"));
+                        Add(Make(null, ResultKind.Failed, L.F("{0}: 指定が null です。", label)));
                         continue;
                     }
                     string message;
@@ -168,12 +168,12 @@ namespace TokageWorks
                     }
                     catch (Exception e)
                     {
-                        Add(Make(null, ResultKind.Failed, $"{label}: 例外 {e.GetType().Name}: {e.Message}", e.Message));
+                        Add(Make(null, ResultKind.Failed, L.F("{0}: 例外 {1}: {2}", label, e.GetType().Name, e.Message), e.Message));
                         continue;
                     }
                     if (go == null)
                     {
-                        Add(Make(null, ResultKind.Failed, $"{label}: 失敗 → {message}", message));
+                        Add(Make(null, ResultKind.Failed, L.F("{0}: 失敗 → {1}", label, message), message));
                         continue;
                     }
 
@@ -182,7 +182,7 @@ namespace TokageWorks
                     if (CableAssetBaker.TryFindAsset(go, out asset)) length = asset.settings.cableLength;
                     var filter = go.GetComponent<MeshFilter>();
                     int verts = filter != null && filter.sharedMesh != null ? filter.sharedMesh.vertexCount : 0;
-                    Add(Make(go, ResultKind.Made, $"{go.name}: 全長 {length:0.00} m, 頂点 {verts}" + (string.IsNullOrEmpty(message) ? "" : " | " + message), message));
+                    Add(Make(go, ResultKind.Made, L.F("{0}: 全長 {1:0.00} m, 頂点 {2}{3}", go.name, length, verts, (string.IsNullOrEmpty(message) ? "" : " | " + message)), message));
 
                     if (!collideWithPrevious && CableNeighbors.ignored.Add(go)) ignoredHere.Add(go);
                     if (collideWithPrevious && filter != null && filter.sharedMesh != null)
@@ -357,15 +357,15 @@ namespace TokageWorks
             /// <summary>何が起きるかを 1 行で書く（確認のダイアログと点検の一覧に使う）</summary>
             public string Describe()
             {
-                if (kind == RegenerateKind.Skip || kind == RegenerateKind.Fail) return $"{Label}：{note}";
-                if (kind == RegenerateKind.Unchanged) return $"{Label}：つなぐ先は動いていません";
+                if (kind == RegenerateKind.Skip || kind == RegenerateKind.Fail) return L.F("{0}：{1}", Label, note);
+                if (kind == RegenerateKind.Unchanged) return L.F("{0}：つなぐ先は動いていません", Label);
                 var parts = new List<string>();
-                DescribeEnd(parts, "始点", start);
-                DescribeEnd(parts, "終点", end);
+                DescribeEnd(parts, L.T("始点"), start);
+                DescribeEnd(parts, L.T("終点"), end);
                 string effect = kind == RegenerateKind.Nudge
-                    ? "形は残して、端だけ寄せます"
-                    : (handEdited ? "形を作り直します。手で直した形と固定は消えます" : "形を作り直します");
-                return $"{Label}：{string.Join("、", parts)}（{effect}）";
+                    ? L.T("形は残して、端だけ寄せます")
+                    : (handEdited ? L.T("形を作り直します。手で直した形と固定は消えます") : L.T("形を作り直します"));
+                return L.F("{0}：{1}（{2}）", Label, string.Join(L.T("、"), parts), effect);
             }
 
             private static void DescribeEnd(List<string> parts, string name, EndOffset offset)
@@ -373,9 +373,9 @@ namespace TokageWorks
                 if (offset.Matches) return;
                 if (offset.distance > END_TOLERANCE)
                 {
-                    parts.Add(offset.distance >= 0.01f ? $"{name}が {offset.distance * 100f:0} cm 動きます" : $"{name}が {offset.distance * 1000f:0.#} mm 動きます");
+                    parts.Add(offset.distance >= 0.01f ? L.F("{0}が {1:0} cm 動きます", name, offset.distance * 100f) : L.F("{0}が {1:0.#} mm 動きます", name, offset.distance * 1000f));
                 }
-                if (offset.angle > END_ANGLE_TOLERANCE) parts.Add($"{name}の向きが {offset.angle:0} 度変わります");
+                if (offset.angle > END_ANGLE_TOLERANCE) parts.Add(L.F("{0}の向きが {1:0} 度変わります", name, offset.angle));
             }
         }
 
@@ -388,13 +388,13 @@ namespace TokageWorks
             var plan = new RegeneratePlan { cable = bakedCable, kind = RegenerateKind.Skip };
             if (bakedCable == null || !CableAssetBaker.TryFindAsset(bakedCable, out plan.asset))
             {
-                plan.note = "Bake 済みのケーブルではありません。";
+                plan.note = L.T("Bake 済みのケーブルではありません。");
                 return plan;
             }
             CableData asset = plan.asset;
             if (!CanRegenerate(asset))
             {
-                plan.note = "つなぐ先の記録がありません。";
+                plan.note = L.T("つなぐ先の記録がありません。");
                 return plan;
             }
             string fromPath = asset.fromPath;
@@ -404,7 +404,7 @@ namespace TokageWorks
                 CableConnection c = JsonUtility.FromJson<CableConnection>(asset.routeJson);
                 if (c == null)
                 {
-                    plan.note = "記録を読めませんでした。";
+                    plan.note = L.T("記録を読めませんでした。");
                     return plan;
                 }
                 fromPath = c.fromPath;
@@ -416,7 +416,7 @@ namespace TokageWorks
                 plan.from = FindTerminal(bakedCable.transform, fromPath, EndWorld(asset, bakedCable, true));
                 if (plan.from == null)
                 {
-                    plan.note = "始点のつなぐ先が見つかりません: " + fromPath;
+                    plan.note = L.F("始点のつなぐ先が見つかりません: {0}", fromPath);
                     return plan;
                 }
             }
@@ -425,7 +425,7 @@ namespace TokageWorks
                 plan.to = FindTerminal(bakedCable.transform, toPath, EndWorld(asset, bakedCable, false));
                 if (plan.to == null)
                 {
-                    plan.note = "終点のつなぐ先が見つかりません: " + toPath;
+                    plan.note = L.F("終点のつなぐ先が見つかりません: {0}", toPath);
                     return plan;
                 }
             }
@@ -437,7 +437,7 @@ namespace TokageWorks
                 CableAssetBaker.LoadToWorking(asset, bakedCable, world);
                 if (world.controlPoints.Count < 2)
                 {
-                    plan.note = "制御点がありません。";
+                    plan.note = L.T("制御点がありません。");
                     return plan;
                 }
                 plan.start = MeasureEnd(world, true, plan.from);
@@ -482,9 +482,9 @@ namespace TokageWorks
             RegeneratePlan plan = Plan(bakedCable);
             if (plan.NeedsConfirm && !allowMove)
             {
-                return Make(plan.cable, ResultKind.Held, $"{plan.Label}: 止めた → {plan.Describe()}", "確認が要る変更なので、何も変えていません。");
+                return Make(plan.cable, ResultKind.Held, L.F("{0}: 止めた → {1}", plan.Label, plan.Describe()), L.T("確認が要る変更なので、何も変えていません。"));
             }
-            if (plan.kind == RegenerateKind.Nudge || plan.kind == RegenerateKind.Rebuild) CableBackup.Begin("作り直し: " + plan.Label);
+            if (plan.kind == RegenerateKind.Nudge || plan.kind == RegenerateKind.Rebuild) CableBackup.Begin(L.F("作り直し: {0}", plan.Label));
             return Execute(plan);
         }
 
@@ -493,11 +493,11 @@ namespace TokageWorks
         {
             string message = plan.note;
             string label = plan.Label;
-            if (plan.kind == RegenerateKind.Skip) return Make(plan.cable, ResultKind.Skipped, $"{label}: スキップ → {message}", message);
-            if (plan.kind == RegenerateKind.Fail) return Make(plan.cable, ResultKind.Failed, $"{label}: 失敗 → {message}", message);
+            if (plan.kind == RegenerateKind.Skip) return Make(plan.cable, ResultKind.Skipped, L.F("{0}: スキップ → {1}", label, message), message);
+            if (plan.kind == RegenerateKind.Fail) return Make(plan.cable, ResultKind.Failed, L.F("{0}: 失敗 → {1}", label, message), message);
             if (plan.kind == RegenerateKind.Unchanged)
             {
-                return Make(plan.cable, ResultKind.Unchanged, $"{label}: 変更なし（つなぐ先は動いていません）", "つなぐ先は動いていません。");
+                return Make(plan.cable, ResultKind.Unchanged, L.F("{0}: 変更なし（つなぐ先は動いていません）", label), L.T("つなぐ先は動いていません。"));
             }
 
             CableData asset = plan.asset;
@@ -520,24 +520,24 @@ namespace TokageWorks
             {
                 working = SolveFromAsset(asset, plan.cable, out message);
             }
-            if (working == null) return Make(plan.cable, ResultKind.Failed, $"{label}: 失敗 → {message}", message);
+            if (working == null) return Make(plan.cable, ResultKind.Failed, L.F("{0}: 失敗 → {1}", label, message), message);
             try
             {
                 // 端の位置は端子の 1 か所だけで決める。ずれたままでは保存しない
                 if (!MeasureEnd(working, true, plan.from).Matches || !MeasureEnd(working, false, plan.to).Matches)
                 {
-                    message = "端をつなぐ先に合わせられませんでした。";
-                    return Make(plan.cable, ResultKind.Failed, $"{label}: 失敗 → {message}", message);
+                    message = L.T("端をつなぐ先に合わせられませんでした。");
+                    return Make(plan.cable, ResultKind.Failed, L.F("{0}: 失敗 → {1}", label, message), message);
                 }
                 CableBackup.Add(asset);
                 if (!CableAssetBaker.BakeUpdate(working, asset, plan.cable))
                 {
-                    message = "BakeUpdate に失敗しました。";
-                    return Make(plan.cable, ResultKind.Failed, $"{label}: 失敗 → {message}", message);
+                    message = L.T("BakeUpdate に失敗しました。");
+                    return Make(plan.cable, ResultKind.Failed, L.F("{0}: 失敗 → {1}", label, message), message);
                 }
-                string done = plan.kind == RegenerateKind.Nudge ? "端だけ寄せた" : "作り直した";
+                string done = plan.kind == RegenerateKind.Nudge ? L.T("端だけ寄せた") : L.T("作り直した");
                 return Make(plan.cable, plan.kind == RegenerateKind.Nudge ? ResultKind.Nudged : ResultKind.Rebuilt,
-                    $"{label}: {done} 全長 {asset.settings.cableLength:0.00} m" + (string.IsNullOrEmpty(message) ? "" : " | " + message), message);
+                    L.F("{0}: {1} 全長 {2:0.00} m{3}", label, done, asset.settings.cableLength, (string.IsNullOrEmpty(message) ? "" : " | " + message)), message);
             }
             finally
             {
@@ -560,13 +560,13 @@ namespace TokageWorks
         {
             string label = bakedCable != null ? bakedCable.name : "(null)";
             CableData asset;
-            if (bakedCable == null || !CableAssetBaker.TryFindAsset(bakedCable, out asset)) return Make(bakedCable, ResultKind.Skipped, $"{label}: スキップ → Bake 済みのケーブルではありません。", "Bake 済みのケーブルではありません。");
-            if (!CanRegenerate(asset)) return Make(bakedCable, ResultKind.Skipped, $"{label}: スキップ → つなぐ先の記録がありません。", "つなぐ先の記録がありません。");
+            if (bakedCable == null || !CableAssetBaker.TryFindAsset(bakedCable, out asset)) return Make(bakedCable, ResultKind.Skipped, L.F("{0}: スキップ → Bake 済みのケーブルではありません。", label), L.T("Bake 済みのケーブルではありません。"));
+            if (!CanRegenerate(asset)) return Make(bakedCable, ResultKind.Skipped, L.F("{0}: スキップ → つなぐ先の記録がありません。", label), L.T("つなぐ先の記録がありません。"));
             bool script = HasScriptRecord(asset);
             CableConnection c = script
                 ? JsonUtility.FromJson<CableConnection>(asset.routeJson)
                 : new CableConnection { fromPath = asset.fromPath, toPath = asset.toPath };
-            if (c == null) return Make(bakedCable, ResultKind.Skipped, $"{label}: スキップ → 記録を読めませんでした。", "記録を読めませんでした。");
+            if (c == null) return Make(bakedCable, ResultKind.Skipped, L.F("{0}: スキップ → 記録を読めませんでした。", label), L.T("記録を読めませんでした。"));
 
             bool changed = false;
             string Replace(string path)
@@ -578,7 +578,7 @@ namespace TokageWorks
             }
             c.fromPath = Replace(c.fromPath);
             c.toPath = Replace(c.toPath);
-            if (!changed) return Make(bakedCable, ResultKind.Unchanged, $"{label}: 変更なし");
+            if (!changed) return Make(bakedCable, ResultKind.Unchanged, L.F("{0}: 変更なし", label));
 
             Undo.RecordObject(asset, "Rewrite Cable Paths");
             asset.fromPath = c.fromPath;
@@ -588,8 +588,8 @@ namespace TokageWorks
             AssetDatabase.SaveAssetIfDirty(asset);
 
             var sb = new StringBuilder($"{label}: {c.fromPath} → {c.toPath}");
-            if (!string.IsNullOrEmpty(c.fromPath) && FindTerminal(bakedCable.transform, c.fromPath) == null) sb.Append(" | 始点が見つかりません");
-            if (!string.IsNullOrEmpty(c.toPath) && FindTerminal(bakedCable.transform, c.toPath) == null) sb.Append(" | 終点が見つかりません");
+            if (!string.IsNullOrEmpty(c.fromPath) && FindTerminal(bakedCable.transform, c.fromPath) == null) sb.Append(L.T(" | 始点が見つかりません"));
+            if (!string.IsNullOrEmpty(c.toPath) && FindTerminal(bakedCable.transform, c.toPath) == null) sb.Append(L.T(" | 終点が見つかりません"));
             return Make(bakedCable, ResultKind.Rewritten, sb.ToString());
         }
 
@@ -611,7 +611,7 @@ namespace TokageWorks
         /// <summary>RegenerateUnder と同じことをして、1 本ごとの結果を返す</summary>
         public static Report RegenerateUnderReport(Transform parent, Func<string, bool> confirm)
         {
-            if (parent == null) return new Report { text = "parent が null です。" };
+            if (parent == null) return new Report { text = L.T("parent が null です。") };
             // 作り直しでメッシュを書き換えるので、先に対象を集めておく
             var targets = new List<GameObject>();
             foreach (MeshFilter filter in parent.GetComponentsInChildren<MeshFilter>(true))
@@ -619,7 +619,7 @@ namespace TokageWorks
                 CableData asset;
                 if (CableAssetBaker.TryFindAsset(filter.gameObject, out asset) && CanRegenerate(asset)) targets.Add(filter.gameObject);
             }
-            if (targets.Count == 0) return new Report { text = parent.name + ": つなぐ先を記録したケーブルがありません。" };
+            if (targets.Count == 0) return new Report { text = L.F("{0}: つなぐ先を記録したケーブルがありません。", parent.name) };
             return RegenerateAllReport(targets, confirm);
         }
 
@@ -682,17 +682,17 @@ namespace TokageWorks
             if (ask.Length > 0 && (confirm == null || !confirm(ask.ToString().TrimEnd())))
             {
                 report.cancelled = true;
-                report.text = "やめました。何も変えていません。\n" + ask;
+                report.text = L.F("やめました。何も変えていません。\n{0}", ask);
                 return report;
             }
 
             var sb = new StringBuilder();
-            if (anyChange) CableBackup.Begin($"作り直し {plans.Count} 本");
+            if (anyChange) CableBackup.Begin(L.F("作り直し {0} 本", plans.Count));
             try
             {
                 for (int i = 0; i < plans.Count; i++)
                 {
-                    if (anyChange) EditorUtility.DisplayProgressBar("ケーブルを作り直しています", plans[i].Label, (float)i / plans.Count);
+                    if (anyChange) EditorUtility.DisplayProgressBar(L.T("ケーブルを作り直しています"), plans[i].Label, (float)i / plans.Count);
                     Result result = Execute(plans[i]);
                     report.results.Add(result);
                     sb.AppendLine(result.line);
@@ -711,9 +711,9 @@ namespace TokageWorks
         {
             if (Application.isBatchMode) return false;
             // 題は、押したボタン（離れているケーブルを合わせ直す）と同じ言葉にする
-            bool cancel = EditorUtility.DisplayDialog("離れているケーブルを合わせ直す",
-                "保存済みのケーブルを、次のように上書きします。\n\n" + changes,
-                "やめる", "上書きする");
+            bool cancel = EditorUtility.DisplayDialog(L.T("離れているケーブルを合わせ直す"),
+                L.F("保存済みのケーブルを、次のように上書きします。\n\n{0}", changes),
+                L.T("やめる"), L.T("上書きする"));
             return !cancel;
         }
 
@@ -736,9 +736,9 @@ namespace TokageWorks
                 off++;
                 string line = plan.Describe();
                 sb.AppendLine(line);
-                Debug.LogWarning("ケーブルの点検: " + line, filter.gameObject);
+                Debug.LogWarning(L.F("ケーブルの点検: {0}", line), filter.gameObject);
             }
-            string summary = $"つなぐ先を記録したケーブル {total} 本のうち、つなぐ先とずれているのは {off} 本です。";
+            string summary = L.F("つなぐ先を記録したケーブル {0} 本のうち、つなぐ先とずれているのは {1} 本です。", total, off);
             return off > 0 ? summary + "\n" + sb : summary;
         }
 
@@ -951,19 +951,19 @@ namespace TokageWorks
         {
             if (c == null)
             {
-                message = "指定が null です。";
+                message = L.T("指定が null です。");
                 return null;
             }
             Transform from = knownFrom != null ? knownFrom : FindByPath(c.fromPath);
             if (from == null)
             {
-                message = "始点のつなぐ先が見つかりません: " + c.fromPath;
+                message = L.F("始点のつなぐ先が見つかりません: {0}", c.fromPath);
                 return null;
             }
             Transform to = knownTo != null ? knownTo : FindByPath(c.toPath);
             if (to == null)
             {
-                message = "終点のつなぐ先が見つかりません: " + c.toPath;
+                message = L.F("終点のつなぐ先が見つかりません: {0}", c.toPath);
                 return null;
             }
 
@@ -989,7 +989,7 @@ namespace TokageWorks
                         CablePresets.Preset found = CablePresets.Find(c.preset);
                         if (found == null)
                         {
-                            message = "プリセットが見つかりません: " + c.preset;
+                            message = L.F("プリセットが見つかりません: {0}", c.preset);
                             return null;
                         }
                         found.Apply(s);
@@ -1000,36 +1000,36 @@ namespace TokageWorks
                     if (!string.IsNullOrEmpty(c.startConnector))
                     {
                         if (Enum.TryParse(c.startConnector, true, out type)) s.startConnector = type;
-                        else warnings.Add("startConnector を読めません: " + c.startConnector);
+                        else warnings.Add(L.F("startConnector を読めません: {0}", c.startConnector));
                     }
                     if (!string.IsNullOrEmpty(c.endConnector))
                     {
                         if (Enum.TryParse(c.endConnector, true, out type)) s.endConnector = type;
-                        else warnings.Add("endConnector を読めません: " + c.endConnector);
+                        else warnings.Add(L.F("endConnector を読めません: {0}", c.endConnector));
                     }
                     if (!string.IsNullOrEmpty(c.startCustomConnector))
                     {
                         CableConnectorDefinition definition = CableConnectorDefinition.Load(c.startCustomConnector);
                         if (definition != null) { s.startConnector = CableConnectorType.Custom; s.startCustomConnector = definition; }
-                        else warnings.Add("startCustomConnector が見つかりません: " + c.startCustomConnector);
+                        else warnings.Add(L.F("startCustomConnector が見つかりません: {0}", c.startCustomConnector));
                     }
                     if (!string.IsNullOrEmpty(c.endCustomConnector))
                     {
                         CableConnectorDefinition definition = CableConnectorDefinition.Load(c.endCustomConnector);
                         if (definition != null) { s.endConnector = CableConnectorType.Custom; s.endCustomConnector = definition; }
-                        else warnings.Add("endCustomConnector が見つかりません: " + c.endCustomConnector);
+                        else warnings.Add(L.F("endCustomConnector が見つかりません: {0}", c.endCustomConnector));
                     }
                     if (!string.IsNullOrEmpty(c.connectorColor))
                     {
                         CableConnectorColor color;
                         if (Enum.TryParse(c.connectorColor, true, out color)) s.connectorColor = color;
-                        else warnings.Add("connectorColor を読めません: " + c.connectorColor);
+                        else warnings.Add(L.F("connectorColor を読めません: {0}", c.connectorColor));
                     }
                     if (!string.IsNullOrEmpty(c.color))
                     {
                         CableColor color;
                         if (Enum.TryParse(c.color, true, out color) && Enum.IsDefined(typeof(CableColor), color)) s.color = color;
-                        else warnings.Add("color を読めません: " + c.color);
+                        else warnings.Add(L.F("color を読めません: {0}", c.color));
                     }
                     if (c.tripleCord) s.tripleCord = true;
                     if (c.tripleJackPitch > 0f) s.tripleJackPitch = c.tripleJackPitch;
@@ -1063,7 +1063,7 @@ namespace TokageWorks
                         if (c.waypointFastener != null && i < c.waypointFastener.Length && !string.IsNullOrEmpty(c.waypointFastener[i])
                             && !Enum.TryParse(c.waypointFastener[i], true, out fastener))
                         {
-                            warnings.Add($"waypointFastener[{i}] の「{c.waypointFastener[i]}」は使えません（Tape か Clip）。留めない中間点にしました。");
+                            warnings.Add(L.F("waypointFastener[{0}] の「{1}」は使えません（Tape か Clip）。留めない中間点にしました。", i, c.waypointFastener[i]));
                         }
                         if (fastener != CableFastenerType.None)
                         {
@@ -1094,12 +1094,12 @@ namespace TokageWorks
                 {
                     lengthValue = c.length;
                     if (lengthValue < route)
-                        warnings.Add($"length {c.length:0.00} m が経路 {route:0.00} m より短いので引き上げました。");
+                        warnings.Add(L.F("length {0:0.00} m が経路 {1:0.00} m より短いので引き上げました。", c.length, route));
                 }
                 if (lengthValue < minimum)
                 {
                     if (c.length > 0f && lengthValue >= route)
-                        warnings.Add($"length {c.length:0.00} m は向き指定に足りないので {minimum:0.00} m に引き上げました。");
+                        warnings.Add(L.F("length {0:0.00} m は向き指定に足りないので {1:0.00} m に引き上げました。", c.length, minimum));
                     lengthValue = minimum;
                 }
                 s.cableLength = lengthValue;
@@ -1117,7 +1117,7 @@ namespace TokageWorks
                 string genMessage;
                 if (!CablePipeline.Generate(data, out genMessage))
                 {
-                    message = "生成できません: " + genMessage;
+                    message = L.F("生成できません: {0}", genMessage);
                     return null;
                 }
                 if (!string.IsNullOrEmpty(genMessage)) warnings.Add(genMessage);
@@ -1146,7 +1146,7 @@ namespace TokageWorks
                 from = FindTerminal(bakedCable != null ? bakedCable.transform : null, asset.fromPath, EndWorld(asset, bakedCable, true));
                 if (from == null)
                 {
-                    message = "始点のつなぐ先が見つかりません: " + asset.fromPath;
+                    message = L.F("始点のつなぐ先が見つかりません: {0}", asset.fromPath);
                     return null;
                 }
             }
@@ -1155,7 +1155,7 @@ namespace TokageWorks
                 to = FindTerminal(bakedCable != null ? bakedCable.transform : null, asset.toPath, EndWorld(asset, bakedCable, false));
                 if (to == null)
                 {
-                    message = "終点のつなぐ先が見つかりません: " + asset.toPath;
+                    message = L.F("終点のつなぐ先が見つかりません: {0}", asset.toPath);
                     return null;
                 }
             }
@@ -1167,7 +1167,7 @@ namespace TokageWorks
                 CableAssetBaker.LoadToWorking(asset, bakedCable, data);
                 if (data.controlPoints.Count < 2)
                 {
-                    message = "制御点がありません。";
+                    message = L.T("制御点がありません。");
                     return null;
                 }
                 if (from != null) ApplyTerminal(data, true, from);
@@ -1179,7 +1179,7 @@ namespace TokageWorks
                 string genMessage;
                 if (!CablePipeline.Generate(data, out genMessage))
                 {
-                    message = "生成できません: " + genMessage;
+                    message = L.F("生成できません: {0}", genMessage);
                     return null;
                 }
                 CablePipeline.SimulateBlocking(data, -1, bakedCable);
@@ -1187,7 +1187,7 @@ namespace TokageWorks
                 message = genMessage;
                 if (lengthened)
                 {
-                    string note = $"つなぐ先の向きに出すため、全長を {lengthBefore:0.00} m から {data.settings.cableLength:0.00} m に延ばしました。";
+                    string note = L.F("つなぐ先の向きに出すため、全長を {0:0.00} m から {1:0.00} m に延ばしました。", lengthBefore, data.settings.cableLength);
                     message = string.IsNullOrEmpty(message) ? note : note + " " + message;
                 }
                 return data;

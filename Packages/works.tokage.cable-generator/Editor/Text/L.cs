@@ -13,6 +13,7 @@ namespace TokageWorks
     /// 日本語の文をそのままキーにする：<c>L.T("重力でなじませる")</c>。日本語のとき、または訳が無いときは、渡した文をそのまま返す。
     /// 値を入れる文は <c>L.F("{0}が {1} cm 動きます", name, cm)</c> と書く（訳で語順を変えられるよう、番号つきの書式にする）。
     /// 同じ文で意味が違うときだけ、文脈を足す：<c>L.T("固定", "中間点")</c>。
+    /// メソッドの外に作り置く文は <c>L.N("…")</c> で印だけ付け、出す所で <c>L.T(変数)</c> を通す。
     ///
     /// 訳の表は、言語ごとに Editor/Text/&lt;言語&gt;.tsv。1 行が「日本語（タブ）文脈（タブ）訳」。
     /// # で始まる行は注釈。改行・タブ・\ は \n・\t・\\ と書く。訳が空の行は、無いものと扱う。
@@ -98,6 +99,16 @@ namespace TokageWorks
             return Lookup(text, null);
         }
 
+        /// <summary>作り置きの一覧（L.N で印を付けたもの）を、いまの言語にした写しを返す。日本語のときは、同じ配列をそのまま返す</summary>
+        public static string[] Each(string[] texts)
+        {
+            if (!resolved) Resolve();
+            if (texts == null || (currentTable == null && !pseudo)) return texts;
+            var result = new string[texts.Length];
+            for (int i = 0; i < texts.Length; i++) result[i] = Lookup(texts[i], null);
+            return result;
+        }
+
         /// <summary>文脈つきで引く。文脈つきの訳が無ければ、文脈なしの訳を使う</summary>
         public static string T(string text, string context)
         {
@@ -107,9 +118,33 @@ namespace TokageWorks
         }
 
         /// <summary>書式（{0}、{1:F1} など）をいまの言語にしてから、値を入れる</summary>
+        public static string F(string format, object arg0)
+        {
+            return string.Format(T(format), arg0);
+        }
+
+        public static string F(string format, object arg0, object arg1)
+        {
+            return string.Format(T(format), arg0, arg1);
+        }
+
+        public static string F(string format, object arg0, object arg1, object arg2)
+        {
+            return string.Format(T(format), arg0, arg1, arg2);
+        }
+
         public static string F(string format, params object[] args)
         {
             return string.Format(T(format), args);
+        }
+
+        /// <summary>
+        /// 訳す文だという印だけを付けて、そのまま返す（訳さない）。作り置きの名前や一覧（フィールドの初期値）に使い、
+        /// 画面に出す所で <see cref="T(string)"/> を通す。保存するデータに入る名前も、これで印を付ける
+        /// </summary>
+        public static string N(string text)
+        {
+            return text;
         }
 
         /// <summary>設定を変えずに、いまの言語だけを変える（テストと、仮の言語での確認用）。null で元に戻す。保存はしない</summary>

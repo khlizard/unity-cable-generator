@@ -16,7 +16,7 @@ namespace TokageWorks
         private const string PREF_TAG = "TokageWorks.CableCustomize.Tag";
         private const string NO_TAG = "決めない";
 
-        private static readonly string[] TABS = { "つなぐ先（差し込み口）", "登録した端子", "ケーブル用の Collider" };
+        private static readonly string[] TABS = { L.N("つなぐ先（差し込み口）"), L.N("登録した端子"), L.N("ケーブル用の Collider") };
         private static readonly Color PORT_COLOR = new Color(0.3f, 0.85f, 1f, 1f);
         private static readonly Color PORT_FILL = new Color(0.3f, 0.85f, 1f, 0.18f);
         private static readonly Color UP_COLOR = new Color(1f, 0.85f, 0.2f, 1f);
@@ -158,7 +158,7 @@ namespace TokageWorks
             EditorGUIUtility.wideMode = true;
             EditorGUIUtility.labelWidth = 132f;
             EditorGUILayout.Space(4f);
-            int picked = GUILayout.Toolbar(tab, TABS, GUILayout.Height(24f));
+            int picked = GUILayout.Toolbar(tab, L.Each(TABS), GUILayout.Height(24f));
             CableGuiProbe.Mark("customize:tabs");
             if (picked != tab) SetTab(picked);
             EditorGUILayout.Space(4f);
@@ -183,11 +183,9 @@ namespace TokageWorks
         private void DrawColliders()
         {
             EditorGUILayout.LabelField(
-                "ケーブルを置けるのも、ケーブルが乗るのも、Collider のある物だけです。Collider を付けていない机や機材には、ここでケーブル用の Collider を付けます。" +
-                "物そのものは変えず、子に「" + CableProxyCollider.NAME + "」（同じ形の Mesh Collider）を作ります。" +
-                "タグが EditorOnly なのでアップロードしたワールドには入らず、レイヤーが Walkthrough なのでプレイヤーは乗り上げません。", EditorStyles.wordWrappedMiniLabel);
+                L.F("ケーブルを置けるのも、ケーブルが乗るのも、Collider のある物だけです。Collider を付けていない机や機材には、ここでケーブル用の Collider を付けます。物そのものは変えず、子に「{0}」（同じ形の Mesh Collider）を作ります。タグが EditorOnly なのでアップロードしたワールドには入らず、レイヤーが Walkthrough なのでプレイヤーは乗り上げません。", CableProxyCollider.NAME), EditorStyles.wordWrappedMiniLabel);
 
-            Header("選んだ物に付ける・外す");
+            Header(L.T("選んだ物に付ける・外す"));
             GameObject[] selected = Selection.gameObjects;
             int meshes = 0, attached = 0;
             foreach (GameObject go in selected)
@@ -200,37 +198,37 @@ namespace TokageWorks
                 }
             }
             EditorGUILayout.LabelField(selected.Length == 0
-                ? "ヒエラルキーか Scene ビューで、机や機材を選んでください（親を選ぶと、子のメッシュにもまとめて付きます）。"
-                : $"選んでいる物：{selected.Length} 個（メッシュ {meshes} 個、うち {attached} 個に付いています）", EditorStyles.wordWrappedMiniLabel);
+                ? L.T("ヒエラルキーか Scene ビューで、机や機材を選んでください（親を選ぶと、子のメッシュにもまとめて付きます）。")
+                : L.F("選んでいる物：{0} 個（メッシュ {1} 個、うち {2} 個に付いています）", selected.Length, meshes, attached), EditorStyles.wordWrappedMiniLabel);
             using (new EditorGUILayout.HorizontalScope())
             {
                 using (new EditorGUI.DisabledScope(meshes == 0))
                 {
-                    if (GUILayout.Button(new GUIContent("ケーブル用の Collider を付ける", "選んでいる物と、その子のメッシュに付ける。すでに Collider のあるメッシュと、ケーブルには付けない"), GUILayout.Height(24f)))
+                    if (GUILayout.Button(new GUIContent(L.T("ケーブル用の Collider を付ける"), L.T("選んでいる物と、その子のメッシュに付ける。すでに Collider のあるメッシュと、ケーブルには付けない")), GUILayout.Height(24f)))
                     {
                         int added = 0;
                         foreach (GameObject go in selected) added += CableProxyCollider.Add(go, CableSettings.DEFAULT_COLLISION_MASK);
-                        ShowMessage(added > 0 ? $"ケーブル用の Collider を {added} 個付けました。" : "付ける所がありませんでした（すでに Collider があるか、メッシュがありません）。", MessageType.Info);
+                        ShowMessage(added > 0 ? L.F("ケーブル用の Collider を {0} 個付けました。", added) : L.T("付ける所がありませんでした（すでに Collider があるか、メッシュがありません）。"), MessageType.Info);
                     }
                     CableGuiProbe.Mark("customize:addCollider");
                 }
                 using (new EditorGUI.DisabledScope(attached == 0))
                 {
-                    if (GUILayout.Button(new GUIContent("外す", "選んでいる物と、その子に付いているケーブル用の Collider を外す"), GUILayout.Height(24f), GUILayout.Width(60f)))
+                    if (GUILayout.Button(new GUIContent(L.T("外す"), L.T("選んでいる物と、その子に付いているケーブル用の Collider を外す")), GUILayout.Height(24f), GUILayout.Width(60f)))
                     {
                         int removed = 0;
                         foreach (GameObject go in selected) removed += CableProxyCollider.Remove(go);
-                        ShowMessage($"ケーブル用の Collider を {removed} 個外しました。", MessageType.Info);
+                        ShowMessage(L.F("ケーブル用の Collider を {0} 個外しました。", removed), MessageType.Info);
                     }
                     CableGuiProbe.Mark("customize:removeCollider");
                 }
             }
 
             List<GameObject> proxies = CableProxyCollider.FindAll();
-            Header($"シーンのケーブル用の Collider（{proxies.Count}）");
+            Header(L.F("シーンのケーブル用の Collider（{0}）", proxies.Count));
             if (proxies.Count == 0)
             {
-                EditorGUILayout.LabelField("まだありません。", EditorStyles.miniLabel);
+                EditorGUILayout.LabelField(L.T("まだありません。"), EditorStyles.miniLabel);
                 return;
             }
             colliderScroll = EditorGUILayout.BeginScrollView(colliderScroll);
@@ -239,12 +237,12 @@ namespace TokageWorks
                 Transform owner = proxy.transform.parent;
                 using (new EditorGUILayout.HorizontalScope())
                 {
-                    if (GUILayout.Button(new GUIContent(owner != null ? CablePenetrationCheck.DisplayName(owner) : proxy.name, "ヒエラルキーで、この物を選ぶ"), EditorStyles.miniButton))
+                    if (GUILayout.Button(new GUIContent(owner != null ? CablePenetrationCheck.DisplayName(owner) : proxy.name, L.T("ヒエラルキーで、この物を選ぶ")), EditorStyles.miniButton))
                     {
                         Selection.activeGameObject = owner != null ? owner.gameObject : proxy;
                         EditorGUIUtility.PingObject(Selection.activeGameObject);
                     }
-                    if (GUILayout.Button(new GUIContent("×", "このケーブル用の Collider を外す"), GUILayout.Width(22f)))
+                    if (GUILayout.Button(new GUIContent("×", L.T("このケーブル用の Collider を外す")), GUILayout.Width(22f)))
                     {
                         Undo.DestroyObjectImmediate(proxy);
                         Physics.SyncTransforms();
@@ -256,8 +254,8 @@ namespace TokageWorks
             using (new EditorGUILayout.HorizontalScope())
             {
                 GUILayout.FlexibleSpace();
-                if (GUILayout.Button(new GUIContent("すべて外す", "シーンにあるケーブル用の Collider を、すべて外す"), GUILayout.Width(90f)) &&
-                    EditorUtility.DisplayDialog("ケーブル用の Collider をすべて外す", $"シーンにあるケーブル用の Collider（{proxies.Count} 個）を、すべて外します。", "外す", "やめる"))
+                if (GUILayout.Button(new GUIContent(L.T("すべて外す"), L.T("シーンにあるケーブル用の Collider を、すべて外す")), GUILayout.Width(90f)) &&
+                    EditorUtility.DisplayDialog(L.T("ケーブル用の Collider をすべて外す"), L.F("シーンにあるケーブル用の Collider（{0} 個）を、すべて外します。", proxies.Count), L.T("外す"), L.T("やめる")))
                 {
                     foreach (GameObject proxy in proxies) Undo.DestroyObjectImmediate(proxy);
                     Physics.SyncTransforms();
@@ -282,14 +280,14 @@ namespace TokageWorks
             if (portsDirty) RefreshPorts();
 
             EditorGUILayout.LabelField(
-                "機材の差し込み口に「つなぐ先」を作っておくと、ケーブルの端を置くときにクリックでつながり、機材を動かしたあとも合わせ直せます。" +
-                "つなぐ先が無くても、ケーブルは作れます。", EditorStyles.wordWrappedMiniLabel);
+                L.T("機材の差し込み口に「つなぐ先」を作っておくと、ケーブルの端を置くときにクリックでつながり、機材を動かしたあとも合わせ直せます。" +
+                "つなぐ先が無くても、ケーブルは作れます。"), EditorStyles.wordWrappedMiniLabel);
 
             // 作る
-            Header("新しく作る");
+            Header(L.T("新しく作る"));
             string pickedNew;
-            bool newPicked = TagDropdown("new", new GUIContent("合う端子",
-                "これから作るつなぐ先に挿す端子。決めておくと、違う端子のケーブルをつないだときに知らせる。決めなくても作れて、あとから変えられる"), newTag, out pickedNew);
+            bool newPicked = TagDropdown("new", new GUIContent(L.T("合う端子"),
+                L.T("これから作るつなぐ先に挿す端子。決めておくと、違う端子のケーブルをつないだときに知らせる。決めなくても作れて、あとから変えられる")), newTag, out pickedNew);
             CableGuiProbe.Mark("customize:newTag");
             if (newPicked)
             {
@@ -298,13 +296,13 @@ namespace TokageWorks
             }
             EditorGUILayout.LabelField(string.IsNullOrEmpty(newTag)
                 // どちらも 1 行に収める（行が増えると、下の作るボタンが動いて押し間違える）
-                ? "ここに挿す端子。決めなくても作れて、あとから変えられます。"
-                : "ここに挿す端子。ほかの端子のケーブルをつなぐと、違うと知らせます。",
+                ? L.T("ここに挿す端子。決めなくても作れて、あとから変えられます。")
+                : L.T("ここに挿す端子。ほかの端子のケーブルをつなぐと、違うと知らせます。"),
                 EditorStyles.wordWrappedMiniLabel);
 
             // ケーブル生成ウィンドウの「点を足す」と同じに、押しているあいだは押し込んだ見た目にする
-            bool next = GUILayout.Toggle(placing, new GUIContent("Scene でクリックして作る",
-                "押してから、Scene ビューで機材の差し込み口の所をクリックする。クリックした物の子に、つなぐ先ができる"), "Button", GUILayout.Height(30f));
+            bool next = GUILayout.Toggle(placing, new GUIContent(L.T("Scene でクリックして作る"),
+                L.T("押してから、Scene ビューで機材の差し込み口の所をクリックする。クリックした物の子に、つなぐ先ができる")), "Button", GUILayout.Height(30f));
             CableGuiProbe.Mark("customize:place");
             if (next != placing)
             {
@@ -315,19 +313,19 @@ namespace TokageWorks
             }
             if (placing)
             {
-                EditorGUILayout.LabelField("Scene\u00A0ビューで、機材の差し込み口の所をクリックします。続けていくつでも作れます。終えるときは、上のボタンをもう一度押すか、Esc\u00A0を押します。",
+                EditorGUILayout.LabelField(L.T("Scene\u00A0ビューで、機材の差し込み口の所をクリックします。続けていくつでも作れます。終えるときは、上のボタンをもう一度押すか、Esc\u00A0を押します。"),
                     EditorStyles.wordWrappedMiniLabel);
             }
 
             // 一覧
             using (new EditorGUILayout.HorizontalScope())
             {
-                using (new EditorGUILayout.VerticalScope()) Header($"シーンのつなぐ先（{ports.Count}）");
+                using (new EditorGUILayout.VerticalScope()) Header(L.F("シーンのつなぐ先（{0}）", ports.Count));
                 CableGuiProbe.Mark("customize:portList");
                 using (new EditorGUILayout.VerticalScope(GUILayout.Width(44f)))
                 {
                     EditorGUILayout.Space(6f);
-                    if (GUILayout.Button(new GUIContent("更新", "一覧を作り直す"), EditorStyles.miniButton, GUILayout.Width(44f)))
+                    if (GUILayout.Button(new GUIContent(L.T("更新"), L.T("一覧を作り直す")), EditorStyles.miniButton, GUILayout.Width(44f)))
                     {
                         MarkPortsDirty();
                         GUIUtility.ExitGUI();
@@ -336,7 +334,7 @@ namespace TokageWorks
             }
             if (ports.Count == 0)
             {
-                EditorGUILayout.LabelField("まだありません。上の「Scene でクリックして作る」で作れます。", EditorStyles.wordWrappedMiniLabel);
+                EditorGUILayout.LabelField(L.T("まだありません。上の「Scene でクリックして作る」で作れます。"), EditorStyles.wordWrappedMiniLabel);
             }
 
             // 一覧のすぐ下に「選んだつなぐ先」の枠が来るよう、行の数までの高さにする（多ければスクロール）
@@ -347,7 +345,7 @@ namespace TokageWorks
                 using (new EditorGUILayout.HorizontalScope())
                 {
                     bool selected = selectedPort == port;
-                    string owner = port.parent != null ? CablePort.OwnerName(port.parent) + " の " : string.Empty;
+                    string owner = port.parent != null ? L.F("{0} の ", CablePort.OwnerName(port.parent)) : string.Empty;
                     bool pressed = GUILayout.Toggle(selected, new GUIContent(owner + CablePort.BaseName(port.name), CableAutoRouter.GetPath(port)), EditorStyles.miniButton);
                     if (pressed && !selected) SelectPort(port, true);
                     else if (!pressed && selected)
@@ -357,7 +355,7 @@ namespace TokageWorks
                         SceneView.RepaintAll();
                     }
                     string label;
-                    GUILayout.Label(CablePort.TryExpected(port, null, out label) ? label : "決めない", EditorStyles.miniLabel, GUILayout.Width(96f));
+                    GUILayout.Label(CablePort.TryExpected(port, null, out label) ? label : L.T("決めない"), EditorStyles.miniLabel, GUILayout.Width(96f));
                 }
             }
             EditorGUILayout.EndScrollView();
@@ -390,12 +388,12 @@ namespace TokageWorks
             {
                 bool nameFixed = CablePort.IsNameFixed(port);
                 List<GameObject> users = CablePort.CablesUsing(port);
-                EditorGUILayout.LabelField("選んだつなぐ先", EditorStyles.boldLabel);
+                EditorGUILayout.LabelField(L.T("選んだつなぐ先"), EditorStyles.boldLabel);
 
                 using (new EditorGUI.DisabledScope(nameFixed))
                 {
                     string baseName = CablePort.BaseName(port.name);
-                    string typed = EditorGUILayout.DelayedTextField(new GUIContent("名前", "何の口か分かる名前（例：Port_Power）。入力して Enter で決まる。Port で始める"), baseName);
+                    string typed = EditorGUILayout.DelayedTextField(new GUIContent(L.T("名前"), L.T("何の口か分かる名前（例：Port_Power）。入力して Enter で決まる。Port で始める")), baseName);
                     CableGuiProbe.Mark("customize:name");
                     if (typed != baseName && typed.Trim().Length > 0)
                     {
@@ -404,7 +402,7 @@ namespace TokageWorks
                         if (!typed.StartsWith(CablePort.NAME, System.StringComparison.Ordinal))
                         {
                             typed = CablePort.NAME + "_" + typed;
-                            note = $"名前の頭に「{CablePort.NAME}_」を付けました（この一覧は、名前が Port で始まるものを出します）。";
+                            note = L.F("名前の頭に「{0}_」を付けました（この一覧は、名前が Port で始まるものを出します）。", CablePort.NAME);
                         }
                         string tag = CablePort.TagText(port.name);
                         int rewritten = CablePort.Rename(port, tag.Length > 0 ? typed + " [" + tag + "]" : typed);
@@ -415,7 +413,7 @@ namespace TokageWorks
 
                     // 手で書いた [ ]（「RCA, フォーン」など）は、一覧に無いのでそのまま見せる
                     string pickedTag;
-                    bool tagPicked = TagDropdown("selected", new GUIContent("合う端子", "このつなぐ先に挿す端子。違う端子のケーブルをつないだときに知らせる。名前の [ ] に入る"),
+                    bool tagPicked = TagDropdown("selected", new GUIContent(L.T("合う端子"), L.T("このつなぐ先に挿す端子。違う端子のケーブルをつないだときに知らせる。名前の [ ] に入る")),
                         CablePort.TagText(port.name), out pickedTag);
                     CableGuiProbe.Mark("customize:tag");
                     if (tagPicked)
@@ -431,13 +429,13 @@ namespace TokageWorks
                 }
                 if (nameFixed)
                 {
-                    EditorGUILayout.LabelField("同梱の小物のつなぐ先です。名前と合う端子（電源プラグ）は変えられません。", EditorStyles.wordWrappedMiniLabel);
+                    EditorGUILayout.LabelField(L.T("同梱の小物のつなぐ先です。名前と合う端子（電源プラグ）は変えられません。"), EditorStyles.wordWrappedMiniLabel);
                 }
                 else
                 {
-                    EditorGUILayout.LabelField("名前は、入力して Enter で決まります。ここで変えれば、つないであるケーブルはつながったままです。", EditorStyles.wordWrappedMiniLabel);
+                    EditorGUILayout.LabelField(L.T("名前は、入力して Enter で決まります。ここで変えれば、つないであるケーブルはつながったままです。"), EditorStyles.wordWrappedMiniLabel);
                 }
-                EditorGUILayout.LabelField("つないであるケーブル", DescribeUsers(users), EditorStyles.wordWrappedLabel);
+                EditorGUILayout.LabelField(L.T("つないであるケーブル"), DescribeUsers(users), EditorStyles.wordWrappedLabel);
                 if (Event.current.type == EventType.Layout)
                 {
                     selectedWrong = users.Count > 0 ? CablePort.MismatchedCables(port) : null;
@@ -450,44 +448,42 @@ namespace TokageWorks
                 }
                 if (selectedWrong != null && selectedWrong.Count > 0)
                 {
-                    EditorGUILayout.HelpBox("ここに挿す端子が、合う端子と違うケーブルがあります。ケーブルの端子の形は、ここを変えても変わりません。" +
-                                            "ケーブルを開いて端子を選び直し、上書き保存すると、この知らせは消えます。", MessageType.Warning);
+                    EditorGUILayout.HelpBox(L.T("ここに挿す端子が、合う端子と違うケーブルがあります。ケーブルの端子の形は、ここを変えても変わりません。" +
+                                            "ケーブルを開いて端子を選び直し、上書き保存すると、この知らせは消えます。"), MessageType.Warning);
                     foreach (GameObject cable in selectedWrong)
                     {
                         if (cable == null) continue;
-                        if (GUILayout.Button(new GUIContent($"「{cable.name}」を編集する", "Cable Generator のウィンドウで、このケーブルを開く。端の枠に、合う端子に変えるボタンが出る"), EditorStyles.miniButton))
+                        if (GUILayout.Button(new GUIContent(L.F("「{0}」を編集する", cable.name), L.T("Cable Generator のウィンドウで、このケーブルを開く。端の枠に、合う端子に変えるボタンが出る")), EditorStyles.miniButton))
                         {
                             CableGeneratorWindow.OpenAndEdit(cable);
                             GUIUtility.ExitGUI();
                         }
                     }
                 }
-                EditorGUILayout.LabelField("水色の矢印が出ている側が、端子を挿す側です。Scene\u00A0ビューの黄色い輪を回すと、端子の上の向き（黄色い線）を変えられます。HDMI や USB のように、上下のある端子のときに合わせます。" +
-                    (CableGeneratorWindow.UnityToolsHidden
-                        ? "位置は、Unity の移動ツールで動かせます（いまはケーブルの編集中なので、移動ツールは隠れています。編集を閉じると出ます）。"
-                        : "位置は、Unity の移動ツールで動かせます。"), EditorStyles.wordWrappedMiniLabel);
+                EditorGUILayout.LabelField(L.F("水色の矢印が出ている側が、端子を挿す側です。Scene\u00A0ビューの黄色い輪を回すと、端子の上の向き（黄色い線）を変えられます。HDMI や USB のように、上下のある端子のときに合わせます。{0}", (CableGeneratorWindow.UnityToolsHidden
+                        ? L.T("位置は、Unity の移動ツールで動かせます（いまはケーブルの編集中なので、移動ツールは隠れています。編集を閉じると出ます）。")
+                        : L.T("位置は、Unity の移動ツールで動かせます。"))), EditorStyles.wordWrappedMiniLabel);
 
                 using (new EditorGUILayout.HorizontalScope())
                 {
-                    if (GUILayout.Button(new GUIContent("Scene で見る", "Scene ビューで、このつなぐ先に寄る"), EditorStyles.miniButtonLeft))
+                    if (GUILayout.Button(new GUIContent(L.T("Scene で見る"), L.T("Scene ビューで、このつなぐ先に寄る")), EditorStyles.miniButtonLeft))
                     {
                         SelectPort(port, true);
                     }
                     CableGuiProbe.Mark("customize:frame");
                     using (new EditorGUI.DisabledScope(nameFixed))
                     {
-                        if (GUILayout.Button(new GUIContent("消す", "このつなぐ先を消す（Undo で戻せる）"), EditorStyles.miniButtonRight, GUILayout.Width(60f)))
+                        if (GUILayout.Button(new GUIContent(L.T("消す"), L.T("このつなぐ先を消す（Undo で戻せる）")), EditorStyles.miniButtonRight, GUILayout.Width(60f)))
                         {
                             // 既定のボタン（Enter）は「やめる」
-                            bool go = users.Count == 0 || !EditorUtility.DisplayDialog("つなぐ先を消す",
-                                $"「{port.name}」には、ケーブルが {users.Count} 本つないであります（{DescribeUsers(users)}）。\n" +
-                                "消すと、そのケーブルは形を保ったまま残りますが、機材を動かしたあとに合わせ直せなくなります。", "やめる", "消す");
+                            bool go = users.Count == 0 || !EditorUtility.DisplayDialog(L.T("つなぐ先を消す"),
+                                L.F("「{0}」には、ケーブルが {1} 本つないであります（{2}）。\n消すと、そのケーブルは形を保ったまま残りますが、機材を動かしたあとに合わせ直せなくなります。", port.name, users.Count, DescribeUsers(users)), L.T("やめる"), L.T("消す"));
                             if (go)
                             {
                                 string name = port.name;
                                 CablePort.Delete(port);
                                 selectedPort = null;
-                                ShowMessage($"「{name}」を消しました。Unity の Undo（Ctrl+Z）で戻せます。", MessageType.Info);
+                                ShowMessage(L.F("「{0}」を消しました。Unity の Undo（Ctrl+Z）で戻せます。", name), MessageType.Info);
                                 MarkPortsDirty();
                             }
                             GUIUtility.ExitGUI();
@@ -505,22 +501,22 @@ namespace TokageWorks
 
         public static string DescribeUsers(List<GameObject> users)
         {
-            if (users == null || users.Count == 0) return "なし";
+            if (users == null || users.Count == 0) return L.T("なし");
             var names = new List<string>();
             for (int i = 0; i < users.Count && i < 3; i++) names.Add(users[i].name);
-            string text = string.Join("、", names.ToArray());
-            return users.Count > 3 ? $"{text}、ほか {users.Count - 3} 本" : text;
+            string text = string.Join(L.T("、"), names.ToArray());
+            return users.Count > 3 ? L.F("{0}、ほか {1} 本", text, users.Count - 3) : text;
         }
 
         /// <summary>合う端子を変えたときの知らせ。つないであるケーブルの端子は変わらないことを書く</summary>
         public static string TagChangedText(string tag, int users, int wrong = 0)
         {
-            string text = string.IsNullOrEmpty(tag) ? "合う端子を「決めない」にしました。" : $"合う端子を「{tag}」にしました。";
+            string text = string.IsNullOrEmpty(tag) ? L.T("合う端子を「決めない」にしました。") : L.F("合う端子を「{0}」にしました。", tag);
             if (users <= 0) return text;
-            text += $"つないであるケーブル {users} 本は、つながったままです。";
+            text += L.F("つないであるケーブル {0} 本は、つながったままです。", users);
             if (string.IsNullOrEmpty(tag)) return text;
             // 直し方は「選んだつなぐ先」の枠に、ケーブルごとのボタンと一緒に出す（同じ文を 2 か所に出さない）
-            return text + (wrong > 0 ? $"端子の違うケーブルが {wrong} 本あります（上の枠の知らせ）。" : "どのケーブルの端子も合っています。");
+            return text + (wrong > 0 ? L.F("端子の違うケーブルが {0} 本あります（上の枠の知らせ）。", wrong) : L.T("どのケーブルの端子も合っています。"));
         }
 
         /// <summary>
@@ -532,11 +528,11 @@ namespace TokageWorks
             Rect row = EditorGUILayout.GetControlRect();
             Rect field = EditorGUI.PrefixLabel(row, label);
             current = current ?? string.Empty;
-            if (EditorGUI.DropdownButton(field, new GUIContent(current.Length > 0 ? current : NO_TAG), FocusType.Keyboard, EditorStyles.popup))
+            if (EditorGUI.DropdownButton(field, new GUIContent(current.Length > 0 ? CablePort.TagLabel(current) : L.T(NO_TAG)), FocusType.Keyboard, EditorStyles.popup))
             {
                 CablePort.TagMenu(menuItems, menuTags);
                 var menu = new GenericMenu();
-                menu.AddItem(new GUIContent(NO_TAG), current.Length == 0, () => { pendingKey = key; pendingTag = string.Empty; Repaint(); });
+                menu.AddItem(new GUIContent(L.T(NO_TAG)), current.Length == 0, () => { pendingKey = key; pendingTag = string.Empty; Repaint(); });
                 for (int i = 0; i < menuItems.Count; i++)
                 {
                     string tag = menuTags[i];
@@ -564,8 +560,8 @@ namespace TokageWorks
 
         private void ShowRenamed(Transform port, int rewritten, string note)
         {
-            string text = $"名前を「{port.name}」にしました。";
-            if (rewritten > 0) text += $"つないであるケーブル {rewritten} 本は、つながったままです。";
+            string text = L.F("名前を「{0}」にしました。", port.name);
+            if (rewritten > 0) text += L.F("つないであるケーブル {0} 本は、つながったままです。", rewritten);
             if (note != null) text += note;
             ShowMessage(text, MessageType.Info);
         }
@@ -596,7 +592,7 @@ namespace TokageWorks
                     Handles.color = UP_COLOR;
                     // 端子の上（+Y）
                     Handles.DrawLine(port.position, port.position + port.up * CableSceneHandles.TERMINAL_SNAP_DISTANCE * 1.6f, 3f);
-                    Handles.Label(port.position + port.up * CableSceneHandles.TERMINAL_SNAP_DISTANCE * 1.9f, "上");
+                    Handles.Label(port.position + port.up * CableSceneHandles.TERMINAL_SNAP_DISTANCE * 1.9f, L.T("上"));
                     // 端子を挿す側（+Z。ケーブルが出ていく向き）
                     Handles.color = PORT_COLOR;
                     // 移動ツールの矢印（同じ向きに出ることが多い）より先まで伸ばす
@@ -604,7 +600,7 @@ namespace TokageWorks
                     Handles.DrawLine(port.position, port.position + port.forward * reach, 3f);
                     Handles.ConeHandleCap(0, port.position + port.forward * reach, Quaternion.LookRotation(port.forward),
                         CableSceneHandles.TERMINAL_SNAP_DISTANCE * 0.7f, EventType.Repaint);
-                    Handles.Label(port.position + port.forward * reach * 1.2f + port.up * CableSceneHandles.TERMINAL_SNAP_DISTANCE, "挿す側");
+                    Handles.Label(port.position + port.forward * reach * 1.2f + port.up * CableSceneHandles.TERMINAL_SNAP_DISTANCE, L.T("挿す側"));
                 }
             }
         }
@@ -628,7 +624,7 @@ namespace TokageWorks
         private static void DrawPlacingHint()
         {
             Handles.BeginGUI();
-            var content = new GUIContent("Port: 機材の差し込み口の所をクリックして、つなぐ先を作る（続けて作れる。Esc で終了）");
+            var content = new GUIContent(L.T("Port: 機材の差し込み口の所をクリックして、つなぐ先を作る（続けて作れる。Esc で終了）"));
             // Repaint のときだけ呼ぶので、GUILayout は使わない（Layout を通らない GUILayout は、Scene ビューのほかの表示まで消す）
             float width = Mathf.Max(380f, GUI.skin.label.CalcSize(content).x + 16f);
             var area = new Rect(50f, 8f, width, 24f);
@@ -665,15 +661,12 @@ namespace TokageWorks
                     UpdateHover(e.mousePosition);
                     if (!hoverValid)
                     {
-                        ShowMessage("ここには何もありません。機材の面をクリックしてください。", MessageType.Warning);
+                        ShowMessage(L.T("ここには何もありません。機材の面をクリックしてください。"), MessageType.Warning);
                     }
                     else
                     {
                         Transform port = PlaceAt(hoverOwner, hoverPoint, hoverNormal, view.camera != null ? view.camera.transform.forward : Vector3.forward);
-                        ShowMessage($"「{CablePort.OwnerName(hoverOwner)}」に「{port.name}」を作りました。水色の線が出ている側が、端子を挿す側です。" +
-                                    "続けてクリックすると、もう 1 つ作ります。終えるときは「Scene でクリックして作る」をもう一度押します。\n" +
-                                    "ケーブルは、Cable Generator のウィンドウで端を置くときに、ここをクリックするとつながります。" +
-                                    "違う物に付いたときは、Undo（Ctrl+Z）で消せます。", MessageType.Info);
+                        ShowMessage(L.F("「{0}」に「{1}」を作りました。水色の線が出ている側が、端子を挿す側です。続けてクリックすると、もう 1 つ作ります。終えるときは「Scene でクリックして作る」をもう一度押します。\nケーブルは、Cable Generator のウィンドウで端を置くときに、ここをクリックするとつながります。違う物に付いたときは、Undo（Ctrl+Z）で消せます。", CablePort.OwnerName(hoverOwner), port.name), MessageType.Info);
                     }
                     e.Use();
                     break;
@@ -707,7 +700,7 @@ namespace TokageWorks
             if (hoverOwner == null) return;
             // 札は、丸に重ならないよう右上へずらし、暗い機材の上でも読めるよう地を付ける（GUILayout は使わない）
             string owner = CablePort.OwnerName(hoverOwner);
-            var content = new GUIContent(owner + " に作る");
+            var content = new GUIContent(L.F("{0} に作る", owner));
             Vector2 at = HandleUtility.WorldToGUIPoint(hoverPoint);
             if (hoverLabelStyle == null)
                 hoverLabelStyle = new GUIStyle(EditorStyles.helpBox) { wordWrap = false, fontSize = 12, clipping = TextClipping.Overflow, padding = new RectOffset(7, 7, 4, 4) };
@@ -786,29 +779,29 @@ namespace TokageWorks
             }
 
             EditorGUILayout.LabelField(
-                "一覧に無い端子は、自分で用意したメッシュを登録して使えます。登録したものは、ケーブル生成ウィンドウの「端子」で「登録した端子」を選び、" +
-                "すぐ下の「端子の定義」に入れます。", EditorStyles.wordWrappedMiniLabel);
+                L.T("一覧に無い端子は、自分で用意したメッシュを登録して使えます。登録したものは、ケーブル生成ウィンドウの「端子」で「登録した端子」を選び、" +
+                "すぐ下の「端子の定義」に入れます。"), EditorStyles.wordWrappedMiniLabel);
 
-            Header("新しく登録する");
-            if (GUILayout.Button(new GUIContent("＋ 新しい端子を登録する", $"端子の定義を {CablePaths.CustomConnectorFolder} に作る"), GUILayout.Height(30f)))
+            Header(L.T("新しく登録する"));
+            if (GUILayout.Button(new GUIContent(L.T("＋ 新しい端子を登録する"), L.F("端子の定義を {0} に作る", CablePaths.CustomConnectorFolder)), GUILayout.Height(30f)))
             {
                 CableConnectorDefinition created = CreateDefinition();
-                if (created == null) ShowMessage($"定義を作れませんでした（{CablePaths.CustomConnectorFolder}）。", MessageType.Warning);
+                if (created == null) ShowMessage(L.F("定義を作れませんでした（{0}）。", CablePaths.CustomConnectorFolder), MessageType.Warning);
                 else
                 {
                     selectedDefinition = created;
                     definitionsDirty = true;
                     EditorGUIUtility.PingObject(created);
-                    ShowMessage($"「{AssetDatabase.GetAssetPath(created)}」を作りました。下の「メッシュ」に端子のメッシュを入れ、プレビューを見ながら向きと位置を合わせます。", MessageType.Info);
+                    ShowMessage(L.F("「{0}」を作りました。下の「メッシュ」に端子のメッシュを入れ、プレビューを見ながら向きと位置を合わせます。", AssetDatabase.GetAssetPath(created)), MessageType.Info);
                 }
                 GUIUtility.ExitGUI();
             }
             CableGuiProbe.Mark("customize:newConnector");
 
-            Header($"プロジェクトの登録した端子（{definitions.Count}）");
+            Header(L.F("プロジェクトの登録した端子（{0}）", definitions.Count));
             if (definitions.Count == 0)
             {
-                EditorGUILayout.LabelField("まだありません。上の「＋ 新しい端子を登録する」で作れます。", EditorStyles.wordWrappedMiniLabel);
+                EditorGUILayout.LabelField(L.T("まだありません。上の「＋ 新しい端子を登録する」で作れます。"), EditorStyles.wordWrappedMiniLabel);
             }
             foreach (CableConnectorDefinition definition in definitions)
             {
@@ -816,7 +809,7 @@ namespace TokageWorks
                 using (new EditorGUILayout.HorizontalScope())
                 {
                     bool selected = selectedDefinition == definition;
-                    string note = definition.IsUsable ? string.Empty : "（メッシュがまだ無い）";
+                    string note = definition.IsUsable ? string.Empty : L.T("（メッシュがまだ無い）");
                     bool pressed = GUILayout.Toggle(selected, new GUIContent(definition.Label + note, AssetDatabase.GetAssetPath(definition)), EditorStyles.miniButtonLeft);
                     if (pressed && !selected)
                     {
@@ -824,7 +817,7 @@ namespace TokageWorks
                         ShowMessage(null, MessageType.None);
                     }
                     else if (!pressed && selected) selectedDefinition = null;
-                    if (GUILayout.Button(new GUIContent("Project で見る", "Project ウィンドウで、このアセットを示す"), EditorStyles.miniButtonRight, GUILayout.Width(96f)))
+                    if (GUILayout.Button(new GUIContent(L.T("Project で見る"), L.T("Project ウィンドウで、このアセットを示す")), EditorStyles.miniButtonRight, GUILayout.Width(96f)))
                     {
                         EditorGUIUtility.PingObject(definition);
                     }
@@ -837,7 +830,7 @@ namespace TokageWorks
             connectorScroll = EditorGUILayout.BeginScrollView(connectorScroll);
             using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
             {
-                EditorGUILayout.LabelField("選んだ端子：" + selectedDefinition.Label, EditorStyles.boldLabel);
+                EditorGUILayout.LabelField(L.F("選んだ端子：{0}", selectedDefinition.Label), EditorStyles.boldLabel);
                 // 「通せるケーブルの太さ (mm)」の名前が切れない幅にする
                 float keep = EditorGUIUtility.labelWidth;
                 EditorGUIUtility.labelWidth = 168f;

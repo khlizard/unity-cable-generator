@@ -100,8 +100,8 @@ namespace TokageWorks
             get
             {
                 if (string.IsNullOrEmpty(simulationStatus)) return simulationStatus;
-                string check = statusPenetration == PenetrationNote.Clear ? "。机や機材を突き抜けている所はありません"
-                    : statusPenetration == PenetrationNote.Found ? "。突き抜けている所があります（下のお知らせ）" : "";
+                string check = statusPenetration == PenetrationNote.Clear ? L.T("。机や機材を突き抜けている所はありません")
+                    : statusPenetration == PenetrationNote.Found ? L.T("。突き抜けている所があります（下のお知らせ）") : "";
                 return simulationStatus + check + statusUnchecked + statusPassed;
             }
         }
@@ -376,14 +376,14 @@ namespace TokageWorks
         {
             if ((holdStart && startTerminal != null) || (holdEnd && endTerminal != null))
             {
-                ShowMessage("端がつなぐ先と離れています。「2 両端と経路」で、どちらを寄せるか選んでから保存してください。", MessageType.Warning);
+                ShowMessage(L.T("端がつなぐ先と離れています。「2 両端と経路」で、どちらを寄せるか選んでから保存してください。"), MessageType.Warning);
                 return false;
             }
             // 端子が動いた直後で、まだ形に反映されていないとき
             if (SyncTerminals())
             {
                 RefreshShape();
-                ShowMessage("つなぐ先が動いていたので、形を合わせ直しました。確かめてから、もう一度保存してください。", MessageType.Warning);
+                ShowMessage(L.T("つなぐ先が動いていたので、形を合わせ直しました。確かめてから、もう一度保存してください。"), MessageType.Warning);
                 return false;
             }
             return true;
@@ -396,7 +396,7 @@ namespace TokageWorks
         {
             if (terminal != null && !terminal.gameObject.scene.IsValid())
             {
-                ShowMessage("つなぐ先には、シーンの中のオブジェクトを指定してください。", MessageType.Warning);
+                ShowMessage(L.T("つなぐ先には、シーンの中のオブジェクトを指定してください。"), MessageType.Warning);
                 return;
             }
             runner.Stop();
@@ -442,7 +442,7 @@ namespace TokageWorks
         {
             if (cable == editingObject)
             {
-                handles.ShowNotice("編集中のケーブル自身には沿わせられません。ほかのケーブルをクリックしてください");
+                handles.ShowNotice(L.T("編集中のケーブル自身には沿わせられません。ほかのケーブルをクリックしてください"));
                 return;
             }
             Vector3[] leader;
@@ -464,8 +464,8 @@ namespace TokageWorks
                 return;
             }
             int existing = cps.Count - 2;
-            if (existing > 0 && !EditorUtility.DisplayDialog("ほかのケーブルに沿わせる",
-                    $"今ある中間点・留める点・巻きつけ・沿わせた経路（あわせて {existing} 個）を消して、「{cable.name}」に沿う経路に置き換えます。", "置き換える", "やめる"))
+            if (existing > 0 && !EditorUtility.DisplayDialog(L.T("ほかのケーブルに沿わせる"),
+                    L.F("今ある中間点・留める点・巻きつけ・沿わせた経路（あわせて {0} 個）を消して、「{1}」に沿う経路に置き換えます。", existing, cable.name), L.T("置き換える"), L.T("やめる")))
             {
                 return;
             }
@@ -474,8 +474,7 @@ namespace TokageWorks
             handles.SetMode(CableSceneHandles.Mode.None);
             OnControlPointsChanged();
             // どこまで沿ったかは見ただけでは分かりにくい。長さと、沿わない所がどこかを知らせる
-            ShowMessage($"「{cable.name}」の横に {CableMath.PolylineLength(path, path.Length):0.00} m 沿わせました。" +
-                "始点と終点の近くは沿わずに、それぞれの端へ向かいます。", MessageType.Info);
+            ShowMessage(L.F("「{0}」の横に {1:0.00} m 沿わせました。始点と終点の近くは沿わずに、それぞれの端へ向かいます。", cable.name, CableMath.PolylineLength(path, path.Length)), MessageType.Info);
         }
 
         /// <summary>
@@ -511,8 +510,8 @@ namespace TokageWorks
                 return;
             }
             int existing = cps.Count - 2;
-            if (existing > 0 && !EditorUtility.DisplayDialog("ほかのケーブルと束ねる",
-                    $"今ある中間点・留める点・巻きつけ（あわせて {existing} 個）を消して、「{cable.name}」の留めた所の横に留め直します。", "置き換える", "やめる"))
+            if (existing > 0 && !EditorUtility.DisplayDialog(L.T("ほかのケーブルと束ねる"),
+                    L.F("今ある中間点・留める点・巻きつけ（あわせて {0} 個）を消して、「{1}」の留めた所の横に留め直します。", existing, cable.name), L.T("置き換える"), L.T("やめる")))
             {
                 return;
             }
@@ -527,8 +526,7 @@ namespace TokageWorks
             handles.selectedPoint = -1;
             handles.SetMode(CableSceneHandles.Mode.None);
             OnControlPointsChanged();
-            ShowMessage($"「{cable.name}」の留めた所の横に、{pins.Count} か所で留めました。束ねるのは置くときだけで、あとで「{cable.name}」を直しても、ついて来ません。" +
-                "要らない所は、その点を選んで消せます。", MessageType.Info);
+            ShowMessage(L.F("「{0}」の留めた所の横に、{1} か所で留めました。束ねるのは置くときだけで、あとで「{2}」を直しても、ついて来ません。要らない所は、その点を選んで消せます。", cable.name, pins.Count, cable.name), MessageType.Info);
         }
 
         /// <summary>クリックして置いた端のすぐ近くに目印があった。その端をつなぐ先に従わせる</summary>
@@ -541,7 +539,7 @@ namespace TokageWorks
             if ((isStart ? startTerminal : endTerminal) != terminal) return;
             if (modeBefore == CableSceneHandles.Mode.PlaceEnd && endTerminal == null) handles.SetMode(modeBefore);
             // 形を作り直したときの知らせ（長さの注意など）が出ていれば、その前に足す
-            string note = $"{(isStart ? "始点" : "終点")}を「{terminal.name}」につなぎました。機材を動かしても、最初の画面で合わせ直せます（つながないときは「外す」）。";
+            string note = L.F("{0}を「{1}」につなぎました。機材を動かしても、最初の画面で合わせ直せます（つながないときは「外す」）。", (isStart ? L.T("始点") : L.T("終点")), terminal.name);
             bool hasMessage = !string.IsNullOrEmpty(message);
             ShowMessage(hasMessage ? note + "\n" + message : note, hasMessage && messageType == MessageType.Warning ? MessageType.Warning : MessageType.Info);
         }
@@ -553,9 +551,8 @@ namespace TokageWorks
         private void OnTerminalMissed(bool isStart)
         {
             if ((isStart ? startTerminal : endTerminal) != null) return;
-            string end = isStart ? "始点" : "終点";
-            string note = $"{end}は、差し込み口（Scene\u00A0ビューの水色の丸）から外れた所に置いたので、つないでいません。機材を動かすと、この端は離れます。" +
-                          $"つなぐときは、「{end}」の枠の「置き直す」を押して、丸の中をクリックします。";
+            string end = isStart ? L.T("始点") : L.T("終点");
+            string note = L.F("{0}は、差し込み口（Scene\u00A0ビューの水色の丸）から外れた所に置いたので、つないでいません。機材を動かすと、この端は離れます。つなぐときは、「{1}」の枠の「置き直す」を押して、丸の中をクリックします。", end, end);
             bool hasMessage = !string.IsNullOrEmpty(message);
             ShowMessage(hasMessage ? note + "\n" + message : note, MessageType.Info);
         }
@@ -637,10 +634,9 @@ namespace TokageWorks
         {
             if (target == null) return;
             string name = CablePenetrationCheck.DisplayName(target.transform);
-            string why = CableProxyCollider.WhyNotSolid(target, working.settings.collisionMask) ?? "Collider がありません";
-            string where = placedOn != null ? $"クリックした所ではなく、奥の{placedOn}に置きました。" : "ここには留められません。";
-            string note = $"「{name}」には、ケーブルが当たる {why}。{where}" +
-                          "このお知らせの上のボタンでケーブル用の Collider を付けると、この上に置けて、ケーブルも乗ります（アップロードしたワールドには入りません）。";
+            string why = CableProxyCollider.WhyNotSolid(target, working.settings.collisionMask) ?? L.T("Collider がありません");
+            string where = placedOn != null ? L.F("クリックした所ではなく、奥の{0}に置きました。", placedOn) : L.T("ここには留められません。");
+            string note = L.F("「{0}」には、ケーブルが当たる {1}。{2}このお知らせの上のボタンでケーブル用の Collider を付けると、この上に置けて、ケーブルも乗ります（アップロードしたワールドには入りません）。", name, why, where);
             ShowMessage(note, MessageType.Warning);
             colliderOffers.Add(target);
             if (!uncollided.Contains(target)) uncollided.Add(target);
@@ -650,8 +646,8 @@ namespace TokageWorks
         /// <summary>知らせに出す名前（2 つ以上なら「○○」など N 個）</summary>
         private static string OfferNames(List<GameObject> targets)
         {
-            string first = "「" + CablePenetrationCheck.DisplayName(targets[0].transform) + "」";
-            return targets.Count > 1 ? $"{first}など {targets.Count} 個" : first;
+            string first = L.F("「{0}」", CablePenetrationCheck.DisplayName(targets[0].transform));
+            return targets.Count > 1 ? L.F("{0}など {1} 個", first, targets.Count) : first;
         }
 
         /// <summary>colliderOffers の物に、ケーブル用の Collider を付ける</summary>
@@ -671,15 +667,14 @@ namespace TokageWorks
             }
             if (added == 0)
             {
-                ShowMessage($"{names}には、ケーブル用の Collider を付けられませんでした（メッシュがありません）。", MessageType.Warning);
+                ShowMessage(L.F("{0}には、ケーブル用の Collider を付けられませんでした（メッシュがありません）。", names), MessageType.Warning);
                 return;
             }
             // 形ができていたら、付けた Collider に乗るよう作り直す（すり抜けた形のままなじませても、戻らない）
             bool rebuilt = working.HasShape && working.controlPoints.Count >= 2;
             if (rebuilt) RefreshShape();
-            string next = rebuilt ? "形を作り直しました。「重力でなじませる」を押してください。" : "もう一度クリックして、置き直してください。";
-            ShowMessage($"{names}にケーブル用の Collider を付けました（子の「{CableProxyCollider.NAME}」。アップロードしたワールドには入りません）。{next}" +
-                        "外すときは、「Ports and Custom Connectors」のウィンドウの「ケーブル用の Collider」を使います。", MessageType.Info);
+            string next = rebuilt ? L.T("形を作り直しました。「重力でなじませる」を押してください。") : L.T("もう一度クリックして、置き直してください。");
+            ShowMessage(L.F("{0}にケーブル用の Collider を付けました（子の「{1}」。アップロードしたワールドには入りません）。{2}外すときは、「Ports and Custom Connectors」のウィンドウの「ケーブル用の Collider」を使います。", names, CableProxyCollider.NAME, next), MessageType.Info);
             SceneView.RepaintAll();
         }
 
@@ -740,7 +735,7 @@ namespace TokageWorks
         /// <summary>「キャンセル」。変えたものがあれば、捨ててよいか確かめる</summary>
         private void Cancel()
         {
-            if (changed && !EditorUtility.DisplayDialog("キャンセル", "変更を保存していません。保存せずに最初の画面へ戻りますか？", "保存せずに戻る", "編集を続ける")) return;
+            if (changed && !EditorUtility.DisplayDialog(L.T("キャンセル"), L.T("変更を保存していません。保存せずに最初の画面へ戻りますか？"), L.T("保存せずに戻る"), L.T("編集を続ける"))) return;
             ShowMessage(null, MessageType.None);
             ExitToIdle();
         }
@@ -767,8 +762,8 @@ namespace TokageWorks
             Generate(false);
             CableSettings s = working.settings;
             string note = s.HasConnector
-                ? $"始点と終点を入れ替えました。始点：{s.ConnectorDisplayName(true)}、終点：{s.ConnectorDisplayName(false)}。"
-                : "始点と終点を入れ替えました。";
+                ? L.F("始点と終点を入れ替えました。始点：{0}、終点：{1}。", s.ConnectorDisplayName(true), s.ConnectorDisplayName(false))
+                : L.T("始点と終点を入れ替えました。");
             bool hasMessage = !string.IsNullOrEmpty(message);
             ShowMessage(hasMessage ? note + "\n" + message : note, hasMessage && messageType == MessageType.Warning ? MessageType.Warning : MessageType.Info);
             Repaint();
@@ -837,7 +832,7 @@ namespace TokageWorks
             changed = false;
             if (holdStart || holdEnd)
             {
-                ShowMessage("端がつなぐ先と離れています。「2 両端と経路」で、どちらを寄せるか選んでください。", MessageType.Warning);
+                ShowMessage(L.T("端がつなぐ先と離れています。「2 両端と経路」で、どちらを寄せるか選んでください。"), MessageType.Warning);
             }
             else
             {
@@ -877,7 +872,7 @@ namespace TokageWorks
             runner.Stop();
             // なじませた形が、設定の変更で作り直される。黙って戻すと、なじませ直すことに気づかない。
             // 1 回の変更で続けて作り直されることがあるので、知らせはなじませ直すか形を戻すまで残す
-            if (shapeSettled) SetStatus(SHAPE_RESET_NOTICE, true);
+            if (shapeSettled) SetStatus(L.T(SHAPE_RESET_NOTICE), true);
             else if (!statusIsResetNotice || statusPassed != null) SetStatus(null);
             shapeSettled = false;
             if (recordUndo) Undo.RecordObject(working, "Generate Cable");
@@ -899,7 +894,7 @@ namespace TokageWorks
             CablePipeline.Generate(working, out warning, out isNote);
             if (lengthened)
             {
-                string note = $"全長を {lengthBefore:0.00} m から {working.settings.cableLength:0.00} m に延ばしました（つなぐ先の向きに出すため）。";
+                string note = L.F("全長を {0:0.00} m から {1:0.00} m に延ばしました（つなぐ先の向きに出すため）。", lengthBefore, working.settings.cableLength);
                 ShowMessage(string.IsNullOrEmpty(warning) ? note : note + "\n" + warning, string.IsNullOrEmpty(warning) || isNote ? MessageType.Info : MessageType.Warning);
             }
             else
@@ -950,7 +945,7 @@ namespace TokageWorks
                 uncollided.RemoveAll(go => go == null || CableProxyCollider.WhyNotSolid(go, s.collisionMask) == null);
                 if (hits.Count == 0 && uncollided.Count > 0)
                 {
-                    statusUnchecked = $"（Collider の無い「{CablePenetrationCheck.DisplayName(uncollided[0].transform)}」{(uncollided.Count > 1 ? "など" : "")}は調べていません）";
+                    statusUnchecked = L.F("（Collider の無い「{0}」{1}は調べていません）", CablePenetrationCheck.DisplayName(uncollided[0].transform), (uncollided.Count > 1 ? L.T("など") : ""));
                 }
             }
             // Collider の無い机や機材を、ケーブルがすり抜けていないか（突き抜けの判定は Collider しか見ない）
@@ -961,14 +956,12 @@ namespace TokageWorks
                 passed = CableProxyCollider.PassedThrough(working.positions, s, CableShapeInitializer.EndClearance(s, true) + 0.05f, CableShapeInitializer.EndClearance(s, false) + 0.05f);
                 if (passed.Count > 0)
                 {
-                    text = (settled ? $"ケーブルが、Collider の無い{OfferNames(passed)}をすり抜けています。" : $"いまの形は、Collider の無い{OfferNames(passed)}を通り抜けています。このままなじませても、すり抜けます。") +
-                           "ケーブルが乗るのは、Collider のある物だけです。" +
-                           "このお知らせの上のボタンでケーブル用の Collider を付けると、その上に乗ります（アップロードしたワールドには入りません）。";
+                    text = L.F("{0}ケーブルが乗るのは、Collider のある物だけです。このお知らせの上のボタンでケーブル用の Collider を付けると、その上に乗ります（アップロードしたワールドには入りません）。", (settled ? L.F("ケーブルが、Collider の無い{0}をすり抜けています。", OfferNames(passed)) : L.F("いまの形は、Collider の無い{0}を通り抜けています。このままなじませても、すり抜けます。", OfferNames(passed))));
                     if (!string.IsNullOrEmpty(simulationStatus))
                     {
                         // すり抜けているので、「突き抜けている所はありません」とは言わない
                         if (statusPenetration == PenetrationNote.Clear) statusPenetration = PenetrationNote.None;
-                        statusPassed += $"。ただし、Collider の無い{OfferNames(passed)}をすり抜けています";
+                        statusPassed += L.F("。ただし、Collider の無い{0}をすり抜けています", OfferNames(passed));
                     }
                 }
             }
@@ -1014,7 +1007,7 @@ namespace TokageWorks
             CableSimulationSolver solver = runner.Solver;
             if (solver == null || working == null || !working.HasShape) return;
             if (working.positions.Length == solver.Count) System.Array.Copy(solver.Pos, working.positions, solver.Count);
-            SetStatus($"なじませています…（{solver.StepCount} / {solver.MaxSteps}）");
+            SetStatus(L.F("なじませています…（{0} / {1}）", solver.StepCount, solver.MaxSteps));
             UpdatePreview();
             Repaint();
         }
@@ -1025,8 +1018,8 @@ namespace TokageWorks
             if (solver != null)
             {
                 // 回数の上限まで回って終わったときは「終わりました」（「止めました」だと、自分で止めたのか分からない人がいた）
-                SetStatus(solver.Converged ? "落ち着きました"
-                    : solver.StepCount >= solver.MaxSteps ? "終わりました（計算の上限まで回しました。形はこのまま使えます）" : "止めました");
+                SetStatus(solver.Converged ? L.T("落ち着きました")
+                    : solver.StepCount >= solver.MaxSteps ? L.T("終わりました（計算の上限まで回しました。形はこのまま使えます）") : L.T("止めました"));
             }
             shapeSettled = true;
             CheckPenetration(true);
@@ -1054,11 +1047,10 @@ namespace TokageWorks
         private bool ConfirmPenetrationBeforeBake()
         {
             if (handles.penetrations.Count == 0) return true;
-            string what = handles.penetrationNames.Count > 0 && !string.IsNullOrEmpty(handles.penetrationNames[0]) ? "「" + handles.penetrationNames[0] + "」" : "物";
-            return EditorUtility.DisplayDialog("突き抜けたまま保存しますか",
-                $"ケーブルが{what}を突き抜けています（{handles.penetrations.Count} か所。Scene ビューの赤い印）。\n" +
-                "直すときは「やめる」を押し、赤い印の外側に中間点を足して、「重力でなじませる」を押します。",
-                "このまま保存する", "やめる");
+            string what = handles.penetrationNames.Count > 0 && !string.IsNullOrEmpty(handles.penetrationNames[0]) ? L.F("「{0}」", handles.penetrationNames[0]) : L.T("物");
+            return EditorUtility.DisplayDialog(L.T("突き抜けたまま保存しますか"),
+                L.F("ケーブルが{0}を突き抜けています（{1} か所。Scene ビューの赤い印）。\n直すときは「やめる」を押し、赤い印の外側に中間点を足して、「重力でなじませる」を押します。", what, handles.penetrations.Count),
+                L.T("このまま保存する"), L.T("やめる"));
         }
 
         private void BakeNew()
@@ -1071,27 +1063,27 @@ namespace TokageWorks
             GameObject go = CableAssetBaker.BakeNew(working, bakeFolder, bakeName, out asset);
             if (go == null)
             {
-                ShowMessage("保存できませんでした。保存先フォルダ（Assets 以下）を確かめてください。", MessageType.Error);
+                ShowMessage(L.T("保存できませんでした。保存先フォルダ（Assets 以下）を確かめてください。"), MessageType.Error);
                 return;
             }
             ExitToIdle();
             // 保存したケーブルは選ばない（選択の橙色の縁で、留め具や仕上がりが見えなくなる）。Hierarchy で場所だけ示す
             EditorGUIUtility.PingObject(go);
-            ShowMessage($"「{go.name}」を保存しました（メッシュのアセットと、シーンのオブジェクト）。シーンのファイルは、いつもどおり Ctrl + S で保存してください。", MessageType.Info);
+            ShowMessage(L.F("「{0}」を保存しました（メッシュのアセットと、シーンのオブジェクト）。シーンのファイルは、いつもどおり Ctrl + S で保存してください。", go.name), MessageType.Info);
         }
 
         private void BakeUpdate()
         {
             if (!CheckEndsBeforeBake()) return;
             if (!ConfirmPenetrationBeforeBake()) return;
-            if (!EditorUtility.DisplayDialog("上書き保存", $"「{editingAsset.name}」を上書きします。", "上書きする", "やめる"))
+            if (!EditorUtility.DisplayDialog(L.T("上書き保存"), L.F("「{0}」を上書きします。", editingAsset.name), L.T("上書きする"), L.T("やめる")))
             {
                 return;
             }
             RestoreEditingObject();
             PrepareRecord();
             // 上書きはすぐディスクに保存するので、先にファイルを控える
-            CableBackup.Begin("上書き保存: " + editingAsset.name);
+            CableBackup.Begin(L.F("上書き保存: {0}", editingAsset.name));
             CableBackup.Add(editingAsset);
             GameObject saved = editingObject;
             int penetrationsAtSave = handles.penetrations.Count;
@@ -1099,13 +1091,13 @@ namespace TokageWorks
             {
                 string savedName = editingAsset.name;
                 ExitToIdle();
-                ShowMessage($"「{savedName}」を上書き保存しました。", MessageType.Info);
+                ShowMessage(L.F("「{0}」を上書き保存しました。", savedName), MessageType.Info);
                 if (saved != null) EditorGUIUtility.PingObject(saved);
                 if (saved != null && penetrationsAtSave == 0) penetratingCables.Remove(saved);
             }
             else
             {
-                ShowMessage("保存できませんでした。", MessageType.Error);
+                ShowMessage(L.T("保存できませんでした。"), MessageType.Error);
             }
         }
 

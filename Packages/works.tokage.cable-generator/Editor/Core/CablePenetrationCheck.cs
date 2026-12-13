@@ -22,7 +22,7 @@ namespace TokageWorks
         internal static string DisplayName(Transform transform)
         {
             if (transform == null) return "";
-            return transform.parent != null ? transform.parent.name + " の " + transform.name : transform.name;
+            return transform.parent != null ? L.F("{0} の {1}", transform.parent.name, transform.name) : transform.name;
         }
 
         // 調べる点の数の上限（長いケーブルでも重くならないように）
@@ -210,11 +210,11 @@ namespace TokageWorks
             {
                 if (!names.Contains(hit.objectName)) names.Add(hit.objectName);
             }
-            string what = names.Count == 1 ? $"「{names[0]}」" : $"「{names[0]}」など";
-            string head = $"ケーブルが{what}を突き抜けています（{hits.Count} か所。Scene ビューの赤い印の所で、物の名前も出ています）。";
-            if (!settled) return head + "まず「重力でなじませる」を押してください。抜けないときは、赤い印の外側に中間点を足します。";
+            string what = names.Count == 1 ? L.F("「{0}」", names[0]) : L.F("「{0}」など", names[0]);
+            string head = L.F("ケーブルが{0}を突き抜けています（{1} か所。Scene ビューの赤い印の所で、物の名前も出ています）。", what, hits.Count);
+            if (!settled) return L.F("{0}まず「重力でなじませる」を押してください。抜けないときは、赤い印の外側に中間点を足します。", head);
             // 1 文にする。手順が長いと読まれない。固定は要らないことが多いので書かない（要るときはマニュアル）。ボタンはウィンドウが下に出す
-            return head + "赤い印の外側（突き抜けている物の外。手前や上）に中間点を足すと、よけて通ります。";
+            return L.F("{0}赤い印の外側（突き抜けている物の外。手前や上）に中間点を足すと、よけて通ります。", head);
         }
     }
 }

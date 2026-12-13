@@ -43,15 +43,15 @@ namespace TokageWorks
         public override void OnInspectorGUI()
         {
             serializedObject.Update();
-            Field("displayName", "名前");
-            Field("mesh", "メッシュ");
-            Field("materials", "マテリアル");
-            Field("meshScale", "メッシュの大きさの倍率");
-            Field("forwardAxis", "機材へ向かう向き");
-            Field("upAxis", "上になる向き");
-            Field("cableEntry", "ケーブルが入る位置");
-            Field("seatLength", "差し込みの長さ (mm)");
-            Field("maxCableDiameter", "通せるケーブルの太さ (mm)");
+            Field("displayName", L.T("名前"));
+            Field("mesh", L.T("メッシュ"));
+            Field("materials", L.T("マテリアル"));
+            Field("meshScale", L.T("メッシュの大きさの倍率"));
+            Field("forwardAxis", L.T("機材へ向かう向き"));
+            Field("upAxis", L.T("上になる向き"));
+            Field("cableEntry", L.T("ケーブルが入る位置"));
+            Field("seatLength", L.T("差し込みの長さ (mm)"));
+            Field("maxCableDiameter", L.T("通せるケーブルの太さ (mm)"));
             serializedObject.ApplyModifiedProperties();
             var definition = (CableConnectorDefinition)target;
 
@@ -60,65 +60,65 @@ namespace TokageWorks
             if (!definition.IsUsable) return;
 
             EditorGUILayout.Space();
-            EditorGUILayout.LabelField("プレビュー", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField(L.T("プレビュー"), EditorStyles.boldLabel);
             Rect rect = GUILayoutUtility.GetRect(200f, PREVIEW_HEIGHT, GUILayout.ExpandWidth(true));
             HandleDrag(rect);
             if (Event.current.type == EventType.Repaint) GUI.DrawTexture(rect, RenderPreview(rect, definition), ScaleMode.StretchToFill, false);
-            EditorGUILayout.LabelField("灰色の棒：ケーブル　　青い板：機材の面（ここより先は機材の中）　　緑の棒：上", EditorStyles.wordWrappedMiniLabel);
-            EditorGUILayout.LabelField("ドラッグで回せます。ケーブルが端子の入口に入り、青い板が機材に当たる位置に来るように数値を合わせます。", EditorStyles.wordWrappedMiniLabel);
+            EditorGUILayout.LabelField(L.T("灰色の棒：ケーブル　　青い板：機材の面（ここより先は機材の中）　　緑の棒：上"), EditorStyles.wordWrappedMiniLabel);
+            EditorGUILayout.LabelField(L.T("ドラッグで回せます。ケーブルが端子の入口に入り、青い板が機材に当たる位置に来るように数値を合わせます。"), EditorStyles.wordWrappedMiniLabel);
         }
 
         private void Field(string path, string label)
         {
             SerializedProperty property = serializedObject.FindProperty(path);
-            if (property != null) EditorGUILayout.PropertyField(property, new GUIContent(label, property.tooltip), true);
+            if (property != null) EditorGUILayout.PropertyField(property, new GUIContent(label, L.T(property.tooltip)), true);
         }
 
         private static void DrawNotes(CableConnectorDefinition definition)
         {
             if (definition.mesh == null)
             {
-                EditorGUILayout.HelpBox("メッシュを入れてください。入れるまで、この端子は付きません。", MessageType.Info);
+                EditorGUILayout.HelpBox(L.T("メッシュを入れてください。入れるまで、この端子は付きません。"), MessageType.Info);
                 return;
             }
             if (!definition.IsUsable)
             {
-                EditorGUILayout.HelpBox("このメッシュには頂点がありません。", MessageType.Warning);
+                EditorGUILayout.HelpBox(L.T("このメッシュには頂点がありません。"), MessageType.Warning);
                 return;
             }
             Mesh mesh = definition.mesh;
             int materialCount = definition.materials != null ? definition.materials.Length : 0;
             if (materialCount < mesh.subMeshCount)
             {
-                EditorGUILayout.HelpBox($"メッシュのサブメッシュは {mesh.subMeshCount} つ、マテリアルは {materialCount} つです。足りない所は、同梱の端子のマテリアルになります。", MessageType.Info);
+                EditorGUILayout.HelpBox(L.F("メッシュのサブメッシュは {0} つ、マテリアルは {1} つです。足りない所は、同梱の端子のマテリアルになります。", mesh.subMeshCount, materialCount), MessageType.Info);
             }
             else if (materialCount > mesh.subMeshCount)
             {
-                EditorGUILayout.HelpBox($"メッシュのサブメッシュは {mesh.subMeshCount} つ、マテリアルは {materialCount} つです。余ったマテリアルは使いません。", MessageType.Info);
+                EditorGUILayout.HelpBox(L.F("メッシュのサブメッシュは {0} つ、マテリアルは {1} つです。余ったマテリアルは使いません。", mesh.subMeshCount, materialCount), MessageType.Info);
             }
             for (int i = 0; i < mesh.subMeshCount; i++)
             {
                 if (mesh.GetTopology(i) != MeshTopology.Triangles)
                 {
-                    EditorGUILayout.HelpBox($"サブメッシュ {i} は三角形ではないので、合成されません。", MessageType.Warning);
+                    EditorGUILayout.HelpBox(L.F("サブメッシュ {0} は三角形ではないので、合成されません。", i), MessageType.Warning);
                 }
             }
             if (definition.AxesConflict)
             {
-                EditorGUILayout.HelpBox("「機材へ向かう向き」と「上になる向き」に同じ軸が選ばれています。上になる向きを別の軸にしてください（今は、仮の向きで表示しています）。", MessageType.Warning);
+                EditorGUILayout.HelpBox(L.T("「機材へ向かう向き」と「上になる向き」に同じ軸が選ばれています。上になる向きを別の軸にしてください（今は、仮の向きで表示しています）。"), MessageType.Warning);
             }
             if (definition.seatLength <= 0f)
             {
-                EditorGUILayout.HelpBox("差し込みの長さが 0 です。ケーブルの端点に、端子の入口が来ます。", MessageType.Info);
+                EditorGUILayout.HelpBox(L.T("差し込みの長さが 0 です。ケーブルの端点に、端子の入口が来ます。"), MessageType.Info);
             }
 
             // 大きさ。モデルの単位が合っていないと、ここで桁の違いに気づける
             Bounds bounds = LocalBounds(definition);
             Vector3 mm = bounds.size * 1000f;
-            EditorGUILayout.LabelField("この設定での大きさ", $"幅 {mm.x:0.#} × 高さ {mm.y:0.#} × 長さ {mm.z:0.#} mm");
+            EditorGUILayout.LabelField(L.T("この設定での大きさ"), L.F("幅 {0:0.#} × 高さ {1:0.#} × 長さ {2:0.#} mm", mm.x, mm.y, mm.z));
             if (mm.z > 500f || mm.z < 2f)
             {
-                EditorGUILayout.HelpBox("端子にしては大きさが極端です。「メッシュの大きさの倍率」を確かめてください（cm で作ったモデルなら 0.01）。", MessageType.Warning);
+                EditorGUILayout.HelpBox(L.T("端子にしては大きさが極端です。「メッシュの大きさの倍率」を確かめてください（cm で作ったモデルなら 0.01）。"), MessageType.Warning);
             }
         }
 

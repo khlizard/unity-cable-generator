@@ -101,7 +101,7 @@ namespace TokageWorks
             float total = CableMath.PolylineLength(source);
             if (source.Count < 2 || total < MIN_SHARED_LENGTH)
             {
-                error = "沿わせるケーブルが短すぎます。";
+                error = L.T("沿わせるケーブルが短すぎます。");
                 return false;
             }
             int n = Mathf.Max(2, Mathf.CeilToInt(total / SAMPLE_SPACING) + 1);
@@ -121,7 +121,7 @@ namespace TokageWorks
             int b = iE - Mathf.CeilToInt(EndMargin(end, line[iE]) / step);
             if ((b - a) * step < MIN_SHARED_LENGTH)
             {
-                error = "沿わせられる所がありません。始点と終点を、沿わせるケーブルの離れた 2 か所の近くに置いてください。";
+                error = L.T("沿わせられる所がありません。始点と終点を、沿わせるケーブルの離れた 2 か所の近くに置いてください。");
                 return false;
             }
 
@@ -168,7 +168,7 @@ namespace TokageWorks
             }
             if (points.Count < 2 || CableMath.PolylineLength(points) < MIN_SHARED_LENGTH)
             {
-                error = "沿わせられる所がありません。曲がりがきつすぎます。";
+                error = L.T("沿わせられる所がありません。曲がりがきつすぎます。");
                 return false;
             }
             path = points.ToArray();

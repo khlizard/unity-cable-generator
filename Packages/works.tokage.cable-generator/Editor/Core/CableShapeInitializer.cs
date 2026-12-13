@@ -300,13 +300,13 @@ namespace TokageWorks
             error = null;
             if (controlPoints == null || controlPoints.Count < 2)
             {
-                error = "始点と終点を指定してください。";
+                error = L.T("始点と終点を指定してください。");
                 return false;
             }
             float required = RequiredLength(controlPoints, settings);
             if (settings.cableLength < required - 1e-4f)
             {
-                error = $"ケーブルが短すぎます。固定点を結ぶには {required:0.00} m 以上が必要です（今は {settings.cableLength:0.00} m）。";
+                error = L.F("ケーブルが短すぎます。固定点を結ぶには {0:0.00} m 以上が必要です（今は {1:0.00} m）。", required, settings.cableLength);
                 return false;
             }
             return true;
@@ -372,22 +372,21 @@ namespace TokageWorks
             if (actual > settings.cableLength * 1.05f)
             {
                 // 長すぎるぶんは、なじませると粒子の間隔が詰まって全長に合う
-                result.warning = $"初期形状 ({actual:0.00} m) は全長 ({settings.cableLength:0.00} m) より長めです。「重力でなじませる」を押すと全長に合います。";
+                result.warning = L.F("初期形状 ({0:0.00} m) は全長 ({1:0.00} m) より長めです。「重力でなじませる」を押すと全長に合います。", actual, settings.cableLength);
                 result.warningIsNote = true;
             }
             else if (actual < settings.cableLength * 0.95f)
             {
-                result.warning = $"初期形状 ({actual:0.00} m) が全長 ({settings.cableLength:0.00} m) より短めです。「重力でなじませる」を押すと伸びます。" +
-                                 "足りないままなら「たるみ」を減らすか、詳細の「3 置き方」で「広がる範囲」を広げてください。";
+                result.warning = L.F("初期形状 ({0:0.00} m) が全長 ({1:0.00} m) より短めです。「重力でなじませる」を押すと伸びます。足りないままなら「たるみ」を減らすか、詳細の「3 置き方」で「広がる範囲」を広げてください。", actual, settings.cableLength);
             }
             else if (settings.cableLength < result.requiredLength * 1.02f && !CableFasten.Any(controlPoints))
             {
                 // 留める点があるケーブルは、張るのがねらいどおりなので知らせない
-                result.warning = "余長がほとんどありません。ケーブルはほぼ張った状態になります。";
+                result.warning = L.T("余長がほとんどありません。ケーブルはほぼ張った状態になります。");
             }
             else if (directionShortage > 0f)
             {
-                result.warning = $"余長が足りないので、端点の向き指定を使っていません（端子は根元のケーブルの向きに付きます）。全長をあと {directionShortage + 0.01f:0.00} m 以上長くしてください。";
+                result.warning = L.F("余長が足りないので、端点の向き指定を使っていません（端子は根元のケーブルの向きに付きます）。全長をあと {0:0.00} m 以上長くしてください。", directionShortage + 0.01f);
             }
             return result;
         }

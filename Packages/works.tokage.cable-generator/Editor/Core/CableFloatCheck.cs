@@ -80,7 +80,7 @@ namespace TokageWorks
             if (spans == null || spans.Count == 0) return null;
             Span worst = spans[0];
             foreach (Span span in spans) if (span.gap > worst.gap) worst = span;
-            return $"留めた点の間で、ケーブルが面から {worst.gap * 100f:0} cm 浮いています（Scene ビューの橙の印の所）。間の面にも留めると沿います。";
+            return L.F("留めた点の間で、ケーブルが面から {0:0} cm 浮いています（Scene ビューの橙の印の所）。間の面にも留めると沿います。", worst.gap * 100f);
         }
 
         /// <summary>start より後ろで、target にいちばん近い点の番号</summary>
