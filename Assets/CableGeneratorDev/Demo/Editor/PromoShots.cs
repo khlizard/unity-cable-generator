@@ -607,6 +607,9 @@ namespace TokageWorks
                 c.settings.meanderStrength = 0f;
                 Build(c, "Color" + i);
             }
+            Light(new Vector3(-2.0f, 2.2f, 2.6f), new Vector3(0f, 0f, 0.8f), 5.0f);
+            // Booth のスライドのパネルの形に合わせた写真（両端の端子の先まで入れる）。7 色だけを写すので、ほかを置く前に撮る
+            if (shoot) Shot("promo_colors_panel.png", 1968, 796, new Vector3(-0.50f, 0.42f, 2.05f), new Vector3(-0.50f, 0.0f, 0.95f), 21f);
             CableData coil = New("ヘッドホンのカールコード", CableColor.Black, new Vector3(0.04f, 0.006f, 0.5f), new Vector3(0.08f, 0.006f, 1.2f), 41, 0.2f);
             Direction(coil, false, new Vector3(0f, 0f, -1f));
             Build(coil, "Coil");
@@ -621,11 +624,12 @@ namespace TokageWorks
             Direction(dc, false, new Vector3(0f, 0f, -1f));
             Build(dc, "DcL");
 
-            Light(new Vector3(-2.0f, 2.2f, 2.6f), new Vector3(0f, 0f, 0.8f), 5.0f);
             if (!shoot) return;
             Shot("promo_variety_wide.png", 1920, 1080, new Vector3(-0.05f, 0.62f, 2.0f), new Vector3(-0.05f, 0.0f, 0.88f), 44f);
             Shot("promo_variety_square.png", 1080, 1080, new Vector3(0.40f, 0.5f, 1.85f), new Vector3(0.40f, 0.0f, 0.95f), 38f);
             Shot("promo_colors_square.png", 1080, 1080, new Vector3(-0.50f, 0.5f, 1.85f), new Vector3(-0.50f, 0.0f, 0.95f), 38f);
+            Shot("promo_curl_panel.png", 964, 796, new Vector3(0.15f, 0.55f, 1.95f), new Vector3(0.15f, 0.0f, 1.05f), 27f);
+            Shot("promo_av_panel.png", 964, 796, new Vector3(0.63f, 0.55f, 1.95f), new Vector3(0.63f, 0.0f, 1.05f), 27f);
         }
 
         // ---------- 部品 ----------
