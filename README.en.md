@@ -31,6 +31,8 @@ Use any one of these. Each of them installs the tool to `Packages/works.tokage.c
 | unitypackage | Download the `.unitypackage` from [Releases](https://github.com/tokage-works/unity-cable-generator/releases) and drag it into the Unity window |
 | Unity Package Manager | Enter `https://github.com/tokage-works/unity-cable-generator.git?path=/Packages/works.tokage.cable-generator` in "Add package from git URL" |
 
+On 2026-12-13 the repository and the VCC listing moved from khlizard to tokage-works. The previous URLs (such as `https://khlizard.github.io/vpm/index.json`) still work.
+
 ## Usage
 
 1. Open `Tools > TokageWorks > Cable Generator` from the Unity menu

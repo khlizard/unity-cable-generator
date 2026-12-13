@@ -29,6 +29,8 @@ VRC Light Volumes や Mochie のシェーダーが入っていれば、それら
 | unitypackage | [Releases](https://github.com/tokage-works/unity-cable-generator/releases) から `.unitypackage` を取り、Unity のウィンドウにドラッグする |
 | Unity の Package Manager | 「Add package from git URL」に `https://github.com/tokage-works/unity-cable-generator.git?path=/Packages/works.tokage.cable-generator` を入れる |
 
+2026年12月13日に、リポジトリと VCC の一覧を khlizard から tokage-works へ移しました。前の URL（`https://khlizard.github.io/vpm/index.json` など）もそのまま使えます。
+
 ## 使い方
 
 1. Unity のメニューから `Tools > TokageWorks > Cable Generator` を開く
