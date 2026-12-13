@@ -32,7 +32,6 @@ namespace TokageWorks
                 Variety();
                 Desk();
                 Styles();
-                TwoClicks();
             }
             finally
             {
@@ -636,7 +635,7 @@ namespace TokageWorks
             outDir = System.Environment.GetEnvironmentVariable("PROMO_SHOT_DIR");
             if (string.IsNullOrEmpty(outDir)) { Debug.LogError("PROMO PROMO_SHOT_DIR が決まっていません"); return; }
             Directory.CreateDirectory(outDir);
-            try { Styles(); TwoClicks(); }
+            try { Styles(); }
             finally
             {
                 foreach (Object o in temp) if (o != null) Object.DestroyImmediate(o);
@@ -676,36 +675,6 @@ namespace TokageWorks
             Quaternion rot = Quaternion.Euler(30f, 184f, 0f);
             Vector3 pivot = new Vector3(0.12f, 0.34f, 0.50f);
             Shot("promo_styles.png", 1968, 1632, pivot - rot * Vector3.forward * 2.24f, pivot, 50f);
-        }
-
-        /// <summary>
-        /// Booth の「両端をクリックするだけ」の 2 コマ：何も無い机の機材と、RCA を 1 本引いたあと。
-        /// 始点・終点の印はスライドを作る側で描くので、画面の中の位置（左下が 0,0、右上が 1,1）を promo_two_clicks.txt に書く
-        /// </summary>
-        private static void TwoClicks()
-        {
-            EditorSceneManager.OpenScene("Assets/CableGeneratorDev/Demo/CableDemo.unity", OpenSceneMode.Single);
-            Physics.SyncTransforms();
-            QualitySettings.shadowDistance = 12f;
-            QualitySettings.shadows = ShadowQuality.All;
-            Vector3 start = new Vector3(0.46f, 0.805f, 0.13f), end = new Vector3(-0.44f, 0.795f, 0.13f), back = new Vector3(0f, 0f, 1f);
-            Quaternion rot = Quaternion.Euler(24f, 198f, 0f);
-            Vector3 pivot = new Vector3(0.02f, 0.80f, 0.05f);
-            Vector3 from = pivot - rot * Vector3.forward * 1.5f;
-            const float FOV = 23f;
-            const int W = 1968, H = 796;
-            Shot("promo_two_clicks_1.png", W, H, from, pivot, FOV);
-            StyleCable("TwoClicks", "RCA ケーブル", start, back, end, back, null, -1f, null, 11);
-            Shot("promo_two_clicks_2.png", W, H, from, pivot, FOV);
-            var camObject = new GameObject("Cam");
-            var cam = camObject.AddComponent<Camera>();
-            cam.transform.position = from;
-            cam.transform.LookAt(pivot);
-            cam.fieldOfView = FOV;
-            cam.aspect = (float)W / H;
-            Vector3 a = cam.WorldToViewportPoint(start), b = cam.WorldToViewportPoint(end);
-            File.WriteAllText(Path.Combine(outDir, "promo_two_clicks.txt"), string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0} {1} {2} {3}", a.x, a.y, b.x, b.y));
-            Object.DestroyImmediate(camObject);
         }
 
         private static void StyleCable(string name, string preset, Vector3 start, Vector3 startDir, Vector3 end, Vector3 endDir, Vector3[] pinned, float slack, string style, int seed, bool settle = true)
