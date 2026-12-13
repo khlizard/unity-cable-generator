@@ -17,6 +17,9 @@ namespace TokageWorks
 
         private struct Tag
         {
+            // 英数字の名前。言語が変わっても同じで、[ ] の中にこれを書いても合う
+            public string id;
+            // [ ] の中に書く名前（日本語）。シーンのオブジェクトの名前と、ケーブルの記録に入るので、変えない
             public string text;
             public CableConnectorType[] types;
             // 「合う端子」のメニューでの分類（プリセットの分類と同じ言葉）
@@ -27,29 +30,29 @@ namespace TokageWorks
         // 平行 2P と接地 2P、まっすぐと L字は、同じ差し込み口に挿せるので 1 つにまとめる
         private static readonly Tag[] TAGS =
         {
-            new Tag { text = "RCA", group = "音響", types = new[] { CableConnectorType.Rca } },
-            new Tag { text = "USB-A", group = "映像・PC", types = new[] { CableConnectorType.UsbA } },
-            new Tag { text = "USB-B", group = "映像・PC", types = new[] { CableConnectorType.UsbB } },
-            new Tag { text = "USB-C", group = "映像・PC", types = new[] { CableConnectorType.UsbC } },
-            new Tag { text = "XLR オス", group = "音響", types = new[] { CableConnectorType.XlrMale } },
-            new Tag { text = "XLR メス", group = "音響", types = new[] { CableConnectorType.XlrFemale } },
-            new Tag { text = "フォーン", group = "音響", types = new[] { CableConnectorType.Phone } },
-            new Tag { text = "ミニプラグ", group = "音響", types = new[] { CableConnectorType.MiniPhone, CableConnectorType.MiniPhoneL } },
-            new Tag { text = "電源プラグ", group = "電源", types = new[] { CableConnectorType.AcPlug2P, CableConnectorType.AcPlug2PE } },
-            new Tag { text = "IEC C13", group = "電源", types = new[] { CableConnectorType.IecC13 } },
-            new Tag { text = "IEC C14", group = "電源", types = new[] { CableConnectorType.IecC14 } },
-            new Tag { text = "C 型 30A", group = "電源", types = new[] { CableConnectorType.CType30A } },
-            new Tag { text = "DC プラグ", group = "電源", types = new[] { CableConnectorType.DcPlug, CableConnectorType.DcPlugL } },
-            new Tag { text = "HDMI", group = "映像・PC", types = new[] { CableConnectorType.Hdmi } },
-            new Tag { text = "LAN", group = "映像・PC", types = new[] { CableConnectorType.Rj45 } },
-            new Tag { text = "スピコン", group = "音響", types = new[] { CableConnectorType.Speakon } },
-            new Tag { text = "DMX オス", group = "照明", types = new[] { CableConnectorType.Xlr5Male } },
-            new Tag { text = "DMX メス", group = "照明", types = new[] { CableConnectorType.Xlr5Female } },
-            new Tag { text = "BNC", group = "映像・PC", types = new[] { CableConnectorType.Bnc } },
-            new Tag { text = "VGA", group = "映像・PC", types = new[] { CableConnectorType.Vga } },
-            new Tag { text = "DVI", group = "映像・PC", types = new[] { CableConnectorType.Dvi } },
-            new Tag { text = "D-sub 25", group = "映像・PC", types = new[] { CableConnectorType.DSub25 } },
-            new Tag { text = "セントロニクス", group = "映像・PC", types = new[] { CableConnectorType.Centronics36 } },
+            new Tag { id = "rca", text = "RCA", group = "音響", types = new[] { CableConnectorType.Rca } },
+            new Tag { id = "usb-a", text = "USB-A", group = "映像・PC", types = new[] { CableConnectorType.UsbA } },
+            new Tag { id = "usb-b", text = "USB-B", group = "映像・PC", types = new[] { CableConnectorType.UsbB } },
+            new Tag { id = "usb-c", text = "USB-C", group = "映像・PC", types = new[] { CableConnectorType.UsbC } },
+            new Tag { id = "xlr-male", text = "XLR オス", group = "音響", types = new[] { CableConnectorType.XlrMale } },
+            new Tag { id = "xlr-female", text = "XLR メス", group = "音響", types = new[] { CableConnectorType.XlrFemale } },
+            new Tag { id = "phone", text = "フォーン", group = "音響", types = new[] { CableConnectorType.Phone } },
+            new Tag { id = "mini-plug", text = "ミニプラグ", group = "音響", types = new[] { CableConnectorType.MiniPhone, CableConnectorType.MiniPhoneL } },
+            new Tag { id = "ac-plug", text = "電源プラグ", group = "電源", types = new[] { CableConnectorType.AcPlug2P, CableConnectorType.AcPlug2PE } },
+            new Tag { id = "iec-c13", text = "IEC C13", group = "電源", types = new[] { CableConnectorType.IecC13 } },
+            new Tag { id = "iec-c14", text = "IEC C14", group = "電源", types = new[] { CableConnectorType.IecC14 } },
+            new Tag { id = "c-type-30a", text = "C 型 30A", group = "電源", types = new[] { CableConnectorType.CType30A } },
+            new Tag { id = "dc-plug", text = "DC プラグ", group = "電源", types = new[] { CableConnectorType.DcPlug, CableConnectorType.DcPlugL } },
+            new Tag { id = "hdmi", text = "HDMI", group = "映像・PC", types = new[] { CableConnectorType.Hdmi } },
+            new Tag { id = "lan", text = "LAN", group = "映像・PC", types = new[] { CableConnectorType.Rj45 } },
+            new Tag { id = "speakon", text = "スピコン", group = "音響", types = new[] { CableConnectorType.Speakon } },
+            new Tag { id = "dmx-male", text = "DMX オス", group = "照明", types = new[] { CableConnectorType.Xlr5Male } },
+            new Tag { id = "dmx-female", text = "DMX メス", group = "照明", types = new[] { CableConnectorType.Xlr5Female } },
+            new Tag { id = "bnc", text = "BNC", group = "映像・PC", types = new[] { CableConnectorType.Bnc } },
+            new Tag { id = "vga", text = "VGA", group = "映像・PC", types = new[] { CableConnectorType.Vga } },
+            new Tag { id = "dvi", text = "DVI", group = "映像・PC", types = new[] { CableConnectorType.Dvi } },
+            new Tag { id = "dsub25", text = "D-sub 25", group = "映像・PC", types = new[] { CableConnectorType.DSub25 } },
+            new Tag { id = "centronics", text = "セントロニクス", group = "映像・PC", types = new[] { CableConnectorType.Centronics36 } },
         };
 
         /// <summary>この端子のケーブルを挿す差し込み口の、[ ] の中の名前。端子なしと登録した端子には無い（null）</summary>
@@ -58,6 +61,16 @@ namespace TokageWorks
             foreach (Tag tag in TAGS)
             {
                 if (System.Array.IndexOf(tag.types, type) >= 0) return tag.text;
+            }
+            return null;
+        }
+
+        /// <summary>TagOf の、英数字の名前（"hdmi"、"xlr-male" など）。無ければ null</summary>
+        public static string TagIdOf(CableConnectorType type)
+        {
+            foreach (Tag tag in TAGS)
+            {
+                if (System.Array.IndexOf(tag.types, type) >= 0) return tag.id;
             }
             return null;
         }
@@ -127,7 +140,7 @@ namespace TokageWorks
         /// <summary>[ ] の中の 1 つが、この端子の名前か。短い名前のほか、端子の欄に出る名前と、スクリプトで使う名前（Hdmi など）でも合う</summary>
         private static bool Matches(Tag tag, string text)
         {
-            if (Normalize(tag.text) == text) return true;
+            if (Normalize(tag.text) == text || Normalize(tag.id) == text) return true;
             foreach (CableConnectorType type in tag.types)
             {
                 if (Normalize(type.ToString()) == text) return true;

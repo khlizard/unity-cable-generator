@@ -275,12 +275,12 @@ namespace TokageWorks
                     break;
                 case 6:
                     PrepareRcaCable();
-                    ClickButton("style:無造作");
+                    ClickButton("style:casual");
                     Park(1300, 700);
                     break;
                 case 7:
                     PrepareRcaCable();
-                    ClickButton("style:無造作");
+                    ClickButton("style:casual");
                     Simulate();
                     Park(1300, 760);
                     break;
@@ -358,11 +358,11 @@ namespace TokageWorks
                     break;
                 case 5:
                     // 置き方を順に押し、別の形を 2 回試す
-                    ClickButton("style:無造作");
+                    ClickButton("style:casual");
                     Wait(1.3f);
-                    ClickButton("style:輪にして置く");
+                    ClickButton("style:gathered");
                     Wait(1.3f);
-                    ClickButton("style:きれいめ");
+                    ClickButton("style:neat");
                     Wait(1.3f);
                     ClickButton("randomize");
                     Wait(1.0f);
@@ -520,8 +520,8 @@ namespace TokageWorks
             tempo = 0.5f;
             var none = new Vector3[0];
             // 机の上：RCA を 2 本
-            MakeCable("RCA ケーブル", new Vector3(0.46f, 0.805f, 0.13f), new Vector3(-0.44f, 0.795f, 0.13f), none, -1f, "きれいめ", 0);
-            MakeCable("RCA ケーブル", new Vector3(0.43f, 0.805f, 0.13f), new Vector3(-0.41f, 0.795f, 0.13f), none, -1f, "無造作", 1);
+            MakeCable("RCA ケーブル", new Vector3(0.46f, 0.805f, 0.13f), new Vector3(-0.44f, 0.795f, 0.13f), none, -1f, "neat", 0);
+            MakeCable("RCA ケーブル", new Vector3(0.43f, 0.805f, 0.13f), new Vector3(-0.41f, 0.795f, 0.13f), none, -1f, "casual", 1);
             // 電源 2 本（床の電源タップ → 机の上の機材）
             MakeCable("機材の電源ケーブル", new Vector3(0.34f, 0.04f, 0.95f), new Vector3(-0.26f, 0.785f, 0.13f), none, -1f, null, 0);
             MakeCable("機材の電源ケーブル", new Vector3(0.41f, 0.04f, 0.95f), new Vector3(0.20f, 0.80f, 0.13f), none, -1f, null, 0);
@@ -532,9 +532,9 @@ namespace TokageWorks
             MakeCable("延長コード", new Vector3(1.75f, 0f, 0.45f), new Vector3(0.59f, 0.04f, 0.95f),
                 new[] { new Vector3(0.95f, 0f, 0.45f), new Vector3(0.95f, 0f, 0.95f) }, 2f, null, 0, false);
             // 余ったケーブルを、床に輪にして置く
-            MakeCable("フォーンケーブル", new Vector3(-0.38f, 0.79f, 0.13f), new Vector3(-0.15f, 0f, 1.15f), none, 130f, "輪にして置く", 0);
+            MakeCable("フォーンケーブル", new Vector3(-0.38f, 0.79f, 0.13f), new Vector3(-0.15f, 0f, 1.15f), none, 130f, "gathered", 0);
             // 太いケーブルを、無造作に
-            MakeCable("太い多芯", new Vector3(0.75f, 0f, 1.30f), new Vector3(-0.55f, 0f, 0.75f), none, 60f, "無造作", 1);
+            MakeCable("太い多芯", new Vector3(0.75f, 0f, 1.30f), new Vector3(-0.55f, 0f, 0.75f), none, 60f, "casual", 1);
             tempo = 1f;
             Wait(1.0f);
             // 選択の枠と矢印を消して、出来上がりをゆっくり見せる
@@ -551,7 +551,7 @@ namespace TokageWorks
         /// <summary>ケーブルを 1 本、画面の操作で作って保存する</summary>
         /// <param name="waypoints">固定する中間点（始点から終点への順）</param>
         /// <param name="slackPercent">余り（%）。負なら触らない</param>
-        /// <param name="style">置き方のボタンの名前。null なら押さない</param>
+        /// <param name="style">置き方の id（neat・casual・gathered）。null なら押さない</param>
         /// <param name="settle">false なら「なじませる」を押さない（床をまっすぐ這わせた形を、そのまま残す）</param>
         private static void MakeCable(string type, Vector3 start, Vector3 end, Vector3[] waypoints, float slackPercent, string style, int randomize, bool settle = true)
         {

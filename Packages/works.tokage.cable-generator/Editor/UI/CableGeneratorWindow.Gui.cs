@@ -1418,7 +1418,7 @@ namespace TokageWorks
                         Edit("Apply Cable Preset", () => style.Apply(working.settings));
                         RefreshShape();
                     }
-                    CableGuiProbe.Mark("style:" + style.shortName);
+                    CableGuiProbe.Mark("style:" + style.id);
                 }
                 // 引き直しも同じ行に置く（行を減らして、下の「保存」を窓の中に収める）
                 string error;
