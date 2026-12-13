@@ -2938,6 +2938,109 @@ namespace TokageWorks
             }
         }
 
+        /// <summary>机の上で 2 台の機材をつないだケーブルを、機材を動かしてから合わせ直しても、机を突き抜けない</summary>
+        [Test]
+        public void RegenerateAll_OnADesk_AfterTheDeviceMoves_DoesNotGoThroughTheDesk()
+        {
+            GameObject root = null;
+            var cables = new List<GameObject>();
+            try
+            {
+                CableBackup.RootFolder = BACKUP_FOLDER;
+                // 見本のシーンと同じ寸法の机と機材（天板の上面は高さ 0.74 m）
+                Vector3 o = new Vector3(60f, 0f, 60f);
+                root = new GameObject("__CableDeskRefitRoot");
+                DeskBox("TestFloor", o + new Vector3(0f, -0.05f, 0f), new Vector3(30f, 0.1f, 30f), root.transform);
+                DeskBox("TestDeskTop", o + new Vector3(0f, 0.72f, 0f), new Vector3(1.6f, 0.04f, 0.7f), root.transform);
+                GameObject mixer = DeskBox("TestMixer", o + new Vector3(-0.36f, 0.79f, -0.04f), new Vector3(0.34f, 0.10f, 0.34f), root.transform);
+                GameObject player = DeskBox("TestPlayer", o + new Vector3(0.34f, 0.80f, -0.04f), new Vector3(0.42f, 0.12f, 0.34f), root.transform);
+                Transform mixerIn = DeskPort("Port_In", mixer, o + new Vector3(-0.44f, 0.795f, 0.13f));
+                Transform playerOut = DeskPort("Port_Out", player, o + new Vector3(0.46f, 0.805f, 0.13f));
+                Physics.SyncTransforms();
+
+                var list = new[]
+                {
+                    new CableConnection
+                    {
+                        name = "TestDeskRca",
+                        fromPath = CableAutoRouter.GetPath(playerOut),
+                        toPath = CableAutoRouter.GetPath(mixerIn),
+                        preset = "RCA ケーブル",
+                        slack = 0.35f,
+                        seed = 4,
+                    },
+                };
+                string log = CableAutoRouter.ConnectAll(list, TEMP_FOLDER, root.transform, true);
+                Assert.That(log, Does.Not.Contain("失敗"), log);
+                GameObject go = root.transform.Find("TestDeskRca").gameObject;
+                cables.Add(go);
+                Assert.AreEqual(0, DeskHits(go).Count, "作った直後に机を突き抜けている: " + DescribeDeskHits(go));
+
+                foreach (float dx in new[] { -0.16f, 0.10f, -0.05f })
+                {
+                    mixer.transform.position += new Vector3(dx, 0f, 0f);
+                    Physics.SyncTransforms();
+                    string all = CableAutoRouter.RegenerateAll(cables, text => true);
+                    Assert.That(all, Does.Contain("作り直した").Or.Contain("端だけ寄せた"), all);
+                    Assert.AreEqual(0, DeskHits(go).Count, $"機材を {dx:0.00} m 動かして合わせ直したら突き抜けた: " + DescribeDeskHits(go));
+                }
+            }
+            finally
+            {
+                foreach (GameObject cable in cables) if (cable != null) Object.DestroyImmediate(cable);
+                AssetDatabase.DeleteAsset(TEMP_FOLDER);
+                if (root != null) Object.DestroyImmediate(root);
+                CleanBackup();
+            }
+        }
+
+        private static GameObject DeskBox(string name, Vector3 position, Vector3 size, Transform parent)
+        {
+            GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = name;
+            go.transform.position = position;
+            go.transform.localScale = size;
+            go.transform.SetParent(parent, true);
+            return go;
+        }
+
+        private static Transform DeskPort(string name, GameObject device, Vector3 position)
+        {
+            Transform port = new GameObject(name).transform;
+            port.position = position;
+            port.rotation = Quaternion.identity;
+            port.SetParent(device.transform, true);
+            return port;
+        }
+
+        private static List<CablePenetrationCheck.Hit> DeskHits(GameObject cable)
+        {
+            CableData asset;
+            Assert.IsTrue(CableAssetBaker.TryFindAsset(cable, out asset));
+            Matrix4x4 m = cable.transform.localToWorldMatrix;
+            var world = new Vector3[asset.positions.Length];
+            for (int i = 0; i < world.Length; i++) world[i] = m.MultiplyPoint3x4(asset.positions[i]);
+            CableSettings s = asset.settings;
+            return CablePenetrationCheck.Find(world, s, CableShapeInitializer.EndClearance(s, true), CableShapeInitializer.EndClearance(s, false));
+        }
+
+        private static string DescribeDeskHits(GameObject cable)
+        {
+            CableData asset;
+            CableAssetBaker.TryFindAsset(cable, out asset);
+            Matrix4x4 m = cable.transform.localToWorldMatrix;
+            float lowest = float.MaxValue;
+            int at = -1;
+            for (int i = 0; i < asset.positions.Length; i++)
+            {
+                float y = m.MultiplyPoint3x4(asset.positions[i]).y;
+                if (y < lowest) { lowest = y; at = i; }
+            }
+            var names = new List<string>();
+            foreach (CablePenetrationCheck.Hit hit in DeskHits(cable)) names.Add(hit.objectName);
+            return $"{string.Join(",", names)} lowestY={lowest:0.000} at {at}/{asset.positions.Length} length={asset.settings.cableLength:0.00} steps={asset.settings.maxSteps}";
+        }
+
         [Test]
         public void FindTerminal_FindsThePortInTheSameGroup_AfterTheGroupIsMovedRenamedOrDuplicated()
         {

@@ -24,7 +24,7 @@ namespace TokageWorks
         {
             data.settings.Validate();
             var ground = CableCollisionSolver.CreateGroundSampler(data.settings);
-            var result = CableShapeInitializer.Generate(data.settings, data.controlPoints, ground);
+            var result = CableShapeInitializer.Generate(data.settings, data.controlPoints, ground, CableCollisionSolver.CreateObstacleTest(data.settings));
             message = result.warning;
             isNote = result.warningIsNote;
             if (result.positions == null)

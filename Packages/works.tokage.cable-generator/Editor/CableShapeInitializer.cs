@@ -13,6 +13,9 @@ namespace TokageWorks
         /// <summary>position の真下の面の高さを返す。fromY より上の面は見ない。面がなければ false。</summary>
         public delegate bool GroundSampler(Vector3 position, float fromY, out float groundY);
 
+        /// <summary>position が、机の上の機材のような物の中にあれば true（面に触れているだけなら false）。</summary>
+        public delegate bool ObstacleTest(Vector3 position);
+
         public class Result
         {
             public Vector3[] positions;
@@ -312,6 +315,12 @@ namespace TokageWorks
         /// <summary>初期形状を作る。ground が null なら高さは制御点の間を直線で補う。</summary>
         public static Result Generate(CableSettings settings, List<CableControlPoint> controlPoints, GroundSampler ground)
         {
+            return Generate(settings, controlPoints, ground, null);
+        }
+
+        /// <param name="inside">物の中かどうかを調べる関数。渡すと、うねりが機材の中を通る形を避ける（null なら調べない）</param>
+        public static Result Generate(CableSettings settings, List<CableControlPoint> controlPoints, GroundSampler ground, ObstacleTest inside)
+        {
             var result = new Result();
             result.requiredLength = controlPoints != null ? RequiredLength(controlPoints, settings) : 0f;
             string error;
@@ -340,7 +349,7 @@ namespace TokageWorks
                     ? GenerateRigidSpan(sp)
                     : sp.taut
                         ? GenerateTautSpan(sp)
-                        : GenerateSpan(sp, settings, settings.seed + k * 104729, ground, radius);
+                        : GenerateSpan(sp, settings, settings.seed + k * 104729, ground, radius, inside);
                 if (sp.fixedPath != null) chordLoss += Mathf.Max(0f, sp.length - CableMath.PolylineLength(pts, pts.Length));
                 int from = k == 0 ? 0 : 1; // 区間のつなぎ目は前の区間の終点と同じなので飛ばす
                 for (int i = from; i < pts.Length; i++)
@@ -821,9 +830,9 @@ namespace TokageWorks
         /// 上から見た形（水平面の曲線）を先に作り、面の高さをたどって立体にする。
         /// 机から床へ落ちるような高さの変化で長さを使うぶんは、水平の長さを減らして合わせる。
         /// </summary>
-        private static Vector3[] GenerateSpan(Span sp, CableSettings s, int seed, GroundSampler ground, float radius)
+        private static Vector3[] GenerateSpan(Span sp, CableSettings s, int seed, GroundSampler ground, float radius, ObstacleTest inside)
         {
-            Vector3[] points = GenerateSpanFree(sp, s, seed, ground, radius);
+            Vector3[] points = GenerateSpanFree(sp, s, seed, ground, radius, inside);
             if (sp.wallNormal == Vector3.zero) return points;
             // 壁に留めた点から床へ下りる区間：うねりが壁の奥へ出ると、なじませても壁の中に残る。壁の面まで戻す
             // （壁のすぐ下の床に端を置いたとき、下りる所がまるごと壁の中にできていた）
@@ -835,10 +844,34 @@ namespace TokageWorks
             return points;
         }
 
-        private static Vector3[] GenerateSpanFree(Span sp, CableSettings s, int seed, GroundSampler ground, float radius)
+        private static Vector3[] GenerateSpanFree(Span sp, CableSettings s, int seed, GroundSampler ground, float radius, ObstacleTest inside)
         {
             float error;
             Vector3[] result = GenerateSpanOnce(sp, s, seed, false, ground, radius, out error);
+            // 机の上の機材のような、面に載った背の高い物：面の高さをたどるだけでは、うねりが物の中を通ってしまう
+            // （なじませると、物と面のすき間に挟まって面の中に残る）。物の中を通る形になったときだけ、
+            // うねりを反対側へ向けた形や別の形を試して、物の中を通る点がいちばん少ないものを使う
+            if (inside != null && ground != null && sp.outward == Vector3.zero)
+            {
+                int blocked = CountInside(result, sp, inside);
+                if (blocked > 0)
+                {
+                    for (int k = 1; k <= RETRY_COUNT * 2 + 1 && blocked > 0; k++)
+                    {
+                        float e;
+                        Vector3[] r = GenerateSpanOnce(sp, s, seed + (k / 2) * 7919, k % 2 == 1, ground, radius, out e);
+                        int b = CountInside(r, sp, inside);
+                        if (b < blocked)
+                        {
+                            blocked = b;
+                            error = e;
+                            result = r;
+                        }
+                    }
+                    // 物を避けた形は、長さが少し合わなくても使う（縁から落ちる形へ選び直すと、また物の中を通ることがある）
+                    return result;
+                }
+            }
             if (sp.outward != Vector3.zero)
             {
                 // 沿わせた区間の前後：うねりが元のケーブルの側へ出ると突き抜けるので、裏返した形と比べて、外側へ出るほうを使う
@@ -864,6 +897,22 @@ namespace TokageWorks
                 }
             }
             return result;
+        }
+
+        // 端から、この長さまでは物の中でも数えない（端子は機材の面に挿さっているのが正しい）
+        private const float INSIDE_END_MARGIN = 0.03f;
+
+        /// <summary>物の中にある点の数。区間の両端の近くは数えない</summary>
+        private static int CountInside(Vector3[] points, Span sp, ObstacleTest inside)
+        {
+            int count = 0;
+            for (int i = 1; i < points.Length - 1; i++)
+            {
+                if ((points[i] - sp.a).sqrMagnitude < INSIDE_END_MARGIN * INSIDE_END_MARGIN) continue;
+                if ((points[i] - sp.b).sqrMagnitude < INSIDE_END_MARGIN * INSIDE_END_MARGIN) continue;
+                if (inside(points[i])) count++;
+            }
+            return count;
         }
 
         /// <summary>a〜b の線から、outward の反対側へいちばん出た量 (m)。0 なら反対側へ出ていない</summary>

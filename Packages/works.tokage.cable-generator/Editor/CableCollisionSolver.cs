@@ -84,6 +84,18 @@ namespace TokageWorks
             };
         }
 
+        // 物の中かどうかを調べる球の半径。面に載っているだけの点（中心は面から半径ぶん離れている）は当たらない
+        private const float INSIDE_PROBE_RADIUS = 0.0005f;
+
+        /// <summary>初期形状用: 点が Collider の中にあるかを返す（Collider との衝突が OFF なら null）</summary>
+        public static CableShapeInitializer.ObstacleTest CreateObstacleTest(CableSettings settings)
+        {
+            if (!settings.environmentCollision) return null;
+            int layerMask = settings.collisionMask;
+            Physics.SyncTransforms();
+            return position => Physics.CheckSphere(position, INSIDE_PROBE_RADIUS, layerMask, QueryTriggerInteraction.Ignore);
+        }
+
         /// <summary>各粒子の近くにある Collider を集める（1 ステップに 1 回）</summary>
         public void RefreshCache(Vector3[] pos, int count, float queryRadius)
         {
