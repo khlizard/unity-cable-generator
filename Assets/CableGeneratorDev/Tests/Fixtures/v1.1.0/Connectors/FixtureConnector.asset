@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13a06555cb402a84ea0ea66743cd2482, type: 3}
+  m_Name: FixtureConnector
+  m_EditorClassIdentifier: 
+  displayName: "Fixture \u306E\u7AEF\u5B50"
+  mesh: {fileID: 4300000, guid: 03d707ac4c1edd2439f010a928485044, type: 2}
+  materials:
+  - {fileID: 2100000, guid: a449818d3b989df4693a854952bd5d03, type: 2}
+  meshScale: 0.02
+  forwardAxis: 4
+  upAxis: 2
+  cableEntry: {x: 0, y: 0, z: -0.5}
+  seatLength: 12
+  maxCableDiameter: 9

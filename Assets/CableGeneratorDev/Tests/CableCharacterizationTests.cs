@@ -2,10 +2,8 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
 using System.Text;
 using NUnit.Framework;
-using UnityEditor;
 using UnityEngine;
 
 namespace TokageWorks
@@ -19,61 +17,15 @@ namespace TokageWorks
     /// </summary>
     public class CableCharacterizationTests
     {
-        private const string GOLDEN_FOLDER = "Golden";
-        private const string GOLDEN_FILE = "characterization.txt";
         // なじませは、形の違いが出るところまでで止める（最後まで解くと時間がかかる）
         private const int SIMULATION_STEPS = 150;
-
-        private static readonly Dictionary<string, string> recorded = new Dictionary<string, string>();
-        private static Dictionary<string, string> golden;
-
-        private static bool Recording => Environment.GetEnvironmentVariable("CABLE_GOLDEN_RECORD") == "1";
-
-        private static string GoldenPath
-        {
-            get
-            {
-                // テストのフォルダは、テスト用 asmdef の場所から探す（CableTestCases と同じ探し方）
-                string testScenes = CableTestCases.TestScenesFolder;
-                foreach (string guid in AssetDatabase.FindAssets("TokageWorks.CableGenerator.Editor.Tests t:asmdef"))
-                {
-                    string path = AssetDatabase.GUIDToAssetPath(guid);
-                    if (Path.GetFileNameWithoutExtension(path) != "TokageWorks.CableGenerator.Editor.Tests") continue;
-                    return Path.GetDirectoryName(path).Replace('\\', '/') + "/" + GOLDEN_FOLDER + "/" + GOLDEN_FILE;
-                }
-                return testScenes + "/" + GOLDEN_FILE;
-            }
-        }
-
-        private static Dictionary<string, string> Golden
-        {
-            get
-            {
-                if (golden != null) return golden;
-                golden = new Dictionary<string, string>();
-                string path = GoldenPath;
-                if (!File.Exists(path)) return golden;
-                foreach (string line in File.ReadAllLines(path, Encoding.UTF8))
-                {
-                    int tab = line.IndexOf('\t');
-                    if (tab <= 0) continue;
-                    golden[line.Substring(0, tab)] = line.Substring(tab + 1);
-                }
-                return golden;
-            }
-        }
+        // fixture のテスト（CableFixtureTests）が同じ記録に書く名前の先頭
+        public const string FIXTURE_PREFIX = "fixture:";
 
         [OneTimeTearDown]
         public void WriteGolden()
         {
-            if (!Recording || recorded.Count == 0) return;
-            string path = GoldenPath;
-            Directory.CreateDirectory(Path.GetDirectoryName(path));
-            var keys = new List<string>(recorded.Keys);
-            keys.Sort(StringComparer.Ordinal);
-            var text = new StringBuilder();
-            foreach (string key in keys) text.Append(key).Append('\t').Append(recorded[key]).Append('\n');
-            File.WriteAllText(path, text.ToString(), new UTF8Encoding(false));
+            CableGolden.Flush();
         }
 
         // ---- 調べる場面 ----
@@ -99,24 +51,20 @@ namespace TokageWorks
         [TestCaseSource(nameof(Cases))]
         public void GeneratedShapeAndMesh_StayTheSame(string key)
         {
-            string actual = Fingerprint(key);
-            if (Recording)
-            {
-                recorded[key] = actual;
-                return;
-            }
-            string expected;
-            Assert.IsTrue(Golden.TryGetValue(key, out expected), "記録が無い: " + key + "（CABLE_GOLDEN_RECORD=1 で記録する）");
-            Assert.AreEqual(expected, actual, "生成結果が変わった: " + key);
+            CableGolden.Check(key, Fingerprint(key));
         }
 
         // 場面の数が減っていないこと（プリセットや端子を足したのに、記録を足し忘れていないこと）
         [Test]
         public void Golden_HasNoStaleEntries()
         {
-            if (Recording) return;
+            if (CableGolden.Recording) return;
             var keys = new HashSet<string>(Cases());
-            foreach (string key in Golden.Keys) Assert.IsTrue(keys.Contains(key), "記録にあるが、場面に無い: " + key);
+            foreach (string key in CableGolden.Keys())
+            {
+                if (key.StartsWith(FIXTURE_PREFIX)) continue;
+                Assert.IsTrue(keys.Contains(key), "記録にあるが、場面に無い: " + key);
+            }
         }
 
         private static CableData NewData(int seed)
@@ -267,28 +215,18 @@ namespace TokageWorks
                 if (!CablePipeline.Generate(data, out message)) return "生成できない";
                 var text = new StringBuilder();
                 text.Append("n=").Append(data.positions.Length);
-                text.Append(" len=").Append(Milli(data.settings.cableLength));
-                text.Append(" gen=").Append(Hash(data.positions, 1e5f));
+                text.Append(" len=").Append(CableGolden.Milli(data.settings.cableLength));
+                text.Append(" gen=").Append(CableGolden.Hash(data.positions, 1e5f));
                 int pinned = 0;
                 for (int i = 0; i < data.positions.Length; i++) if (data.IsPinned(i)) pinned++;
                 text.Append(" pin=").Append(pinned);
 
                 CablePipeline.SimulateBlocking(data, SIMULATION_STEPS);
-                text.Append(" sim=").Append(Hash(data.positions, 1e5f));
+                text.Append(" sim=").Append(CableGolden.Hash(data.positions, 1e5f));
 
                 CableMeshStats stats;
                 mesh = CablePipeline.BuildMesh(data, null, false, out stats);
-                Bounds b = mesh.bounds;
-                text.Append(" v=").Append(mesh.vertexCount);
-                text.Append(" t=").Append(stats.triangleCount);
-                text.Append(" sub=").Append(mesh.subMeshCount);
-                for (int s = 0; s < mesh.subMeshCount; s++) text.Append(s == 0 ? " idx=" : "/").Append(mesh.GetIndexCount(s));
-                text.Append(" bc=").Append(Milli(b.center.x)).Append(',').Append(Milli(b.center.y)).Append(',').Append(Milli(b.center.z));
-                text.Append(" bs=").Append(Milli(b.size.x)).Append(',').Append(Milli(b.size.y)).Append(',').Append(Milli(b.size.z));
-                text.Append(" pos=").Append(Hash(mesh.vertices, 1e5f));
-                text.Append(" nrm=").Append(Hash(mesh.normals, 1e3f));
-                text.Append(" uv=").Append(Hash(mesh.uv, 1e4f));
-                text.Append(" tri=").Append(Hash(mesh.triangles));
+                text.Append(" t=").Append(stats.triangleCount).Append(' ').Append(CableGolden.MeshFingerprint(mesh));
                 return text.ToString();
             }
             finally
@@ -296,59 +234,6 @@ namespace TokageWorks
                 if (mesh != null) UnityEngine.Object.DestroyImmediate(mesh);
                 UnityEngine.Object.DestroyImmediate(data);
             }
-        }
-
-        /// <summary>0.1 mm の位で丸めた値（境界や長さの表示用）</summary>
-        private static string Milli(float meters)
-        {
-            return (Mathf.Round(meters * 10000f) / 10f).ToString("0.0", CultureInfo.InvariantCulture);
-        }
-
-        // FNV-1a（64 bit）。値は scale 倍して整数に丸めてから混ぜる（最後の桁の揺れで変わらないように）
-        private const ulong FNV_OFFSET = 14695981039346656037UL;
-        private const ulong FNV_PRIME = 1099511628211UL;
-
-        private static ulong Mix(ulong hash, int value)
-        {
-            unchecked
-            {
-                for (int i = 0; i < 4; i++)
-                {
-                    hash ^= (byte)(value >> (i * 8));
-                    hash *= FNV_PRIME;
-                }
-                return hash;
-            }
-        }
-
-        private static string Hash(Vector3[] values, float scale)
-        {
-            ulong hash = FNV_OFFSET;
-            foreach (Vector3 v in values)
-            {
-                hash = Mix(hash, Mathf.RoundToInt(v.x * scale));
-                hash = Mix(hash, Mathf.RoundToInt(v.y * scale));
-                hash = Mix(hash, Mathf.RoundToInt(v.z * scale));
-            }
-            return hash.ToString("x16", CultureInfo.InvariantCulture);
-        }
-
-        private static string Hash(Vector2[] values, float scale)
-        {
-            ulong hash = FNV_OFFSET;
-            foreach (Vector2 v in values)
-            {
-                hash = Mix(hash, Mathf.RoundToInt(v.x * scale));
-                hash = Mix(hash, Mathf.RoundToInt(v.y * scale));
-            }
-            return hash.ToString("x16", CultureInfo.InvariantCulture);
-        }
-
-        private static string Hash(int[] values)
-        {
-            ulong hash = FNV_OFFSET;
-            foreach (int v in values) hash = Mix(hash, v);
-            return hash.ToString("x16", CultureInfo.InvariantCulture);
         }
     }
 }
