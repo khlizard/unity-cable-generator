@@ -31,6 +31,7 @@ namespace TokageWorks
                 Stack();
                 Variety();
                 Desk();
+                Styles();
             }
             finally
             {
@@ -626,6 +627,75 @@ namespace TokageWorks
             Shot("promo_variety_wide.png", 1920, 1080, new Vector3(-0.05f, 0.62f, 2.0f), new Vector3(-0.05f, 0.0f, 0.88f), 44f);
             Shot("promo_variety_square.png", 1080, 1080, new Vector3(0.40f, 0.5f, 1.85f), new Vector3(0.40f, 0.0f, 0.95f), 38f);
             Shot("promo_colors_square.png", 1080, 1080, new Vector3(-0.50f, 0.5f, 1.85f), new Vector3(-0.50f, 0.0f, 0.95f), 38f);
+        }
+
+        /// <summary>Styles だけを撮る（PROMO_SHOT_DIR に出す）</summary>
+        public static void ShootStyles()
+        {
+            outDir = System.Environment.GetEnvironmentVariable("PROMO_SHOT_DIR");
+            if (string.IsNullOrEmpty(outDir)) { Debug.LogError("PROMO PROMO_SHOT_DIR が決まっていません"); return; }
+            Directory.CreateDirectory(outDir);
+            try { Styles(); }
+            finally
+            {
+                foreach (Object o in temp) if (o != null) Object.DestroyImmediate(o);
+                temp.Clear();
+                AssetDatabase.DeleteAsset(TEMP_FOLDER);
+            }
+        }
+
+        /// <summary>
+        /// 置き方 3 通り（きれいめ・無造作・輪にして置く）を混ぜた、デモの机まわりの配線。
+        /// 中身は DemoDirector.PerformMany（画面の操作で作るカット）と同じ 8 本。Booth の「置き方は 3 通り」に使う
+        /// </summary>
+        private static void Styles()
+        {
+            EditorSceneManager.OpenScene("Assets/CableGeneratorDev/Demo/CableDemo.unity", OpenSceneMode.Single);
+            Physics.SyncTransforms();
+            QualitySettings.shadowDistance = 12f;
+            QualitySettings.shadows = ShadowQuality.All;
+            Vector3 back = new Vector3(0f, 0f, 1f), up = Vector3.up;
+            // 机の上：RCA を 2 本
+            StyleCable("Neat", "RCA ケーブル", new Vector3(0.46f, 0.805f, 0.13f), back, new Vector3(-0.44f, 0.795f, 0.13f), back, null, -1f, "置き方: きれいめ", 11);
+            StyleCable("Casual", "RCA ケーブル", new Vector3(0.43f, 0.805f, 0.13f), back, new Vector3(-0.41f, 0.795f, 0.13f), back, null, -1f, "置き方: 無造作", 12);
+            // 電源 2 本（床の電源タップ → 机の上の機材）
+            StyleCable("Power1", "機材の電源ケーブル", new Vector3(0.34f, 0.04f, 0.95f), up, new Vector3(-0.26f, 0.785f, 0.13f), back, null, -1f, null, 13);
+            StyleCable("Power2", "機材の電源ケーブル", new Vector3(0.41f, 0.04f, 0.95f), up, new Vector3(0.20f, 0.80f, 0.13f), back, null, -1f, null, 14);
+            // XLR：机の縁に沿わせて、スピーカーへ
+            StyleCable("Xlr", "XLR ケーブル", new Vector3(-0.33f, 0.79f, 0.13f), back, new Vector3(1.25f, 0.18f, -0.03f), back,
+                new[] { new Vector3(-0.33f, 0.74f, 0.31f), new Vector3(0.74f, 0.74f, 0.31f) }, 0.04f, null, 15);
+            // 延長コード：床を直角に這わせる（なじませない）
+            StyleCable("Extension", "延長コード", new Vector3(1.75f, 0f, 0.45f), Vector3.zero, new Vector3(0.59f, 0.04f, 0.95f), up,
+                new[] { new Vector3(0.95f, 0f, 0.45f), new Vector3(0.95f, 0f, 0.95f) }, 0.02f, null, 16, false);
+            // 余ったケーブルを、床に輪にして置く
+            StyleCable("Coil", "フォーンケーブル", new Vector3(-0.38f, 0.79f, 0.13f), back, new Vector3(-0.15f, 0f, 1.15f), Vector3.zero, null, 1.3f, "置き方: 余りを束ねて置いた", 17);
+            // 太いケーブルを、無造作に
+            StyleCable("Thick", "太い多芯", new Vector3(0.75f, 0f, 1.30f), Vector3.zero, new Vector3(-0.55f, 0f, 0.75f), Vector3.zero, null, 0.6f, "置き方: 無造作", 18);
+            // DemoDirector の VIEW_MANY_END と同じ向き（Scene ビューの距離は size の 2 倍）
+            Quaternion rot = Quaternion.Euler(30f, 184f, 0f);
+            Vector3 pivot = new Vector3(0.12f, 0.34f, 0.50f);
+            Shot("promo_styles.png", 1968, 1632, pivot - rot * Vector3.forward * 2.24f, pivot, 50f);
+        }
+
+        private static void StyleCable(string name, string preset, Vector3 start, Vector3 startDir, Vector3 end, Vector3 endDir, Vector3[] pinned, float slack, string style, int seed, bool settle = true)
+        {
+            CableData data = New(preset, CableColor.Black, start, end, seed, slack >= 0f ? slack : CableData.DEFAULT_LENGTH_SLACK);
+            if (style != null) CablePresets.Find(style).Apply(data.settings);
+            data.settings.seed = seed;
+            if (startDir != Vector3.zero) Direction(data, true, startDir);
+            if (endDir != Vector3.zero) Direction(data, false, endDir);
+            if (pinned != null)
+            {
+                foreach (Vector3 p in pinned) data.controlPoints.Insert(data.controlPoints.Count - 1, new CableControlPoint { position = p, pinned = true });
+            }
+            if (settle) { Build(data, "Style" + name); return; }
+            // なじませない 1 本は、中間点の間をまっすぐ通す
+            data.settings.meanderStrength = 0f;
+            data.ApplyAutoLength();
+            string message;
+            if (!CablePipeline.Generate(data, out message)) { Debug.LogError("PROMO generate " + name + ": " + message); return; }
+            CableData asset;
+            CableAssetBaker.BakeNew(data, TEMP_FOLDER, "Style" + name, out asset);
         }
 
         // ---------- 部品 ----------
