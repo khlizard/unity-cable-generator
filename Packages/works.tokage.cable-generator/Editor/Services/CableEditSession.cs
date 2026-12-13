@@ -302,7 +302,7 @@ namespace TokageWorks
             Physics.SyncTransforms();
             CableSettings s = working.settings;
             CableFasten.SurfaceProbe probe = (Vector3 from, Vector3 direction, float distance, out Vector3 point, out Vector3 hitNormal) =>
-                CableSceneHandles.ProbeSurface(s, from, direction, distance, out point, out hitNormal);
+                CableSceneQueries.ProbeSurface(s, from, direction, distance, out point, out hitNormal);
             List<CableControlPoint> pins;
             string error;
             if (!CableBundle.TryBuild(leader.controlPoints, cable.transform.localToWorldMatrix, leader.settings, CableFollow.HalfWidth(s), s.Radius,

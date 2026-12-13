@@ -174,7 +174,7 @@ namespace TokageWorks
                         float enter;
                         if (!bounds.Contains(from) && !(bounds.IntersectRay(ray, out enter) && enter <= length)) continue;
                         Vector3 point, normal;
-                        if (!CableSceneHandles.RaycastMesh(ray, filter.sharedMesh, filter.transform.localToWorldMatrix, length, out point, out normal)) continue;
+                        if (!CableSceneQueries.RaycastMesh(ray, filter.sharedMesh, filter.transform.localToWorldMatrix, length, out point, out normal)) continue;
                         if (Physics.CheckSphere(point, PASS_NEAR_COLLIDER, mask, QueryTriggerInteraction.Ignore)) continue;
                         passed.Add(filter.gameObject);
                     }

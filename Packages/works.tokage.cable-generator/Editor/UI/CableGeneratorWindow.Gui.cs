@@ -119,7 +119,7 @@ namespace TokageWorks
                     bool found = false;
                     foreach (float distance in new[] { 0.3f, 0.2f, 0.1f })
                     {
-                        if (CableSceneHandles.ProbeSurface(s, surface + run.normalized * distance + normal * 0.05f, -normal, 0.1f, out hit, out hitNormal))
+                        if (CableSceneQueries.ProbeSurface(s, surface + run.normalized * distance + normal * 0.05f, -normal, 0.1f, out hit, out hitNormal))
                         {
                             found = true;
                             break;
@@ -128,7 +128,7 @@ namespace TokageWorks
                     if (found)
                     {
                         Vector3 point = hit + hitNormal * s.Radius;
-                        session.Edit("Move Cable End", () => CableSceneHandles.PlaceEndpoint(working, endPoint, isStart, point, hitNormal));
+                        session.Edit("Move Cable End", () => CableSceneEdits.PlaceEndpoint(working, endPoint, isStart, point, hitNormal));
                         session.OnControlPointsChanged();
                     }
                     else session.ShowMessage(L.F("留めた道筋の先に面（Collider）が無いので、{0}を動かせません。「置き直す」で置いてください。", end), MessageType.Warning);
@@ -143,7 +143,7 @@ namespace TokageWorks
             var cps = working.controlPoints;
             CableSettings s = working.settings;
             CableFasten.SurfaceProbe probe = (Vector3 from, Vector3 direction, float distance, out Vector3 point, out Vector3 hitNormal) =>
-                CableSceneHandles.ProbeSurface(s, from, direction, distance, out point, out hitNormal);
+                CableSceneQueries.ProbeSurface(s, from, direction, distance, out point, out hitNormal);
             bool done = false;
             session.Edit("Edit Cable Fasteners", () =>
             {
@@ -175,7 +175,7 @@ namespace TokageWorks
                 foreach (CableControlPoint cp in cps) copy.Add(cp.Clone());
                 CableFasten.Respace(copy, s, cm / 100f,
                     (Vector3 from, Vector3 direction, float distance, out Vector3 point, out Vector3 hitNormal) =>
-                        CableSceneHandles.ProbeSurface(s, from, direction, distance, out point, out hitNormal));
+                        CableSceneQueries.ProbeSurface(s, from, direction, distance, out point, out hitNormal));
                 int count = 0;
                 foreach (CableControlPoint cp in copy) if (CableFasten.IsValid(cp)) count++;
                 int difference = Mathf.Abs(count - wanted);
@@ -1025,7 +1025,7 @@ namespace TokageWorks
                             {
                                 CableFasten.Respace(cps, s, fastenInterval,
                                     (Vector3 from, Vector3 direction, float distance, out Vector3 point, out Vector3 hitNormal) =>
-                                        CableSceneHandles.ProbeSurface(s, from, direction, distance, out point, out hitNormal));
+                                        CableSceneQueries.ProbeSurface(s, from, direction, distance, out point, out hitNormal));
                             }
                         });
                         handles.selectedPoint = -1;

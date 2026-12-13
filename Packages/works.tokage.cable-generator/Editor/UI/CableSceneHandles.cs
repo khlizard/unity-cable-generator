@@ -346,8 +346,7 @@ namespace TokageWorks
                         Vector3 movedEnd = Handles.PositionHandle(cp.wrapEnd, Quaternion.identity);
                         if (EditorGUI.EndChangeCheck())
                         {
-                            Undo.RecordObject(data, "Move Cable Wrap");
-                            cp.wrapEnd = movedEnd;
+                            CableSceneEdits.MoveWrapEnd(data, cp, movedEnd);
                             if (ControlPointsChanged != null) ControlPointsChanged();
                         }
                         Handles.Label(cp.wrapEnd + Vector3.up * size * 4f, L.T("巻き終わり"), LabelStyle);
@@ -374,79 +373,16 @@ namespace TokageWorks
             }
         }
 
-        /// <summary>留める点を、動かした先の面に乗せ直す。近くに面が無ければ、位置だけ動かす</summary>
         /// <summary>
         /// 選んだ点を、矢印で動かした先へ移す。つなぐ先（差し込み口）につないだ端でも、動くのはケーブルの端だけで、
         /// つなぐ先の Transform には触らない（LockedEndMoved で、ウィンドウに「離れた」ことだけを伝える）
         /// </summary>
         public void MovePoint(CableData data, int index, Vector3 moved)
         {
-            List<CableControlPoint> cps = data.controlPoints;
-            if (index < 0 || index >= cps.Count) return;
-            CableControlPoint cp = cps[index];
-            bool isStart = index == 0;
-            bool isEnd = index == cps.Count - 1 && cps.Count > 1;
-            Undo.RecordObject(data, "Move Cable Point");
-            if (((isStart && startLocked) || (isEnd && endLocked)) && LockedEndMoved != null) LockedEndMoved(isStart);
-            if (CableFasten.IsValid(cps, index))
+            if (CableSceneEdits.MovePoint(data, index, moved, startLocked, endLocked, LockedEndMoved))
             {
-                // 留める点は、動かした先の面に乗せ直す（面から離さない）
-                Reseat(cp, moved, data.settings);
+                if (ControlPointsChanged != null) ControlPointsChanged();
             }
-            else
-            {
-                cp.position = moved;
-                // 動かしたら、置いたときの面の法線はもう当てにならない
-                cp.surfaceNormal = Vector3.zero;
-            }
-            if (ControlPointsChanged != null) ControlPointsChanged();
-        }
-
-        private static void Reseat(CableControlPoint cp, Vector3 moved, CableSettings settings)
-        {
-            Vector3 normal = CableFasten.Normal(cp);
-            Vector3 hit;
-            Vector3 hitNormal;
-            if (ProbeSurface(settings, moved + normal * 0.1f, -normal, 0.3f, out hit, out hitNormal))
-            {
-                cp.surfaceNormal = hitNormal;
-                cp.surfacePoint = hit;
-                cp.position = hit + hitNormal * settings.Radius;
-            }
-            else
-            {
-                cp.position = moved;
-                cp.surfaceNormal = normal;
-                cp.surfacePoint = moved - normal * settings.Radius;
-            }
-        }
-
-        /// <summary>面を探す（留める点を足すとき・動かすとき）。Collider に当たらなければ、仮の床</summary>
-        internal static bool ProbeSurface(CableSettings settings, Vector3 from, Vector3 direction, float distance, out Vector3 point, out Vector3 normal)
-        {
-            RaycastHit hit;
-            if (settings.environmentCollision &&
-                Physics.Raycast(from, direction, out hit, distance, settings.collisionMask, QueryTriggerInteraction.Ignore))
-            {
-                point = hit.point;
-                normal = hit.normal;
-                return true;
-            }
-            if (settings.useFloorPlane || !settings.environmentCollision)
-            {
-                float height = settings.useFloorPlane ? settings.floorHeight : 0f;
-                var plane = new Plane(Vector3.up, new Vector3(0f, height, 0f));
-                float enter;
-                if (plane.Raycast(new Ray(from, direction), out enter) && enter <= distance)
-                {
-                    point = from + direction * enter;
-                    normal = Vector3.up;
-                    return true;
-                }
-            }
-            point = Vector3.zero;
-            normal = Vector3.up;
-            return false;
         }
 
         /// <summary>選んだ留める点の、ケーブルが通る向きを回す輪</summary>
@@ -466,72 +402,10 @@ namespace TokageWorks
             Quaternion turned = Handles.Disc(rotation, cp.position, normal, size * 7f, false, 0f);
             if (EditorGUI.EndChangeCheck())
             {
-                Undo.RecordObject(data, "Turn Cable Fastener");
-                cp.fastenDirection = Vector3.ProjectOnPlane(turned * Vector3.forward, normal).normalized;
+                CableSceneEdits.TurnFastener(data, cp, normal, turned);
                 if (ControlPointsChanged != null) ControlPointsChanged();
             }
             Handles.color = old;
-        }
-
-        /// <summary>
-        /// 留める点を足すとき、次の点をつなぐ元。選んでいる留める点、無ければ最後の留める点。
-        /// 留める点がまだ無ければ、いまの経路でクリックした所にいちばん近い区間の手前の点
-        /// （先に置いた中間点の後ろへ入れると、ケーブルが行って戻る形になる）
-        /// </summary>
-        private int FastenAnchor(CableData data, Vector3 point)
-        {
-            var cps = data.controlPoints;
-            int last = cps.Count - 1;
-            int near = CableFasten.NearestSegment(cps, point);
-            int anchor = -1;
-            if (selectedPoint == 0 || (selectedPoint > 0 && selectedPoint < last && CableFasten.IsValid(cps, selectedPoint))) anchor = selectedPoint;
-            for (int i = last - 1; i >= 1 && anchor < 0; i--)
-            {
-                if (CableFasten.IsValid(cps, i)) anchor = i;
-            }
-            if (anchor < 0) return near;
-            // いまの経路のすぐそばをクリックしたら、その区間の途中に入れる（最後の点の後ろへ入れると、ケーブルが行って戻る）
-            if (near != anchor && CableFasten.SegmentDistance(cps, near, point) < CableFasten.INSERT_DISTANCE) return near;
-            return anchor;
-        }
-
-        /// <summary>
-        /// クリックした所に留める点を足す。前の留める点から離れていれば、その間も等間隔で留める。
-        /// 前の点で大きく折れるなら、前の点を角の手前と先の 2 つに分ける。受け付けなければ、理由を案内に出す
-        /// </summary>
-        private bool AddFastened(CableData data, Vector3 surfacePoint, Vector3 normal)
-        {
-            var cps = data.controlPoints;
-            CableSettings s = data.settings;
-            int anchor = FastenAnchor(data, surfacePoint + normal * s.Radius);
-            for (int i = 1; i < cps.Count - 1; i++)
-            {
-                if (!CableFasten.IsValid(cps, i)) continue;
-                float near = CableFasten.FixedLength(cps, i, s) * 1.5f;
-                if (Vector3.Distance(CableFasten.SurfacePoint(cps[i], s.Radius), surfacePoint) < near)
-                {
-                    // 何 cm 離せばよいかも出す（「少し離して」だけでは、何度も置き直すことになる）
-                    ShowNotice(L.F("ほかの留める点に近すぎます。{0} cm 以上離してクリックしてください。", Mathf.CeilToInt(near * 100f)));
-                    return false;
-                }
-            }
-            bool split = CableFasten.SplitCorner(cps, anchor, surfacePoint, normal, s);
-            if (split) anchor++;
-            CableControlPoint previous = CableFasten.IsValid(cps, anchor) ? cps[anchor] : null;
-            List<CableControlPoint> added = CableFasten.AddAlong(previous, surfacePoint, normal, s.Radius, fastenInterval, fastenType,
-                (Vector3 from, Vector3 direction, float distance, out Vector3 point, out Vector3 hitNormal) =>
-                    ProbeSurface(s, from, direction, distance, out point, out hitNormal));
-            cps.InsertRange(anchor + 1, added);
-            selectedPoint = anchor + added.Count;
-            // 留めた所と同じ場所にある中間点（先に角へ置いたものなど）は、留める点が代わりになるので消す
-            Vector3 to = surfacePoint + normal * s.Radius;
-            CableFasten.RemoveGuidesNear(cps, previous != null ? previous.position : to, to, CableFasten.GUIDE_ABSORB_DISTANCE, ref selectedPoint);
-            if (split) ShowNotice(L.T("角なので、手前と先の 2 か所で留めました（間は自然に曲がります）。"));
-            else if (previous != null && Vector3.Angle(CableFasten.Normal(previous), normal) > CableFasten.SAME_SURFACE_ANGLE && fastenInterval > 0f)
-            {
-                ShowNotice(L.T("面が変わる所は、間を自動では留めません。手前と先を、それぞれクリックしてください。"));
-            }
-            return true;
         }
 
         /// <summary>L字のプラグで、向きを指定した端なら、ケーブルの出る向きを黄色い矢印で描く（表示だけ）。描いたら true</summary>
@@ -575,11 +449,8 @@ namespace TokageWorks
             Vector3 movedTip = Handles.FreeMoveHandle(tip, size * 0.6f, Vector3.zero, Handles.SphereHandleCap);
             if (EditorGUI.EndChangeCheck())
             {
-                Vector3 d = movedTip - cp.position;
-                if (d.sqrMagnitude > 1e-8f)
+                if (CableSceneEdits.RotateEnd(data, cp, movedTip))
                 {
-                    Undo.RecordObject(data, "Rotate Cable End");
-                    cp.direction = d.normalized;
                     if (ControlPointsChanged != null) ControlPointsChanged();
                 }
             }
@@ -639,9 +510,7 @@ namespace TokageWorks
                 if (EditorGUI.EndChangeCheck())
                 {
                     float next = Vector3.SignedAngle(baseUp, rotated * baseUp, axis);
-                    Undo.RecordObject(data, "Roll Cable Connector");
-                    if (isStart) s.startConnectorRoll = next;
-                    else s.endConnectorRoll = next;
+                    CableSceneEdits.RollConnector(data, isStart, next);
                     // L字は、回すとケーブルの出る向きが変わるので、形から作り直す
                     if (CableConnectorBuilder.IsLShaped(connector))
                     {
@@ -746,7 +615,7 @@ namespace TokageWorks
                 hasPointer = true;
             }
             Vector2 mouse = e.type == EventType.Repaint && hasPointer ? pointerPosition : e.mousePosition;
-            bool picked = TryPick(mouse, data.settings, out point, out normal, out onCollider);
+            bool picked = CableSceneQueries.TryPick(mouse, data.settings, out point, out normal, out onCollider);
             if (mode == Mode.AddFastened && e.type == EventType.Repaint)
             {
                 // 留めたまっすぐな所ごとに、長さを出す（置いたあとで、何 m 這わせたかが分かるように）
@@ -762,7 +631,7 @@ namespace TokageWorks
             if (picked && mode == Mode.AddFastened && data.controlPoints.Count >= 2)
             {
                 // 前の点から線を引いて、どこまで留めるかを見せる。前の点から縦横にそろえる（直角を目で合わせなくてよいように）。Shift のあいだは、そろえない
-                int anchor = FastenAnchor(data, point);
+                int anchor = CableSceneEdits.FastenAnchor(data, point, selectedPoint);
                 CableControlPoint from = data.controlPoints[anchor];
                 Vector3 fromSurface = from.position - normal * data.settings.Radius;
                 bool snapped = false;
@@ -774,7 +643,7 @@ namespace TokageWorks
                     snapped = !e.shift;
                     Vector3 hit;
                     Vector3 hitNormal;
-                    if (snapped && ProbeSurface(data.settings, aligned + normal * 0.05f, -normal, 0.1f, out hit, out hitNormal))
+                    if (snapped && CableSceneQueries.ProbeSurface(data.settings, aligned + normal * 0.05f, -normal, 0.1f, out hit, out hitNormal))
                     {
                         point = hit + hitNormal * data.settings.Radius;
                         normal = hitNormal;
@@ -791,7 +660,7 @@ namespace TokageWorks
                     Vector3 below;
                     Vector3 belowNormal;
                     if (Mathf.Abs(normal.y) < CableControlPoint.FACING_UP_NORMAL_Y &&
-                        ProbeSurface(data.settings, point + normal * 0.02f, Vector3.down, 5f, out below, out belowNormal))
+                        CableSceneQueries.ProbeSurface(data.settings, point + normal * 0.02f, Vector3.down, 5f, out below, out belowNormal))
                     {
                         label += L.F("　高さ {0:0} cm", (point.y - below.y) * 100f);
                     }
@@ -814,7 +683,7 @@ namespace TokageWorks
                     Vector3 below;
                     Vector3 belowNormal;
                     if (onCollider && Mathf.Abs(normal.y) < CableControlPoint.FACING_UP_NORMAL_Y &&
-                        ProbeSurface(data.settings, point + normal * 0.02f, Vector3.down, 5f, out below, out belowNormal))
+                        CableSceneQueries.ProbeSurface(data.settings, point + normal * 0.02f, Vector3.down, 5f, out below, out belowNormal))
                     {
                         label += L.F("{0}高さ {1:0} cm", (label.Length > 0 ? L.T("　") : ""), (point.y - below.y) * 100f);
                     }
@@ -837,7 +706,7 @@ namespace TokageWorks
                 // 留める点は面の上にだけ置ける（Collider の無い所では、遠くの高さ 0 の平面に置かれてしまう）
                 bool onSurface = onCollider || data.settings.useFloorPlane || !data.settings.environmentCollision;
                 string fastenedOn;
-                GameObject fastenMissed = FindUncollided(e.mousePosition, data.settings, out fastenedOn);
+                GameObject fastenMissed = CableSceneQueries.FindUncollided(e.mousePosition, data.settings, out fastenedOn);
                 if (!onSurface)
                 {
                     ShowNotice(L.T("ここには Collider がありません。留める点は、Collider のある面（床・壁・机など）の上に置きます。"));
@@ -851,8 +720,10 @@ namespace TokageWorks
                 }
                 else if (data.controlPoints.Count >= 2)
                 {
-                    Undo.RecordObject(data, "Fasten Cable");
-                    if (AddFastened(data, point - normal * data.settings.Radius, normal))
+                    string fastenNotice;
+                    bool added = CableSceneEdits.AddFastened(data, point - normal * data.settings.Radius, normal, fastenType, fastenInterval, ref selectedPoint, out fastenNotice);
+                    if (fastenNotice != null) ShowNotice(fastenNotice);
+                    if (added)
                     {
                         if (ControlPointsChanged != null) ControlPointsChanged();
                     }
@@ -863,7 +734,6 @@ namespace TokageWorks
             }
             if (picked && e.type == EventType.MouseDown && e.button == 0 && !e.alt)
             {
-                Undo.RecordObject(data, "Place Cable Point");
                 var cps = data.controlPoints;
                 Vector3 surfaceNormal = onCollider ? normal : Vector3.zero;
                 // 端を置いた所のすぐ近くに目印（Transform だけの空オブジェクト）があれば、つなぐ先にする。
@@ -877,51 +747,37 @@ namespace TokageWorks
                     foundForStart = mode == Mode.PlaceStart || cps.Count == 0;
                     missedPort = found == null && portShown.Count > 0;
                 }
+                bool hadStart = cps.Count > 0;
+                CableSceneEdits.PlaceKind kind = mode == Mode.PlaceStart ? CableSceneEdits.PlaceKind.Start
+                    : mode == Mode.PlaceEnd ? CableSceneEdits.PlaceKind.End
+                    : mode == Mode.AddPoint ? CableSceneEdits.PlaceKind.AddPoint : CableSceneEdits.PlaceKind.None;
+                int placedIndex = CableSceneEdits.PlacePoint(data, kind, point, surfaceNormal);
                 if (mode == Mode.PlaceStart)
                 {
-                    if (cps.Count == 0) cps.Add(new CableControlPoint { pinned = true });
-                    PlaceEndpoint(data, cps[0], true, point, surfaceNormal);
                     // 置いた直後は選ばない。選ぶと大きなハンドルが出て、機材の差し込み口を隠す（動かすときは点を押して選ぶ）
                     selectedPoint = -1;
                     SetMode(cps.Count < 2 && !endLocked ? Mode.PlaceEnd : Mode.None);
                 }
                 else if (mode == Mode.PlaceEnd)
                 {
-                    if (cps.Count == 0)
-                    {
-                        // 始点がまだなら、まず始点として置く
-                        cps.Add(new CableControlPoint { pinned = true });
-                        PlaceEndpoint(data, cps[0], true, point, surfaceNormal);
-                        selectedPoint = -1;
-                    }
-                    else
-                    {
-                        if (cps.Count == 1) cps.Add(new CableControlPoint { pinned = true });
-                        PlaceEndpoint(data, cps[cps.Count - 1], false, point, surfaceNormal);
-                        selectedPoint = -1;
-                        SetMode(Mode.None);
-                    }
+                    selectedPoint = -1;
+                    if (hadStart) SetMode(Mode.None);
                 }
-                else if (mode == Mode.AddPoint && cps.Count >= 2)
+                else if (mode == Mode.AddPoint && placedIndex >= 0)
                 {
-                    int index = FindInsertIndex(data, point);
-                    cps.Insert(index, new CableControlPoint { position = point, pinned = false });
-                    selectedPoint = index;
+                    selectedPoint = placedIndex;
                 }
                 if (ControlPointsChanged != null) ControlPointsChanged();
                 if (found != null && TerminalFound != null) TerminalFound(foundForStart, found);
                 if (missedPort && TerminalMissed != null) TerminalMissed(foundForStart);
                 // 見えている物を通り抜けて、奥に置いたときは知らせる（Collider の無い机や機材。黙って床に置くと、気づけない）
                 string placedOn = null;
-                GameObject missed = found == null ? FindUncollided(e.mousePosition, data.settings, out placedOn) : null;
+                GameObject missed = found == null ? CableSceneQueries.FindUncollided(e.mousePosition, data.settings, out placedOn) : null;
                 if (missed != null && ColliderMissing != null) ColliderMissing(missed, placedOn);
                 if (StateChanged != null) StateChanged();
                 e.Use();
             }
         }
-
-        // 見えている面より、これより奥の Collider に当たったら、見えている物を通り抜けたとみなす (m)
-        private const float PASS_THROUGH_DEPTH = 0.03f;
 
         /// <summary>
         /// マウスの下に見えている物が、ケーブルの当たる Collider を持たず、クリックが通り抜けるなら、その物。
@@ -930,37 +786,8 @@ namespace TokageWorks
         /// </summary>
         public static GameObject FindUncollided(Vector2 mousePosition, CableSettings settings, out string placedOn)
         {
-            placedOn = null;
-            if (settings == null || !settings.environmentCollision) return null;
-            GameObject visible = PickVisible(mousePosition);
-            if (visible == null) return null;
-            var filter = visible.GetComponent<MeshFilter>();
-            if (filter == null || filter.sharedMesh == null) return null;
-            CableData cable;
-            if (CableAssetBaker.TryFindAsset(visible, out cable)) return null;
-            Ray ray = HandleUtility.GUIPointToWorldRay(mousePosition);
-            Vector3 meshPoint, meshNormal;
-            if (!RaycastMesh(ray, filter.sharedMesh, visible.transform.localToWorldMatrix, 2000f, out meshPoint, out meshNormal)) return null;
-            float meshDistance = Vector3.Distance(ray.origin, meshPoint);
-            RaycastHit hit;
-            bool solid = Physics.Raycast(ray, out hit, 2000f, settings.collisionMask, QueryTriggerInteraction.Ignore);
-            if (solid && hit.distance <= meshDistance + PASS_THROUGH_DEPTH) return null;
-            placedOn = solid ? L.F("「{0}」", CablePenetrationCheck.DisplayName(hit.collider.transform)) : settings.useFloorPlane ? L.T("仮の床") : L.T("高さ 0 の平面");
-            return visible;
+            return CableSceneQueries.FindUncollided(mousePosition, settings, out placedOn);
         }
-
-        /// <summary>マウスの下の物。見えている物を優先し、取れなければ Collider の持ち主</summary>
-        private static GameObject PickTarget(Vector2 mousePosition, CableSettings settings)
-        {
-            GameObject picked = PickVisible(mousePosition);
-            if (picked != null) return picked;
-            RaycastHit hit;
-            Ray ray = HandleUtility.GUIPointToWorldRay(mousePosition);
-            return Physics.Raycast(ray, out hit, 2000f, settings.collisionMask, QueryTriggerInteraction.Ignore) ? hit.collider.gameObject : null;
-        }
-
-        // つなぐ先の目印を探すとき、クリックした物から親をたどる段数
-        private const int TERMINAL_SEARCH_PARENTS = 3;
 
         /// <summary>
         /// クリックした物の近くにある、つなぐ先の目印（Transform だけで、子も無い空オブジェクト）。
@@ -968,51 +795,7 @@ namespace TokageWorks
         /// </summary>
         public static Transform FindNearbyTerminal(GameObject picked, Vector3 point, float maxDistance)
         {
-            var scopes = new List<List<Transform>>();
-            CollectTerminalScopes(picked, scopes);
-            return NearestTerminal(scopes, point, maxDistance);
-        }
-
-        /// <summary>
-        /// picked から親を TERMINAL_SEARCH_PARENTS 段までたどり、段ごとに、その下にある目印（Transform だけで、子も無い空オブジェクト）を集める。
-        /// 段が上がるほど範囲が広い（前の段の目印も含む）
-        /// </summary>
-        private static void CollectTerminalScopes(GameObject picked, List<List<Transform>> scopes)
-        {
-            scopes.Clear();
-            if (picked == null) return;
-            Transform scope = picked.transform;
-            for (int level = 0; level <= TERMINAL_SEARCH_PARENTS && scope != null; level++, scope = scope.parent)
-            {
-                var markers = new List<Transform>();
-                foreach (Transform t in scope.GetComponentsInChildren<Transform>(false))
-                {
-                    if (t == scope || t.childCount > 0) continue;
-                    if (t.GetComponents<Component>().Length != 1) continue;
-                    markers.Add(t);
-                }
-                scopes.Add(markers);
-            }
-        }
-
-        /// <summary>狭い段から順に見て、point から maxDistance 以内の目印がある最初の段で、いちばん近いもの</summary>
-        private static Transform NearestTerminal(List<List<Transform>> scopes, Vector3 point, float maxDistance)
-        {
-            foreach (List<Transform> markers in scopes)
-            {
-                Transform best = null;
-                float bestDistance = maxDistance * maxDistance;
-                foreach (Transform t in markers)
-                {
-                    if (t == null) continue;
-                    float d = (t.position - point).sqrMagnitude;
-                    if (d > bestDistance) continue;
-                    best = t;
-                    bestDistance = d;
-                }
-                if (best != null) return best;
-            }
-            return null;
+            return CableSceneQueries.FindNearbyTerminal(picked, point, maxDistance);
         }
 
         /// <summary>
@@ -1024,33 +807,7 @@ namespace TokageWorks
         /// </summary>
         public static Transform FindTerminalOnRay(GameObject picked, Ray ray, Vector3 hitPoint, float maxDistance)
         {
-            var scopes = new List<List<Transform>>();
-            CollectTerminalScopes(picked, scopes);
-            return NearestTerminalOnRay(scopes, ray, hitPoint, maxDistance);
-        }
-
-        private static Transform NearestTerminalOnRay(List<List<Transform>> scopes, Ray ray, Vector3 hitPoint, float maxDistance)
-        {
-            Vector3 direction = ray.direction.normalized;
-            float farthest = Vector3.Dot(hitPoint - ray.origin, direction) + maxDistance;
-            foreach (List<Transform> markers in scopes)
-            {
-                Transform best = null;
-                float bestDistance = maxDistance * maxDistance;
-                foreach (Transform t in markers)
-                {
-                    if (t == null) continue;
-                    Vector3 v = t.position - ray.origin;
-                    float along = Vector3.Dot(v, direction);
-                    if (along < 0f || along > farthest) continue;
-                    float d = (v - direction * along).sqrMagnitude;
-                    if (d > bestDistance) continue;
-                    best = t;
-                    bestDistance = d;
-                }
-                if (best != null) return best;
-            }
-            return null;
+            return CableSceneQueries.FindTerminalOnRay(picked, ray, hitPoint, maxDistance);
         }
 
         /// <summary>
@@ -1058,23 +815,7 @@ namespace TokageWorks
         /// </summary>
         public static void FindTerminalsAround(GameObject picked, Vector3 point, float maxDistance, List<Transform> into)
         {
-            var scopes = new List<List<Transform>>();
-            CollectTerminalScopes(picked, scopes);
-            into.Clear();
-            TerminalsAround(scopes, point, maxDistance, into);
-        }
-
-        private static void TerminalsAround(List<List<Transform>> scopes, Vector3 point, float maxDistance, List<Transform> into)
-        {
-            float limit = maxDistance * maxDistance;
-            foreach (List<Transform> markers in scopes)
-            {
-                foreach (Transform t in markers)
-                {
-                    if (t != null && (t.position - point).sqrMagnitude <= limit) into.Add(t);
-                }
-                if (into.Count > 0) return;
-            }
+            CableSceneQueries.FindTerminalsAround(picked, point, maxDistance, into);
         }
 
         /// <summary>
@@ -1092,14 +833,14 @@ namespace TokageWorks
                 portScopes.Clear();
                 return;
             }
-            GameObject picked = PickTarget(mousePosition, settings);
+            GameObject picked = CableSceneQueries.PickTarget(mousePosition, settings);
             if (picked != portHoverObject || portScopes.Count == 0)
             {
                 portHoverObject = picked;
-                CollectTerminalScopes(picked, portScopes);
+                CableSceneQueries.CollectTerminalScopes(picked, portScopes);
             }
-            TerminalsAround(portScopes, surfacePoint, TERMINAL_REVEAL_DISTANCE, portShown);
-            portSnap = NearestTerminalOnRay(portScopes, HandleUtility.GUIPointToWorldRay(mousePosition), surfacePoint, TERMINAL_SNAP_DISTANCE);
+            CableSceneQueries.TerminalsAround(portScopes, surfacePoint, TERMINAL_REVEAL_DISTANCE, portShown);
+            portSnap = CableSceneQueries.NearestTerminalOnRay(portScopes, HandleUtility.GUIPointToWorldRay(mousePosition), surfacePoint, TERMINAL_SNAP_DISTANCE);
         }
 
         private void ClearPorts()
@@ -1208,62 +949,16 @@ namespace TokageWorks
             }
         }
 
-        /// <summary>
-        /// 端点をクリックした位置に置く。point は面からケーブルの半径ぶん浮かせた位置。
-        /// 端子の付いた端を壁や機材の側面に置いたときは、端子が面に挿さるよう面の上に置き、ケーブルが面に垂直に出るよう向きを指定する。
-        /// 床や机の上のような上向きの面では、端子ごと寝かせて置く（挿したいときは、ウィンドウの「面に垂直」を押す）。
-        /// </summary>
-        internal static void PlaceEndpoint(CableData data, CableControlPoint cp, bool isStart, Vector3 point, Vector3 surfaceNormal)
-        {
-            CableSettings s = data.settings;
-            CableConnectorType connector = s.ResolvedConnector(isStart);
-            cp.surfaceNormal = surfaceNormal;
-            cp.surfacePoint = point - surfaceNormal * s.Radius;
-            if (connector != CableConnectorType.None && cp.HasSurfaceNormal)
-            {
-                if (cp.SurfaceFacesUp) cp.LayOnSurface(s.Radius);
-                else cp.StandOnSurface(s.Radius, true);
-            }
-            else
-            {
-                cp.position = point;
-            }
-        }
-
         /// <summary>マウスの下の面を探す。Collider がなければ仮の床（なければ高さ 0 の平面）に置く。</summary>
         public static bool TryPick(Vector2 mousePosition, CableSettings settings, out Vector3 point, out Vector3 normal)
         {
-            bool onCollider;
-            return TryPick(mousePosition, settings, out point, out normal, out onCollider);
+            return CableSceneQueries.TryPick(mousePosition, settings, out point, out normal);
         }
 
         /// <param name="onCollider">Collider の面に当たったら true（仮の床や高さ 0 の平面なら false）</param>
         public static bool TryPick(Vector2 mousePosition, CableSettings settings, out Vector3 point, out Vector3 normal, out bool onCollider)
         {
-            onCollider = false;
-            Ray ray = HandleUtility.GUIPointToWorldRay(mousePosition);
-            float radius = settings.Radius;
-            RaycastHit hit;
-            if (settings.environmentCollision &&
-                Physics.Raycast(ray, out hit, 2000f, settings.collisionMask, QueryTriggerInteraction.Ignore))
-            {
-                normal = hit.normal;
-                point = hit.point + hit.normal * radius;
-                onCollider = true;
-                return true;
-            }
-            float height = settings.useFloorPlane ? settings.floorHeight : 0f;
-            var plane = new Plane(Vector3.up, new Vector3(0f, height, 0f));
-            float enter;
-            if (plane.Raycast(ray, out enter))
-            {
-                normal = Vector3.up;
-                point = ray.GetPoint(enter) + Vector3.up * radius;
-                return true;
-            }
-            point = Vector3.zero;
-            normal = Vector3.up;
-            return false;
+            return CableSceneQueries.TryPick(mousePosition, settings, out point, out normal, out onCollider);
         }
 
         // ---------- 棒に巻きつける ----------
@@ -1280,7 +975,7 @@ namespace TokageWorks
                 // マウスの下の物を調べるのは重い。クリックのときと、動いているあいだは間をあけて調べる
                 rodPickTime = now;
                 Ray ray = HandleUtility.GUIPointToWorldRay(e.mousePosition);
-                rodHover = TryPickRod(ray, PickVisible(e.mousePosition), data.settings,
+                rodHover = CableSceneQueries.TryPickRod(ray, CableSceneQueries.PickVisible(e.mousePosition), data.settings,
                     out rodAxisPoint, out rodRadius, out rodSurfacePoint);
                 view.Repaint();
             }
@@ -1323,8 +1018,7 @@ namespace TokageWorks
                 }
                 else
                 {
-                    Undo.RecordObject(data, "Add Cable Wrap");
-                    selectedPoint = AddWrap(data, wrapAxisStart, rodAxisPoint, (wrapStartRadius + rodRadius) * 0.5f);
+                    selectedPoint = CableSceneEdits.AddWrap(data, wrapAxisStart, rodAxisPoint, (wrapStartRadius + rodRadius) * 0.5f);
                     SetMode(Mode.None);
                     if (ControlPointsChanged != null) ControlPointsChanged();
                 }
@@ -1338,24 +1032,7 @@ namespace TokageWorks
         /// </summary>
         public static int AddWrap(CableData data, Vector3 axisStart, Vector3 axisEnd, float rodRadius)
         {
-            var cps = data.controlPoints;
-            int index = FindInsertIndex(data, (axisStart + axisEnd) * 0.5f);
-            Vector3 toward = cps[index - 1].position;
-            if (index - 1 > 0 && CableFollow.IsValid(cps[index - 1])) toward = cps[index - 1].followPath[cps[index - 1].followPath.Length - 1];
-            else if (index - 1 > 0 && CableWrap.IsValid(cps[index - 1])) toward = cps[index - 1].wrapEnd;
-            // クリックの順が逆（ケーブルが来る側から遠いほうを先にクリックした）なら入れ替える。
-            // そのままだと、ケーブルが棒の向こうの端まで行ってから巻きながら戻り、もう一度同じ所を通って次の点へ向かう
-            Vector3 next = cps[index].position;
-            float asClicked = Vector3.Distance(toward, axisStart) + Vector3.Distance(axisEnd, next);
-            float swapped = Vector3.Distance(toward, axisEnd) + Vector3.Distance(axisStart, next);
-            if (swapped < asClicked - 1e-4f)
-            {
-                Vector3 keep = axisStart;
-                axisStart = axisEnd;
-                axisEnd = keep;
-            }
-            cps.Insert(index, CableWrap.Create(axisStart, axisEnd, rodRadius, toward));
-            return index;
+            return CableSceneEdits.InsertWrap(data, axisStart, axisEnd, rodRadius);
         }
 
         // ---------- ほかのケーブルに沿わせる ----------
@@ -1458,7 +1135,7 @@ namespace TokageWorks
         /// </summary>
         private int FindFollowCandidate(Vector2 mousePosition)
         {
-            int index = followCandidates.IndexOf(PickVisible(mousePosition));
+            int index = followCandidates.IndexOf(CableSceneQueries.PickVisible(mousePosition));
             if (index >= 0) return index;
             float best = FOLLOW_PICK_PIXELS;
             for (int i = 0; i < followCandidates.Count; i++)
@@ -1474,72 +1151,13 @@ namespace TokageWorks
             return index;
         }
 
-        /// <summary>マウスの下に見えている物。このツールのプレビューのような、隠しオブジェクトは飛ばす</summary>
-        private static GameObject PickVisible(Vector2 mousePosition)
-        {
-            GameObject picked = HandleUtility.PickGameObject(mousePosition, false);
-            if (picked != null && (picked.hideFlags & HideFlags.HideInHierarchy) != 0)
-            {
-                picked = HandleUtility.PickGameObject(mousePosition, false, new[] { picked });
-            }
-            return picked;
-        }
-
         /// <summary>
         /// マウスの下の面（差し込み口を置く所）。見えているメッシュの面を先に取り、取れなければ Collider の面。
         /// target は面の持ち主。何も無ければ false
         /// </summary>
         public static bool TryPickSurface(Vector2 mousePosition, out GameObject target, out Vector3 point, out Vector3 normal)
         {
-            Ray ray = HandleUtility.GUIPointToWorldRay(mousePosition);
-            target = PickVisible(mousePosition);
-            if (target != null)
-            {
-                var filter = target.GetComponent<MeshFilter>();
-                if (filter != null && filter.sharedMesh != null &&
-                    RaycastMesh(ray, filter.sharedMesh, target.transform.localToWorldMatrix, 2000f, out point, out normal))
-                {
-                    // 裏から見えている面（片面のメッシュの裏など）でも、法線は見ている側へ向ける
-                    if (Vector3.Dot(normal, ray.direction) > 0f) normal = -normal;
-                    return true;
-                }
-            }
-            RaycastHit hit;
-            if (Physics.Raycast(ray, out hit, 2000f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
-            {
-                target = hit.collider.gameObject;
-                point = hit.point;
-                normal = hit.normal;
-                return true;
-            }
-            target = null;
-            point = Vector3.zero;
-            normal = Vector3.up;
-            return false;
-        }
-
-        // HandleUtility.IntersectRayMesh（Unity の内部メソッド）。Collider の無い物でも、見えているメッシュの面を取れる
-        private static System.Reflection.MethodInfo intersectRayMesh;
-        private static bool intersectRayMeshSearched;
-
-        internal static bool RaycastMesh(Ray ray, Mesh mesh, Matrix4x4 matrix, float maxDistance, out Vector3 point, out Vector3 normal)
-        {
-            point = Vector3.zero;
-            normal = Vector3.up;
-            if (!intersectRayMeshSearched)
-            {
-                intersectRayMeshSearched = true;
-                intersectRayMesh = typeof(HandleUtility).GetMethod("IntersectRayMesh",
-                    System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
-            }
-            if (intersectRayMesh == null || mesh == null) return false;
-            var args = new object[] { ray, mesh, matrix, null };
-            if (!(bool)intersectRayMesh.Invoke(null, args)) return false;
-            var hit = (RaycastHit)args[3];
-            if (Vector3.Distance(ray.origin, hit.point) > maxDistance) return false;
-            point = hit.point;
-            normal = hit.normal;
-            return true;
+            return CableSceneQueries.TryPickSurface(mousePosition, out target, out point, out normal);
         }
 
         /// <summary>
@@ -1549,57 +1167,7 @@ namespace TokageWorks
         public static bool TryPickRod(Ray ray, GameObject picked, CableSettings settings,
             out Vector3 axisPoint, out float radius, out Vector3 surfacePoint)
         {
-            axisPoint = Vector3.zero;
-            surfacePoint = Vector3.zero;
-            radius = 0f;
-            Vector3 normal;
-            CableWrap.SurfaceCast cast = null;
-
-            MeshFilter filter = picked != null ? picked.GetComponent<MeshFilter>() : null;
-            if (filter != null && filter.sharedMesh != null)
-            {
-                Mesh mesh = filter.sharedMesh;
-                Matrix4x4 matrix = filter.transform.localToWorldMatrix;
-                if (RaycastMesh(ray, mesh, matrix, 2000f, out surfacePoint, out normal))
-                {
-                    cast = (Ray r, float max, out Vector3 p, out Vector3 n) => RaycastMesh(r, mesh, matrix, max, out p, out n);
-                    if (CableWrap.MeasureRod(cast, surfacePoint, normal, out axisPoint, out radius)) return true;
-                }
-            }
-
-            RaycastHit hit;
-            if (!Physics.Raycast(ray, out hit, 2000f, settings.collisionMask, QueryTriggerInteraction.Ignore)) return false;
-            Collider collider = hit.collider;
-            surfacePoint = hit.point;
-            cast = (Ray r, float max, out Vector3 p, out Vector3 n) =>
-            {
-                RaycastHit h;
-                bool ok = collider.Raycast(r, out h, max);
-                p = h.point;
-                n = h.normal;
-                return ok;
-            };
-            return CableWrap.MeasureRod(cast, surfacePoint, hit.normal, out axisPoint, out radius);
-        }
-
-        /// <summary>新しい中間点を入れる位置（いちばん近い区間のあいだ）</summary>
-        private static int FindInsertIndex(CableData data, Vector3 point)
-        {
-            var cps = data.controlPoints;
-            int best = cps.Count - 1;
-            float bestDistance = float.PositiveInfinity;
-            for (int i = 0; i < cps.Count - 1; i++)
-            {
-                float t;
-                Vector3 closest = CableMath.ClosestPointOnSegment(point, cps[i].position, cps[i + 1].position, out t);
-                float d = (closest - point).sqrMagnitude;
-                if (d < bestDistance)
-                {
-                    bestDistance = d;
-                    best = i + 1;
-                }
-            }
-            return best;
+            return CableSceneQueries.TryPickRod(ray, picked, settings, out axisPoint, out radius, out surfacePoint);
         }
 
         // ---------- つまんで直す ----------
@@ -1647,28 +1215,8 @@ namespace TokageWorks
             Vector3 moved = Handles.PositionHandle(p, Quaternion.identity);
             if (EditorGUI.EndChangeCheck())
             {
-                Undo.RecordObject(data, "Move Cable");
-                MoveWithFalloff(data, grabbedParticle, moved - p, segLen);
+                CableSceneEdits.MoveShape(data, grabbedParticle, moved - p, segLen, grabRadius, startLocked, endLocked);
                 if (ShapeEdited != null) ShapeEdited();
-            }
-        }
-
-        /// <summary>つまんだ粒子を動かし、近くの粒子も離れるほど小さく一緒に動かす</summary>
-        private void MoveWithFalloff(CableData data, int index, Vector3 delta, float segLen)
-        {
-            Vector3[] pos = data.positions;
-            float range = Mathf.Max(grabRadius, segLen);
-            int reach = Mathf.CeilToInt(range * 2f / segLen);
-            for (int k = index - reach; k <= index + reach; k++)
-            {
-                if (k < 0 || k >= pos.Length) continue;
-                // 端子につながっている端は、つなぐ先だけで位置を決める。つまんでも動かさない
-                if ((k == 0 && startLocked) || (k == pos.Length - 1 && endLocked)) continue;
-                if (k != index && data.IsPinned(k)) continue;
-                if (k == index && data.anchorPinned != null && data.anchorPinned[k]) continue;
-                float d = Mathf.Abs(k - index) * segLen / range;
-                float w = Mathf.Exp(-2f * d * d);
-                pos[k] += delta * w;
             }
         }
     }
