@@ -113,7 +113,7 @@ pw = (W - GAP) // 2
 # 切り出す範囲は、手前の端子の先まで入る所にする（奥の端は入れなくてよい）。札は端子に重ならないよう上に置く
 paste(im, shots + "/promo_colors_square.png", (8, 405, 1028, 818), (MARGIN, TOP, W, half), "ケーブルと端子の色は7色")
 paste(im, shots + "/promo_variety_square.png", (540, 395, 1080, 841), (MARGIN, TOP + half + GAP, pw, half), "カールコード")
-paste(im, shots + "/promo_variety_square.png", (0, 395, 540, 841), (MARGIN + pw + GAP, TOP + half + GAP, pw, half), "黄・白・赤の3本並び")
+paste(im, shots + "/promo_variety_square.png", (205, 415, 675, 803), (MARGIN + pw + GAP, TOP + half + GAP, pw, half), "黄・白・赤の3本並び")
 im.save(out_dir + "/booth_v110_variety.png")
 
 # ケーブルの上に乗る
