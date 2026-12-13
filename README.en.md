@@ -95,7 +95,7 @@ The package code (`Packages/works.tokage.cable-generator/Editor`) is split into 
 | Folder | Contents |
 |---|---|
 | `UI` | Windows, Scene view handles, inspectors. They draw, take input, and call `Services` below |
-| `Services` | Things that read and write Unity scenes and assets: saving, ports, materials, backups, refitting. The state and operations of the cable being made (`CableEditSession`), the Scene view edits (`CableSceneEdits`) and scene lookups (`CableSceneQueries`) also live here, so tests can call them without opening the window |
+| `Services` | Things that read and write Unity scenes and assets: saving, ports, materials, backups, refitting. The state and operations of the cable being made, plus what the window shows and whether its buttons are enabled (`CableEditSession`), the Scene view edits (`CableSceneEdits`) and scene lookups (`CableSceneQueries`) also live here, so tests can call them without opening the window |
 | `Core` | The math that builds the shape and the mesh (initial shape, settling, wrapping, fasteners, connectors) |
 | `Data` | Saved data (`CableData`, `CableSettings`), enums, presets |
 | `Text` | The mechanism for on-screen text (`L`) |

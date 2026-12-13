@@ -10,7 +10,7 @@ namespace TokageWorks
     /// ケーブル生成ウィンドウが 1 つ持つ。Undo に記録するので、ウィンドウとは別のオブジェクトにしてある
     /// （シーンにもアセットにも保存しない。ドメインリロードには耐える）。
     /// </summary>
-    internal sealed class CableEditSession : ScriptableObject
+    internal sealed partial class CableEditSession : ScriptableObject
     {
         /// <summary>段階。待機中は最初の画面を出し、Scene ビューにも何も出さない</summary>
         public enum Stage

@@ -1,0 +1,215 @@
+#if UNITY_EDITOR
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+
+namespace TokageWorks
+{
+    /// <summary>
+    /// 画面が聞くこと（押せるか・出す文）と、欄からの書き換え（CableEditSession.Screen.cs）を、ウィンドウを開かずに直接呼ぶテスト。
+    /// </summary>
+    public class CableEditSessionScreenTests
+    {
+        private const string TEMP_FOLDER = "Assets/__CableSessionScreenTestTemp";
+        private const string BACKUP_FOLDER = "Temp/__CableSessionScreenBackupTest";
+        private const string NO_RECORD = "(記録なし)";
+
+        private static readonly Vector3 START = new Vector3(70f, 0.3f, 70f);
+        private static readonly Vector3 END = new Vector3(71.5f, 0.3f, 70f);
+
+        private CableEditSession session;
+        private GameObject root;
+        private GameObject marker;
+        private Transform portB;
+
+        [SetUp]
+        public void SetUp()
+        {
+            CableBackup.RootFolder = BACKUP_FOLDER;
+            root = new GameObject("__CableSessionScreenTestRoot");
+            portB = new GameObject("PortB [HDMI]").transform;
+            portB.SetParent(root.transform);
+            portB.position = END;
+            marker = new GameObject("__CableSessionScreenTestMarker");
+
+            session = ScriptableObject.CreateInstance<CableEditSession>();
+            session.hideFlags = HideFlags.DontSave;
+            session.EnsureWorking();
+            // Scene ビューは無いので、何もしない既定のままつなぐ
+            session.Attach(session.scene);
+            session.bakeFolder = TEMP_FOLDER;
+            session.confirm = (title, text, ok, cancel) => true;
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            if (session != null)
+            {
+                session.ExitToIdle();
+                session.Detach();
+                if (session.working != null) Object.DestroyImmediate(session.working);
+                Object.DestroyImmediate(session);
+            }
+            if (root != null) Object.DestroyImmediate(root);
+            if (marker != null) Object.DestroyImmediate(marker);
+            if (AssetDatabase.IsValidFolder(TEMP_FOLDER)) AssetDatabase.DeleteAsset(TEMP_FOLDER);
+            if (System.IO.Directory.Exists(BACKUP_FOLDER)) System.IO.Directory.Delete(BACKUP_FOLDER, true);
+            CableBackup.RootFolder = null;
+        }
+
+        private void PlaceEnds()
+        {
+            session.StartNew();
+            session.working.controlPoints.Add(new CableControlPoint { position = START, pinned = true });
+            session.working.controlPoints.Add(new CableControlPoint { position = END, pinned = true });
+            session.OnControlPointsChanged();
+            Assert.IsTrue(session.working.HasShape, "場面の前提：形ができている");
+        }
+
+        private void PlaceMiddle()
+        {
+            session.StartNew();
+            session.working.controlPoints.Add(new CableControlPoint { position = START, pinned = true });
+            session.working.controlPoints.Add(new CableControlPoint { position = (START + END) * 0.5f + Vector3.forward * 0.2f, pinned = true });
+            session.working.controlPoints.Add(new CableControlPoint { position = END, pinned = true });
+            session.OnControlPointsChanged();
+            Assert.IsTrue(session.working.HasShape, "場面の前提：形ができている");
+        }
+
+        /// <summary>act の記録が 1 回の Undo で戻ることを確かめるために、直前の記録を区切って、act の記録の名前を返す</summary>
+        private string RecordedName(System.Action act)
+        {
+            Undo.RecordObject(marker, NO_RECORD);
+            marker.name += "_";
+            Undo.FlushUndoRecordObjects();
+            Undo.IncrementCurrentGroup();
+            act();
+            Undo.FlushUndoRecordObjects();
+            return Undo.GetCurrentGroupName();
+        }
+
+        [Test]
+        public void LengthSummary_IsADash_UntilBothEndsAreThere()
+        {
+            session.StartNew();
+            Assert.AreEqual("—", session.LengthSummary(0.2f), "点が無いとき");
+            session.working.controlPoints.Add(new CableControlPoint { position = START, pinned = true });
+            Assert.AreEqual("—", session.LengthSummary(0.2f), "点が 1 つのとき");
+            PlaceEnds();
+            StringAssert.IsMatch(@"^\d+[.,]\d\d m", session.LengthSummary(session.working.lengthSlack), "2 点なら、全長が「0.00 m」の形で入る");
+        }
+
+        [Test]
+        public void EndNeedsOpen_IsTrue_ForAPathLeftOver_OrACustomConnector()
+        {
+            PlaceEnds();
+            Assert.IsFalse(session.EndNeedsOpen(true), "何も無ければ、たたんでよい");
+            Assert.IsFalse(session.EndNeedsOpen(false));
+
+            session.working.fromPath = "Missing/Port";
+            Assert.IsTrue(session.EndNeedsOpen(true), "つないでいない端に、記録したパスが残っている");
+            Assert.IsFalse(session.EndNeedsOpen(false), "反対の端は関係ない");
+            session.working.fromPath = null;
+
+            session.working.settings.endConnector = CableConnectorType.Custom;
+            Assert.IsTrue(session.EndNeedsOpen(false), "登録した端子は開いておく");
+            Assert.IsFalse(session.EndNeedsOpen(true));
+        }
+
+        [Test]
+        public void PortMismatch_Tells_WhenTheConnectorDiffersFromThePort()
+        {
+            PlaceEnds();
+            session.endTerminal = portB;
+            session.working.settings.endConnector = CableConnectorType.Rca;
+            string text;
+            CableConnectorType expected;
+            bool swap;
+            Assert.IsTrue(session.PortMismatch(false, out text, out expected, out swap), "[HDMI] の差し込み口に RCA は合わない");
+            Assert.AreEqual(CableConnectorType.Hdmi, expected);
+            Assert.IsFalse(swap, "端子の付いている端なので、入れ替えではなく端子を変える");
+            StringAssert.Contains(CableConnectorBuilder.DisplayName(CableConnectorType.Hdmi), text, "文に、合う端子の名前が入る");
+
+            session.working.settings.endConnector = CableConnectorType.Hdmi;
+            Assert.IsFalse(session.PortMismatch(false, out text, out expected, out swap), "合っていれば知らせない");
+        }
+
+        [Test]
+        public void NextStepHint_PointsAtTheSimulation_BeforeTheShapeSettles()
+        {
+            session.StartNew();
+            Assert.IsTrue(string.IsNullOrEmpty(session.NextStepHint()), "形が無いうちは、何も書かない");
+            PlaceEnds();
+            StringAssert.Contains("重力でなじませる", session.NextStepHint());
+        }
+
+        [Test]
+        public void BakeNameNote_IsNull_UnlessTheNameIsTaken()
+        {
+            AssetDatabase.CreateFolder("Assets", "__CableSessionScreenTestTemp");
+            session.bakeName = "ScreenFresh";
+            Assert.IsNull(session.BakeNameNote(), "同じ名前のアセットが無ければ、出さない");
+
+            AssetDatabase.CreateAsset(ScriptableObject.CreateInstance<CableData>(), TEMP_FOLDER + "/ScreenTaken.asset");
+            session.bakeName = "ScreenTaken";
+            string note = session.BakeNameNote();
+            Assert.IsNotNull(note, "同じ名前があれば、付く名前を知らせる");
+            StringAssert.Contains("ScreenTaken 1", note, "名前の空白は、折り返さない空白にする");
+        }
+
+        [Test]
+        public void CanSave_AndCanSimulate_FollowTheShape()
+        {
+            session.StartNew();
+            Assert.IsFalse(session.CanSave, "点が無いとき");
+            Assert.IsFalse(session.CanSimulate);
+            Assert.IsFalse(session.CanGrab);
+            PlaceEnds();
+            Assert.IsTrue(session.CanSave, "形ができたら");
+            Assert.IsTrue(session.CanSimulate);
+            Assert.IsTrue(session.CanGrab);
+            Assert.IsTrue(session.CanRebuild);
+        }
+
+        [Test]
+        public void SetConnector_IsOneUndo()
+        {
+            PlaceEnds();
+            CableConnectorType before = session.working.settings.endConnector;
+            string name = RecordedName(() => session.SetConnector(false, CableConnectorType.Hdmi));
+            Assert.AreEqual("Set Cable Connector", name);
+            Assert.AreEqual(CableConnectorType.Hdmi, session.working.settings.endConnector);
+            Assert.AreEqual(0, session.typeIndex, "端子を変えたら、プリセットはカスタムになる");
+            Undo.PerformUndo();
+            Assert.AreEqual(before, session.working.settings.endConnector, "1 回の Undo で、端子が戻る");
+        }
+
+        [Test]
+        public void RemovePoints_IsOneUndo()
+        {
+            PlaceMiddle();
+            Assert.AreEqual(3, session.working.controlPoints.Count);
+            string name = RecordedName(() => session.RemovePoints(1, 1));
+            Assert.AreEqual("Remove Cable Point", name);
+            Assert.AreEqual(2, session.working.controlPoints.Count);
+            Undo.PerformUndo();
+            Assert.AreEqual(3, session.working.controlPoints.Count, "1 回の Undo で、点が戻る");
+        }
+
+        [Test]
+        public void TogglePin_IsOneUndo()
+        {
+            PlaceEnds();
+            int g = session.working.positions.Length / 2;
+            Assert.IsTrue(session.CanPinParticle(g), "場面の前提：真ん中の粒子は固定できる");
+            Assert.IsFalse(session.IsParticlePinned(g));
+            string name = RecordedName(() => session.TogglePin(g));
+            Assert.AreEqual("Pin Cable Particle", name);
+            Assert.IsTrue(session.IsParticlePinned(g));
+            Undo.PerformUndo();
+            Assert.IsFalse(session.IsParticlePinned(g), "1 回の Undo で、固定が戻る");
+        }
+    }
+}
+#endif

@@ -72,7 +72,7 @@ VRC Light Volumes や Mochie のシェーダーが入っていれば、それら
 | フォルダ | 中身 |
 |---|---|
 | `UI` | ウィンドウ、Scene ビューのハンドル、インスペクター。描いて、入力を受けて、下の `Services` を呼ぶ |
-| `Services` | 保存、差し込み口、マテリアル、控え、合わせ直しなど、Unity のシーンやアセットを読み書きする処理。ケーブルを 1 本作っているあいだの状態と操作（`CableEditSession`）、Scene ビューでの書き換え（`CableSceneEdits`）と調べる処理（`CableSceneQueries`）もここにあり、ウィンドウを開かずにテストから呼べる |
+| `Services` | 保存、差し込み口、マテリアル、控え、合わせ直しなど、Unity のシーンやアセットを読み書きする処理。ケーブルを 1 本作っているあいだの状態と操作、画面に出す文やボタンを押せるかの判断（`CableEditSession`）、Scene ビューでの書き換え（`CableSceneEdits`）と調べる処理（`CableSceneQueries`）もここにあり、ウィンドウを開かずにテストから呼べる |
 | `Core` | 形とメッシュを作る計算（初期形状、なじませ、巻きつけ、留め具、端子） |
 | `Data` | 保存するデータ（`CableData`、`CableSettings`）、列挙型、プリセット |
 | `Text` | 画面に出す文の仕組み（`L`） |
