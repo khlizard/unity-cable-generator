@@ -1,0 +1,786 @@
+ctor TokageWorks.CableAutoRouter+EndOffset()
+ctor TokageWorks.CableAutoRouter+RegeneratePlan()
+ctor TokageWorks.CableCollisionSolver(TokageWorks.CableSettings settings)
+ctor TokageWorks.CableConnection()
+ctor TokageWorks.CableConnectorDefinition()
+ctor TokageWorks.CableConnectorDefinitionEditor()
+ctor TokageWorks.CableControlPoint()
+ctor TokageWorks.CableCustomizeWindow()
+ctor TokageWorks.CableData()
+ctor TokageWorks.CableFasten+SurfaceProbe(System.Object object, System.IntPtr method)
+ctor TokageWorks.CableGeneratorWindow()
+ctor TokageWorks.CableNeighbors()
+ctor TokageWorks.CablePresets+Preset()
+ctor TokageWorks.CableSceneHandles()
+ctor TokageWorks.CableSelfCollision()
+ctor TokageWorks.CableSettings()
+ctor TokageWorks.CableShapeInitializer+GroundSampler(System.Object object, System.IntPtr method)
+ctor TokageWorks.CableShapeInitializer+ObstacleTest(System.Object object, System.IntPtr method)
+ctor TokageWorks.CableShapeInitializer+Result()
+ctor TokageWorks.CableSimulationRunner()
+ctor TokageWorks.CableSimulationSolver(TokageWorks.CableSettings settings, UnityEngine.Vector3[] positions, System.Boolean[] pinned, UnityEngine.Vector3[] restShape, System.Boolean tether = False, TokageWorks.CableNeighbors neighbors = null)
+ctor TokageWorks.CableWrap+SurfaceCast(System.Object object, System.IntPtr method)
+enum TokageWorks.CableAutoRouter+RegenerateKind.Fail = 1
+enum TokageWorks.CableAutoRouter+RegenerateKind.Nudge = 3
+enum TokageWorks.CableAutoRouter+RegenerateKind.Rebuild = 4
+enum TokageWorks.CableAutoRouter+RegenerateKind.Skip = 0
+enum TokageWorks.CableAutoRouter+RegenerateKind.Unchanged = 2
+enum TokageWorks.CableColor.Black = 0
+enum TokageWorks.CableColor.Blue = 4
+enum TokageWorks.CableColor.Gray = 2
+enum TokageWorks.CableColor.Green = 6
+enum TokageWorks.CableColor.Red = 3
+enum TokageWorks.CableColor.White = 1
+enum TokageWorks.CableColor.Yellow = 5
+enum TokageWorks.CableConnectorAxis.MinusX = 1
+enum TokageWorks.CableConnectorAxis.MinusY = 3
+enum TokageWorks.CableConnectorAxis.MinusZ = 5
+enum TokageWorks.CableConnectorAxis.PlusX = 0
+enum TokageWorks.CableConnectorAxis.PlusY = 2
+enum TokageWorks.CableConnectorAxis.PlusZ = 4
+enum TokageWorks.CableConnectorColor.Black = 3
+enum TokageWorks.CableConnectorColor.Red = 0
+enum TokageWorks.CableConnectorColor.White = 1
+enum TokageWorks.CableConnectorColor.Yellow = 2
+enum TokageWorks.CableConnectorType.AcPlug2P = 7
+enum TokageWorks.CableConnectorType.AcPlug2PE = 8
+enum TokageWorks.CableConnectorType.Bnc = 18
+enum TokageWorks.CableConnectorType.CType30A = 10
+enum TokageWorks.CableConnectorType.Centronics36 = 24
+enum TokageWorks.CableConnectorType.Custom = 100
+enum TokageWorks.CableConnectorType.DSub25 = 23
+enum TokageWorks.CableConnectorType.DcPlug = 20
+enum TokageWorks.CableConnectorType.DcPlugL = 25
+enum TokageWorks.CableConnectorType.Dvi = 22
+enum TokageWorks.CableConnectorType.Hdmi = 11
+enum TokageWorks.CableConnectorType.IecC13 = 9
+enum TokageWorks.CableConnectorType.IecC14 = 19
+enum TokageWorks.CableConnectorType.MiniPhone = 14
+enum TokageWorks.CableConnectorType.MiniPhoneL = 26
+enum TokageWorks.CableConnectorType.None = 0
+enum TokageWorks.CableConnectorType.Phone = 6
+enum TokageWorks.CableConnectorType.Rca = 1
+enum TokageWorks.CableConnectorType.Rj45 = 13
+enum TokageWorks.CableConnectorType.Speakon = 15
+enum TokageWorks.CableConnectorType.UsbA = 2
+enum TokageWorks.CableConnectorType.UsbB = 3
+enum TokageWorks.CableConnectorType.UsbC = 12
+enum TokageWorks.CableConnectorType.Vga = 21
+enum TokageWorks.CableConnectorType.Xlr5Female = 17
+enum TokageWorks.CableConnectorType.Xlr5Male = 16
+enum TokageWorks.CableConnectorType.XlrFemale = 5
+enum TokageWorks.CableConnectorType.XlrMale = 4
+enum TokageWorks.CableFastenerColor.Black = 1
+enum TokageWorks.CableFastenerColor.Silver = 2
+enum TokageWorks.CableFastenerColor.White = 0
+enum TokageWorks.CableFastenerType.Clip = 2
+enum TokageWorks.CableFastenerType.None = 0
+enum TokageWorks.CableFastenerType.Tape = 1
+enum TokageWorks.CableMaterialKind.Auto = 0
+enum TokageWorks.CableMaterialKind.LightVolumes = 2
+enum TokageWorks.CableMaterialKind.Mochie = 3
+enum TokageWorks.CableMaterialKind.Standard = 1
+enum TokageWorks.CableSceneHandles+Mode.AddFastened = 7
+enum TokageWorks.CableSceneHandles+Mode.AddPoint = 3
+enum TokageWorks.CableSceneHandles+Mode.Grab = 4
+enum TokageWorks.CableSceneHandles+Mode.None = 0
+enum TokageWorks.CableSceneHandles+Mode.PickBundle = 8
+enum TokageWorks.CableSceneHandles+Mode.PickFollow = 6
+enum TokageWorks.CableSceneHandles+Mode.PickWrap = 5
+enum TokageWorks.CableSceneHandles+Mode.PlaceEnd = 2
+enum TokageWorks.CableSceneHandles+Mode.PlaceStart = 1
+event TokageWorks.CableBackup.Restored : System.Action
+event TokageWorks.CableSceneHandles.BundlePicked : System.Action<UnityEngine.GameObject>
+event TokageWorks.CableSceneHandles.ColliderMissing : System.Action<UnityEngine.GameObject, System.String>
+event TokageWorks.CableSceneHandles.ControlPointsChanged : System.Action
+event TokageWorks.CableSceneHandles.FollowPicked : System.Action<UnityEngine.GameObject>
+event TokageWorks.CableSceneHandles.ShapeEdited : System.Action
+event TokageWorks.CableSceneHandles.StateChanged : System.Action
+event TokageWorks.CableSceneHandles.TerminalFound : System.Action<System.Boolean, UnityEngine.Transform>
+event TokageWorks.CableSceneHandles.TerminalMissed : System.Action<System.Boolean>
+event TokageWorks.CableSimulationRunner.Finished : System.Action
+event TokageWorks.CableSimulationRunner.Updated : System.Action
+field TokageWorks.CableAssetBaker.DEFAULT_FOLDER : const System.String = Assets/CableGenerator/Cables
+field TokageWorks.CableAssetBaker.DEFAULT_NAME : const System.String = Cable
+field TokageWorks.CableAutoRouter+EndOffset.angle : System.Single
+field TokageWorks.CableAutoRouter+EndOffset.distance : System.Single
+field TokageWorks.CableAutoRouter+EndOffset.terminal : UnityEngine.Transform
+field TokageWorks.CableAutoRouter+RegeneratePlan.asset : TokageWorks.CableData
+field TokageWorks.CableAutoRouter+RegeneratePlan.cable : UnityEngine.GameObject
+field TokageWorks.CableAutoRouter+RegeneratePlan.end : TokageWorks.CableAutoRouter+EndOffset
+field TokageWorks.CableAutoRouter+RegeneratePlan.from : UnityEngine.Transform
+field TokageWorks.CableAutoRouter+RegeneratePlan.handEdited : System.Boolean
+field TokageWorks.CableAutoRouter+RegeneratePlan.kind : TokageWorks.CableAutoRouter+RegenerateKind
+field TokageWorks.CableAutoRouter+RegeneratePlan.note : System.String
+field TokageWorks.CableAutoRouter+RegeneratePlan.start : TokageWorks.CableAutoRouter+EndOffset
+field TokageWorks.CableAutoRouter+RegeneratePlan.to : UnityEngine.Transform
+field TokageWorks.CableAutoRouter.CONFIRM_DISTANCE : const System.Single = 0.01
+field TokageWorks.CableAutoRouter.END_ANGLE_TOLERANCE : const System.Single = 1
+field TokageWorks.CableAutoRouter.END_TOLERANCE : const System.Single = 0.001
+field TokageWorks.CableAutoRouter.NUDGE_ANGLE : const System.Single = 10
+field TokageWorks.CableAutoRouter.NUDGE_DISTANCE : const System.Single = 0.05
+field TokageWorks.CableBundle+Occupied.halfWidth : System.Single
+field TokageWorks.CableBundle+Occupied.normal : UnityEngine.Vector3
+field TokageWorks.CableBundle+Occupied.point : UnityEngine.Vector3
+field TokageWorks.CableBundle+Occupied.radius : System.Single
+field TokageWorks.CableConnection.color : System.String
+field TokageWorks.CableConnection.connectorColor : System.String
+field TokageWorks.CableConnection.diameter : System.Single
+field TokageWorks.CableConnection.endConnector : System.String
+field TokageWorks.CableConnection.endCustomConnector : System.String
+field TokageWorks.CableConnection.fromPath : System.String
+field TokageWorks.CableConnection.length : System.Single
+field TokageWorks.CableConnection.name : System.String
+field TokageWorks.CableConnection.preset : System.String
+field TokageWorks.CableConnection.seed : System.Int32
+field TokageWorks.CableConnection.slack : System.Single
+field TokageWorks.CableConnection.startConnector : System.String
+field TokageWorks.CableConnection.startCustomConnector : System.String
+field TokageWorks.CableConnection.toPath : System.String
+field TokageWorks.CableConnection.tripleCord : System.Boolean
+field TokageWorks.CableConnection.tripleJackPitch : System.Single
+field TokageWorks.CableConnection.useFromDirection : System.Boolean
+field TokageWorks.CableConnection.useToDirection : System.Boolean
+field TokageWorks.CableConnection.waypointFastener : System.String[]
+field TokageWorks.CableConnection.waypointNormal : UnityEngine.Vector3[]
+field TokageWorks.CableConnection.waypointPinned : System.Boolean[]
+field TokageWorks.CableConnection.waypoints : UnityEngine.Vector3[]
+field TokageWorks.CableConnectorBuilder.RADIAL_SEGMENTS : const System.Int32 = 24
+field TokageWorks.CableConnectorDefinition.cableEntry : UnityEngine.Vector3
+field TokageWorks.CableConnectorDefinition.displayName : System.String
+field TokageWorks.CableConnectorDefinition.forwardAxis : TokageWorks.CableConnectorAxis
+field TokageWorks.CableConnectorDefinition.materials : UnityEngine.Material[]
+field TokageWorks.CableConnectorDefinition.maxCableDiameter : System.Single
+field TokageWorks.CableConnectorDefinition.mesh : UnityEngine.Mesh
+field TokageWorks.CableConnectorDefinition.meshScale : System.Single
+field TokageWorks.CableConnectorDefinition.seatLength : System.Single
+field TokageWorks.CableConnectorDefinition.upAxis : TokageWorks.CableConnectorAxis
+field TokageWorks.CableConnectorTextures.HEIGHT : const System.Int32 = 512
+field TokageWorks.CableConnectorTextures.WIDTH : const System.Int32 = 512
+field TokageWorks.CableControlPoint.FACING_UP_NORMAL_Y : const System.Single = 0.7
+field TokageWorks.CableControlPoint.direction : UnityEngine.Vector3
+field TokageWorks.CableControlPoint.fastenCover : UnityEngine.Vector3
+field TokageWorks.CableControlPoint.fastenCoverHalfWidth : System.Single
+field TokageWorks.CableControlPoint.fastenCoverRadius : System.Single
+field TokageWorks.CableControlPoint.fastenDirection : UnityEngine.Vector3
+field TokageWorks.CableControlPoint.fastener : TokageWorks.CableFastenerType
+field TokageWorks.CableControlPoint.followName : System.String
+field TokageWorks.CableControlPoint.followPath : UnityEngine.Vector3[]
+field TokageWorks.CableControlPoint.followSide : System.Single
+field TokageWorks.CableControlPoint.pinned : System.Boolean
+field TokageWorks.CableControlPoint.position : UnityEngine.Vector3
+field TokageWorks.CableControlPoint.surfaceNormal : UnityEngine.Vector3
+field TokageWorks.CableControlPoint.surfacePoint : UnityEngine.Vector3
+field TokageWorks.CableControlPoint.useDirection : System.Boolean
+field TokageWorks.CableControlPoint.wrap : System.Boolean
+field TokageWorks.CableControlPoint.wrapEnd : UnityEngine.Vector3
+field TokageWorks.CableControlPoint.wrapJitter : System.Single
+field TokageWorks.CableControlPoint.wrapRadius : System.Single
+field TokageWorks.CableControlPoint.wrapStartDirection : UnityEngine.Vector3
+field TokageWorks.CableControlPoint.wrapTurns : System.Single
+field TokageWorks.CableCustomizeWindow.MENU_PATH : const System.String = Tools/TokageWorks/Ports and Custom Connectors
+field TokageWorks.CableData.DEFAULT_LENGTH_SLACK : const System.Single = 0.2
+field TokageWorks.CableData.anchorPinned : System.Boolean[]
+field TokageWorks.CableData.autoLength : System.Boolean
+field TokageWorks.CableData.autoRouted : System.Boolean
+field TokageWorks.CableData.bakedMesh : UnityEngine.Mesh
+field TokageWorks.CableData.connectorMaterial : UnityEngine.Material
+field TokageWorks.CableData.controlPoints : System.Collections.Generic.List<TokageWorks.CableControlPoint>
+field TokageWorks.CableData.fromPath : System.String
+field TokageWorks.CableData.initialPositions : UnityEngine.Vector3[]
+field TokageWorks.CableData.lengthSlack : System.Single
+field TokageWorks.CableData.material : UnityEngine.Material
+field TokageWorks.CableData.positions : UnityEngine.Vector3[]
+field TokageWorks.CableData.routeJson : System.String
+field TokageWorks.CableData.settings : TokageWorks.CableSettings
+field TokageWorks.CableData.shapeEdited : System.Boolean
+field TokageWorks.CableData.toPath : System.String
+field TokageWorks.CableData.userPinned : System.Boolean[]
+field TokageWorks.CableFasten+Section.end : System.Int32
+field TokageWorks.CableFasten+Section.runStart : System.Int32
+field TokageWorks.CableFasten+Section.start : System.Int32
+field TokageWorks.CableFasten.CORNER_ANGLE : const System.Single = 30
+field TokageWorks.CableFasten.GUIDE_ABSORB_DISTANCE : const System.Single = 0.15
+field TokageWorks.CableFasten.INSERT_DISTANCE : const System.Single = 0.25
+field TokageWorks.CableFasten.SAME_SURFACE_ANGLE : const System.Single = 30
+field TokageWorks.CableFasten.SNAP_ANGLE : const System.Single = 6
+field TokageWorks.CableFasten.STRAIGHT_RUN_ANGLE : const System.Single = 3
+field TokageWorks.CableFastenerPlacement.cover : UnityEngine.Vector3
+field TokageWorks.CableFastenerPlacement.coverHalfWidth : System.Single
+field TokageWorks.CableFastenerPlacement.coverRadius : System.Single
+field TokageWorks.CableFastenerPlacement.direction : UnityEngine.Vector3
+field TokageWorks.CableFastenerPlacement.normal : UnityEngine.Vector3
+field TokageWorks.CableFastenerPlacement.surfacePoint : UnityEngine.Vector3
+field TokageWorks.CableFastenerPlacement.type : TokageWorks.CableFastenerType
+field TokageWorks.CableFloatCheck+Span.fromPoint : System.Int32
+field TokageWorks.CableFloatCheck+Span.gap : System.Single
+field TokageWorks.CableFloatCheck+Span.length : System.Single
+field TokageWorks.CableFloatCheck+Span.position : UnityEngine.Vector3
+field TokageWorks.CableFloatCheck+Span.toPoint : System.Int32
+field TokageWorks.CableGuiProbe.Enabled : static System.Boolean
+field TokageWorks.CableMaterialLibrary.LIGHT_VOLUMES_SHADER : const System.String = Light Volume Samples/Light Volume PBR
+field TokageWorks.CableMaterialLibrary.MOCHIE_SHADER : const System.String = Mochie/Standard
+field TokageWorks.CableMaterialLibrary.PROP_MATERIAL_NAMES : static System.String[]
+field TokageWorks.CableMeshOptions.capHeight : System.Single
+field TokageWorks.CableMeshOptions.capRings : System.Int32
+field TokageWorks.CableMeshOptions.coilPitch : System.Single
+field TokageWorks.CableMeshOptions.coilPointsPerTurn : System.Int32
+field TokageWorks.CableMeshOptions.coilRadialSegments : System.Int32
+field TokageWorks.CableMeshOptions.coilRadius : System.Single
+field TokageWorks.CableMeshOptions.coilStraightLength : System.Single
+field TokageWorks.CableMeshOptions.connectorScale : System.Single
+field TokageWorks.CableMeshOptions.endConnector : TokageWorks.CableConnectorType
+field TokageWorks.CableMeshOptions.endConnectorRoll : System.Single
+field TokageWorks.CableMeshOptions.endCustomConnector : TokageWorks.CableConnectorDefinition
+field TokageWorks.CableMeshOptions.endInsertAxis : UnityEngine.Vector3
+field TokageWorks.CableMeshOptions.fastenTapeColor : TokageWorks.CableFastenerColor
+field TokageWorks.CableMeshOptions.fastenTapeWidth : System.Single
+field TokageWorks.CableMeshOptions.fasteners : TokageWorks.CableFastenerPlacement[]
+field TokageWorks.CableMeshOptions.generateUv2 : System.Boolean
+field TokageWorks.CableMeshOptions.maxBendAngle : System.Single
+field TokageWorks.CableMeshOptions.radialSegments : System.Int32
+field TokageWorks.CableMeshOptions.radius : System.Single
+field TokageWorks.CableMeshOptions.sampleSpacing : System.Single
+field TokageWorks.CableMeshOptions.simplifyTolerance : System.Single
+field TokageWorks.CableMeshOptions.startConnector : TokageWorks.CableConnectorType
+field TokageWorks.CableMeshOptions.startConnectorRoll : System.Single
+field TokageWorks.CableMeshOptions.startCustomConnector : TokageWorks.CableConnectorDefinition
+field TokageWorks.CableMeshOptions.startInsertAxis : UnityEngine.Vector3
+field TokageWorks.CableMeshOptions.tripleCord : System.Boolean
+field TokageWorks.CableMeshOptions.tripleJackPitch : System.Single
+field TokageWorks.CableMeshOptions.tripleSplitLength : System.Single
+field TokageWorks.CableMeshStats.connectorCount : System.Int32
+field TokageWorks.CableMeshStats.length : System.Single
+field TokageWorks.CableMeshStats.triangleCount : System.Int32
+field TokageWorks.CableMeshStats.vertexCount : System.Int32
+field TokageWorks.CableNeighbors.ignored : static System.Collections.Generic.HashSet<UnityEngine.GameObject>
+field TokageWorks.CablePaths.DEFAULT_BAKE_FOLDER : const System.String = Assets/CableGenerator/Cables
+field TokageWorks.CablePaths.LEGACY_BAKE_FOLDER : const System.String = Assets/GeneratedCables
+field TokageWorks.CablePenetrationCheck+Hit.objectName : System.String
+field TokageWorks.CablePenetrationCheck+Hit.position : UnityEngine.Vector3
+field TokageWorks.CablePort.NAME : const System.String = Port
+field TokageWorks.CablePresets+Preset.apply : System.Action<TokageWorks.CableSettings>
+field TokageWorks.CablePresets+Preset.isStyle : System.Boolean
+field TokageWorks.CablePresets+Preset.menuNote : System.String
+field TokageWorks.CablePresets+Preset.name : System.String
+field TokageWorks.CablePresets+Preset.shortName : System.String
+field TokageWorks.CablePresets+Preset.summary : System.String
+field TokageWorks.CablePresets.ALL : static TokageWorks.CablePresets+Preset[]
+field TokageWorks.CablePresets.CATEGORIES : static System.String[]
+field TokageWorks.CablePresets.STYLES : static TokageWorks.CablePresets+Preset[]
+field TokageWorks.CablePresets.TYPES : static TokageWorks.CablePresets+Preset[]
+field TokageWorks.CableProps+Entry.label : System.String
+field TokageWorks.CableProps+Entry.prefab : System.String
+field TokageWorks.CableProps+Entry.tooltip : System.String
+field TokageWorks.CableProps.ENTRIES : static TokageWorks.CableProps+Entry[]
+field TokageWorks.CableProxyCollider.NAME : const System.String = Cable Collider
+field TokageWorks.CableProxyCollider.PREFERRED_LAYER : const System.Int32 = 17
+field TokageWorks.CableProxyCollider.TAG : const System.String = EditorOnly
+field TokageWorks.CableSceneHandles.LockedEndMoved : System.Action<System.Boolean>
+field TokageWorks.CableSceneHandles.TERMINAL_REVEAL_DISTANCE : const System.Single = 0.6
+field TokageWorks.CableSceneHandles.TERMINAL_SNAP_DISTANCE : const System.Single = 0.03
+field TokageWorks.CableSceneHandles.endLocked : System.Boolean
+field TokageWorks.CableSceneHandles.endTerminal : UnityEngine.Transform
+field TokageWorks.CableSceneHandles.fastenInterval : System.Single
+field TokageWorks.CableSceneHandles.fastenType : TokageWorks.CableFastenerType
+field TokageWorks.CableSceneHandles.floats : System.Collections.Generic.List<UnityEngine.Vector3>
+field TokageWorks.CableSceneHandles.followExclude : UnityEngine.GameObject
+field TokageWorks.CableSceneHandles.grabRadius : System.Single
+field TokageWorks.CableSceneHandles.grabbedParticle : System.Int32
+field TokageWorks.CableSceneHandles.hideOverlay : System.Boolean
+field TokageWorks.CableSceneHandles.mode : TokageWorks.CableSceneHandles+Mode
+field TokageWorks.CableSceneHandles.penetrationNames : System.Collections.Generic.List<System.String>
+field TokageWorks.CableSceneHandles.penetrations : System.Collections.Generic.List<UnityEngine.Vector3>
+field TokageWorks.CableSceneHandles.sectionLabels : System.Boolean
+field TokageWorks.CableSceneHandles.selectedPoint : System.Int32
+field TokageWorks.CableSceneHandles.startLocked : System.Boolean
+field TokageWorks.CableSceneHandles.startTerminal : UnityEngine.Transform
+field TokageWorks.CableSettings.DEFAULT_COLLISION_MASK : const System.Int32 = 133121
+field TokageWorks.CableSettings.MAX_SEGMENTS : const System.Int32 = 5000
+field TokageWorks.CableSettings.bendStiffness : System.Single
+field TokageWorks.CableSettings.cableLength : System.Single
+field TokageWorks.CableSettings.capHeight : System.Single
+field TokageWorks.CableSettings.capRings : System.Int32
+field TokageWorks.CableSettings.coil : System.Boolean
+field TokageWorks.CableSettings.coilPitch : System.Single
+field TokageWorks.CableSettings.coilPointsPerTurn : System.Int32
+field TokageWorks.CableSettings.coilRadialSegments : System.Int32
+field TokageWorks.CableSettings.coilStraightLength : System.Single
+field TokageWorks.CableSettings.coilWireDiameter : System.Single
+field TokageWorks.CableSettings.collisionMask : UnityEngine.LayerMask
+field TokageWorks.CableSettings.color : TokageWorks.CableColor
+field TokageWorks.CableSettings.connectorColor : TokageWorks.CableConnectorColor
+field TokageWorks.CableSettings.connectorScale : System.Single
+field TokageWorks.CableSettings.curlStrength : System.Single
+field TokageWorks.CableSettings.damping : System.Single
+field TokageWorks.CableSettings.diameter : System.Single
+field TokageWorks.CableSettings.endConnector : TokageWorks.CableConnectorType
+field TokageWorks.CableSettings.endConnectorRoll : System.Single
+field TokageWorks.CableSettings.endCustomConnector : TokageWorks.CableConnectorDefinition
+field TokageWorks.CableSettings.environmentCollision : System.Boolean
+field TokageWorks.CableSettings.fastenSlack : System.Single
+field TokageWorks.CableSettings.fastenTapeColor : TokageWorks.CableFastenerColor
+field TokageWorks.CableSettings.fastenTapeWidth : System.Single
+field TokageWorks.CableSettings.floorHeight : System.Single
+field TokageWorks.CableSettings.friction : System.Single
+field TokageWorks.CableSettings.gatherLoops : System.Boolean
+field TokageWorks.CableSettings.generateLightmapUv : System.Boolean
+field TokageWorks.CableSettings.gravity : System.Single
+field TokageWorks.CableSettings.loopAmount : System.Single
+field TokageWorks.CableSettings.loopRadius : System.Single
+field TokageWorks.CableSettings.maxBendAngle : System.Single
+field TokageWorks.CableSettings.maxSteps : System.Int32
+field TokageWorks.CableSettings.meanderStrength : System.Single
+field TokageWorks.CableSettings.meanderWavelength : System.Single
+field TokageWorks.CableSettings.meshSampleSpacing : System.Single
+field TokageWorks.CableSettings.radialSegments : System.Int32
+field TokageWorks.CableSettings.seed : System.Int32
+field TokageWorks.CableSettings.segmentLength : System.Single
+field TokageWorks.CableSettings.selfCollision : System.Boolean
+field TokageWorks.CableSettings.shapeMemory : System.Single
+field TokageWorks.CableSettings.simplifyTolerance : System.Single
+field TokageWorks.CableSettings.spreadWidth : System.Single
+field TokageWorks.CableSettings.startConnector : TokageWorks.CableConnectorType
+field TokageWorks.CableSettings.startConnectorRoll : System.Single
+field TokageWorks.CableSettings.startCustomConnector : TokageWorks.CableConnectorDefinition
+field TokageWorks.CableSettings.substeps : System.Int32
+field TokageWorks.CableSettings.tripleCord : System.Boolean
+field TokageWorks.CableSettings.tripleJackPitch : System.Single
+field TokageWorks.CableSettings.tripleSplitLength : System.Single
+field TokageWorks.CableSettings.useFloorPlane : System.Boolean
+field TokageWorks.CableShapeInitializer+Result.pinned : System.Boolean[]
+field TokageWorks.CableShapeInitializer+Result.positions : UnityEngine.Vector3[]
+field TokageWorks.CableShapeInitializer+Result.requiredLength : System.Single
+field TokageWorks.CableShapeInitializer+Result.warning : System.String
+field TokageWorks.CableShapeInitializer+Result.warningIsNote : System.Boolean
+field TokageWorks.CableSimulationSolver.FIXED_DT : const System.Single = 0.01666667
+field TokageWorks.CableWrap.DEFAULT_PITCH : const System.Single = 0.15
+method TokageWorks.CableAssetBaker.BakeNew(TokageWorks.CableData working, System.String folder, System.String name, out TokageWorks.CableData asset) : static UnityEngine.GameObject
+method TokageWorks.CableAssetBaker.BakeUpdate(TokageWorks.CableData working, TokageWorks.CableData asset, UnityEngine.GameObject go) : static System.Boolean
+method TokageWorks.CableAssetBaker.EnsureFolder(System.String folder) : static System.Boolean
+method TokageWorks.CableAssetBaker.GetDefaultMaterial() : static UnityEngine.Material
+method TokageWorks.CableAssetBaker.GetStandardMaterial() : static UnityEngine.Material
+method TokageWorks.CableAssetBaker.GetStandardMaterial(TokageWorks.CableColor color) : static UnityEngine.Material
+method TokageWorks.CableAssetBaker.LoadStandardMaterial(TokageWorks.CableColor color) : static UnityEngine.Material
+method TokageWorks.CableAssetBaker.LoadToWorking(TokageWorks.CableData asset, UnityEngine.GameObject go, TokageWorks.CableData working) : static System.Void
+method TokageWorks.CableAssetBaker.TryFindAsset(UnityEngine.GameObject go, out TokageWorks.CableData asset) : static System.Boolean
+method TokageWorks.CableAutoRouter+RegeneratePlan.Describe() : System.String
+method TokageWorks.CableAutoRouter.ApplyTerminal(TokageWorks.CableData data, System.Boolean isStart, UnityEngine.Transform terminal) : static System.Boolean
+method TokageWorks.CableAutoRouter.CanRegenerate(TokageWorks.CableData asset) : static System.Boolean
+method TokageWorks.CableAutoRouter.CollectRegenerable(UnityEngine.GameObject[] roots) : static System.Collections.Generic.List<UnityEngine.GameObject>
+method TokageWorks.CableAutoRouter.Connect(TokageWorks.CableConnection c, System.String folder, UnityEngine.Transform parent, out System.String message) : static UnityEngine.GameObject
+method TokageWorks.CableAutoRouter.ConnectAll(TokageWorks.CableConnection[] list, System.String folder, UnityEngine.Transform parent, System.Boolean collideWithPrevious) : static System.String
+method TokageWorks.CableAutoRouter.EndWorld(TokageWorks.CableData asset, UnityEngine.GameObject cable, System.Boolean isStart) : static System.Nullable<UnityEngine.Vector3>
+method TokageWorks.CableAutoRouter.EnsureLengthForTerminals(TokageWorks.CableData data, out System.Single before) : static System.Boolean
+method TokageWorks.CableAutoRouter.FindByPath(System.String path) : static UnityEngine.Transform
+method TokageWorks.CableAutoRouter.FindTerminal(UnityEngine.Transform cable, System.String path, System.Nullable<UnityEngine.Vector3> endWorld = null) : static UnityEngine.Transform
+method TokageWorks.CableAutoRouter.GetPath(UnityEngine.Transform target) : static System.String
+method TokageWorks.CableAutoRouter.InspectAll() : static System.String
+method TokageWorks.CableAutoRouter.MeasureEnd(TokageWorks.CableData data, System.Boolean isStart, UnityEngine.Transform terminal) : static TokageWorks.CableAutoRouter+EndOffset
+method TokageWorks.CableAutoRouter.MoveTerminalToEnd(TokageWorks.CableData data, System.Boolean isStart, UnityEngine.Transform terminal) : static System.Void
+method TokageWorks.CableAutoRouter.NudgeEnd(TokageWorks.CableData data, System.Boolean isStart, UnityEngine.Transform terminal) : static System.Void
+method TokageWorks.CableAutoRouter.Plan(UnityEngine.GameObject bakedCable) : static TokageWorks.CableAutoRouter+RegeneratePlan
+method TokageWorks.CableAutoRouter.Regenerate(UnityEngine.GameObject bakedCable, out System.String message) : static System.String
+method TokageWorks.CableAutoRouter.Regenerate(UnityEngine.GameObject bakedCable, out System.String message, System.Boolean allowMove) : static System.String
+method TokageWorks.CableAutoRouter.RegenerateAll(System.Collections.Generic.List<UnityEngine.GameObject> targets) : static System.String
+method TokageWorks.CableAutoRouter.RegenerateAll(System.Collections.Generic.List<UnityEngine.GameObject> targets, System.Func<System.String, System.Boolean> confirm) : static System.String
+method TokageWorks.CableAutoRouter.RegenerateUnder(UnityEngine.Transform parent) : static System.String
+method TokageWorks.CableAutoRouter.RegenerateUnder(UnityEngine.Transform parent, System.Func<System.String, System.Boolean> confirm) : static System.String
+method TokageWorks.CableAutoRouter.RewritePaths(UnityEngine.GameObject bakedCable, System.String oldPrefix, System.String newPrefix, System.Boolean exact = False) : static System.String
+method TokageWorks.CableBackup.Add(TokageWorks.CableData asset) : static System.Boolean
+method TokageWorks.CableBackup.Begin(System.String label) : static System.Void
+method TokageWorks.CableBackup.Describe() : static System.String
+method TokageWorks.CableBackup.RenamePaths(System.String from, System.String to) : static System.Void
+method TokageWorks.CableBackup.RestoreLast() : static System.String
+method TokageWorks.CableBundle.CollectOccupied(System.Collections.Generic.IList<TokageWorks.CableControlPoint> cps, UnityEngine.Matrix4x4 toWorld, TokageWorks.CableSettings settings, System.Collections.Generic.List<TokageWorks.CableBundle+Occupied> into) : static System.Void
+method TokageWorks.CableBundle.TryBuild(System.Collections.Generic.IList<TokageWorks.CableControlPoint> leader, UnityEngine.Matrix4x4 leaderToWorld, TokageWorks.CableSettings leaderSettings, System.Single halfWidth, System.Single radius, UnityEngine.Vector3 start, UnityEngine.Vector3 end, System.Collections.Generic.IList<TokageWorks.CableBundle+Occupied> occupied, TokageWorks.CableFasten+SurfaceProbe probe, out System.Collections.Generic.List<TokageWorks.CableControlPoint> pins, out System.String error) : static System.Boolean
+method TokageWorks.CableCollisionSolver.ApplyFriction(UnityEngine.Vector3 p, UnityEngine.Vector3 prev, UnityEngine.Vector3 normal, System.Single depth, System.Single friction) : static UnityEngine.Vector3
+method TokageWorks.CableCollisionSolver.CreateGroundSampler(TokageWorks.CableSettings settings) : static TokageWorks.CableShapeInitializer+GroundSampler
+method TokageWorks.CableCollisionSolver.CreateObstacleTest(TokageWorks.CableSettings settings) : static TokageWorks.CableShapeInitializer+ObstacleTest
+method TokageWorks.CableCollisionSolver.Dispose() : System.Void
+method TokageWorks.CableCollisionSolver.RefreshCache(UnityEngine.Vector3[] pos, System.Int32 count, System.Single queryRadius) : System.Void
+method TokageWorks.CableCollisionSolver.Solve(UnityEngine.Vector3[] pos, UnityEngine.Vector3[] prev, System.Single[] invMass, System.Int32 count, System.Single radius, System.Single friction, UnityEngine.Vector3[] contactBuffer = null) : System.Int32
+method TokageWorks.CableConnectorBuilder.Append(TokageWorks.CableConnectorType type, System.Collections.Generic.List<UnityEngine.Vector3> vertices, System.Collections.Generic.List<UnityEngine.Vector3> normals, System.Collections.Generic.List<UnityEngine.Vector4> tangents, System.Collections.Generic.List<UnityEngine.Vector2> uvs, System.Collections.Generic.List<System.Int32> triangles, UnityEngine.Vector3 origin, UnityEngine.Vector3 axis, System.Single cableRadius, System.Single scale, System.Single roll = 0, System.Boolean molded = False) : static System.Void
+method TokageWorks.CableConnectorBuilder.AppendCustom(TokageWorks.CableConnectorDefinition definition, System.Collections.Generic.List<UnityEngine.Vector3> vertices, System.Collections.Generic.List<UnityEngine.Vector3> normals, System.Collections.Generic.List<UnityEngine.Vector4> tangents, System.Collections.Generic.List<UnityEngine.Vector2> uvs, System.Collections.Generic.IList<System.Collections.Generic.List<System.Int32>> trianglesBySubMesh, UnityEngine.Vector3 origin, UnityEngine.Vector3 axis, System.Single cableRadius, System.Single scale, System.Single roll = 0) : static System.Void
+method TokageWorks.CableConnectorBuilder.ComputeRoll(UnityEngine.Vector3 axis, UnityEngine.Vector3 up) : static System.Single
+method TokageWorks.CableConnectorBuilder.DisplayName(TokageWorks.CableConnectorType type) : static System.String
+method TokageWorks.CableConnectorBuilder.DisplayName(TokageWorks.CableConnectorType type, TokageWorks.CableConnectorDefinition definition) : static System.String
+method TokageWorks.CableConnectorBuilder.FastenerBand(TokageWorks.CableFastenerColor color) : static UnityEngine.Vector2
+method TokageWorks.CableConnectorBuilder.GetEffectiveScale(TokageWorks.CableConnectorType type, System.Single scale, System.Single cableRadius) : static System.Single
+method TokageWorks.CableConnectorBuilder.GetEffectiveScale(TokageWorks.CableConnectorType type, TokageWorks.CableConnectorDefinition definition, System.Single scale, System.Single cableRadius) : static System.Single
+method TokageWorks.CableConnectorBuilder.GetLArmLength(TokageWorks.CableConnectorType type, System.Single scale, System.Single cableRadius) : static System.Single
+method TokageWorks.CableConnectorBuilder.GetSeatLength(TokageWorks.CableConnectorType type, System.Single scale, System.Single cableRadius) : static System.Single
+method TokageWorks.CableConnectorBuilder.GetSeatLength(TokageWorks.CableConnectorType type, TokageWorks.CableConnectorDefinition definition, System.Single scale, System.Single cableRadius) : static System.Single
+method TokageWorks.CableConnectorBuilder.GetTrimLength(TokageWorks.CableConnectorType type, System.Single scale, System.Single cableRadius) : static System.Single
+method TokageWorks.CableConnectorBuilder.GetTrimLength(TokageWorks.CableConnectorType type, TokageWorks.CableConnectorDefinition definition, System.Single scale, System.Single cableRadius) : static System.Single
+method TokageWorks.CableConnectorBuilder.IsLShaped(TokageWorks.CableConnectorType type) : static System.Boolean
+method TokageWorks.CableConnectorBuilder.LExitDirection(UnityEngine.Vector3 insertAxis, System.Single roll) : static UnityEngine.Vector3
+method TokageWorks.CableConnectorBuilder.LLyingAxis(UnityEngine.Vector3 exit, System.Single roll) : static UnityEngine.Vector3
+method TokageWorks.CableConnectorBuilder.Resolve(TokageWorks.CableConnectorType type, TokageWorks.CableConnectorDefinition definition) : static TokageWorks.CableConnectorType
+method TokageWorks.CableConnectorBuilder.RollBaseUp(UnityEngine.Vector3 axis) : static UnityEngine.Vector3
+method TokageWorks.CableConnectorBuilder.TripleRowDirection(UnityEngine.Vector3 axis, System.Single roll) : static UnityEngine.Vector3
+method TokageWorks.CableConnectorBuilder.UsesColorRing(TokageWorks.CableConnectorType type) : static System.Boolean
+method TokageWorks.CableConnectorDefinition.Load(System.String guidOrPath) : static TokageWorks.CableConnectorDefinition
+method TokageWorks.CableConnectorDefinition.MaterialAt(System.Int32 subMesh) : UnityEngine.Material
+method TokageWorks.CableConnectorDefinition.ToVector(TokageWorks.CableConnectorAxis axis) : static UnityEngine.Vector3
+method TokageWorks.CableConnectorDefinitionEditor.OnInspectorGUI() : System.Void
+method TokageWorks.CableConnectorTextures.BaseName(TokageWorks.CableConnectorColor ring, TokageWorks.CableColor body) : static System.String
+method TokageWorks.CableConnectorTextures.CableAlbedo(TokageWorks.CableColor color) : static UnityEngine.Color
+method TokageWorks.CableConnectorTextures.GetMaterial(TokageWorks.CableConnectorColor color) : static UnityEngine.Material
+method TokageWorks.CableConnectorTextures.GetStandardMaterial(TokageWorks.CableConnectorColor color) : static UnityEngine.Material
+method TokageWorks.CableConnectorTextures.GetStandardMaterial(TokageWorks.CableConnectorColor ring, TokageWorks.CableColor body) : static UnityEngine.Material
+method TokageWorks.CableConnectorTextures.LoadStandardMaterial(TokageWorks.CableConnectorColor color) : static UnityEngine.Material
+method TokageWorks.CableConnectorTextures.LoadStandardMaterial(TokageWorks.CableConnectorColor ring, TokageWorks.CableColor body) : static UnityEngine.Material
+method TokageWorks.CableConnectorTextures.RegenerateBundledTextures() : static System.Void
+method TokageWorks.CableControlPoint.Clone() : TokageWorks.CableControlPoint
+method TokageWorks.CableControlPoint.LayOnSurface(System.Single radius) : System.Void
+method TokageWorks.CableControlPoint.StandOnSurface(System.Single radius, System.Boolean hasConnector) : System.Void
+method TokageWorks.CableCustomizeWindow.CreateDefinition() : static TokageWorks.CableConnectorDefinition
+method TokageWorks.CableCustomizeWindow.CreateDefinition(System.String path) : static TokageWorks.CableConnectorDefinition
+method TokageWorks.CableCustomizeWindow.DescribeUsers(System.Collections.Generic.List<UnityEngine.GameObject> users) : static System.String
+method TokageWorks.CableCustomizeWindow.FindDefinitions() : static System.Collections.Generic.List<TokageWorks.CableConnectorDefinition>
+method TokageWorks.CableCustomizeWindow.Open() : static System.Void
+method TokageWorks.CableCustomizeWindow.OpenConnectors(TokageWorks.CableConnectorDefinition select = null) : static System.Void
+method TokageWorks.CableCustomizeWindow.PlaceAt(UnityEngine.Transform owner, UnityEngine.Vector3 point, UnityEngine.Vector3 normal, UnityEngine.Vector3 viewForward) : UnityEngine.Transform
+method TokageWorks.CableCustomizeWindow.TagChangedText(System.String tag, System.Int32 users, System.Int32 wrong = 0) : static System.String
+method TokageWorks.CableData.ApplyAutoLength() : System.Boolean
+method TokageWorks.CableData.ClearShape() : System.Void
+method TokageWorks.CableData.CopyTo(TokageWorks.CableData dst) : System.Void
+method TokageWorks.CableData.EnsureEndpoints(UnityEngine.Vector3 start, UnityEngine.Vector3 end) : System.Void
+method TokageWorks.CableData.IsPinned(System.Int32 index) : System.Boolean
+method TokageWorks.CableData.ReverseEnds() : System.Void
+method TokageWorks.CableData.TransformAll(UnityEngine.Matrix4x4 m) : System.Void
+method TokageWorks.CableFasten+SurfaceProbe.BeginInvoke(UnityEngine.Vector3 from, UnityEngine.Vector3 direction, System.Single distance, out UnityEngine.Vector3 point, out UnityEngine.Vector3 normal, System.AsyncCallback callback, System.Object object) : System.IAsyncResult
+method TokageWorks.CableFasten+SurfaceProbe.EndInvoke(out UnityEngine.Vector3 point, out UnityEngine.Vector3 normal, System.IAsyncResult result) : System.Boolean
+method TokageWorks.CableFasten+SurfaceProbe.Invoke(UnityEngine.Vector3 from, UnityEngine.Vector3 direction, System.Single distance, out UnityEngine.Vector3 point, out UnityEngine.Vector3 normal) : System.Boolean
+method TokageWorks.CableFasten.AddAlong(TokageWorks.CableControlPoint previous, UnityEngine.Vector3 surfacePoint, UnityEngine.Vector3 normal, System.Single radius, System.Single interval, TokageWorks.CableFastenerType type, TokageWorks.CableFasten+SurfaceProbe probe) : static System.Collections.Generic.List<TokageWorks.CableControlPoint>
+method TokageWorks.CableFasten.Align(UnityEngine.Vector3 from, UnityEngine.Vector3 normal, UnityEngine.Vector3 target, UnityEngine.Vector3 previousLeg) : static UnityEngine.Vector3
+method TokageWorks.CableFasten.Any(System.Collections.Generic.IList<TokageWorks.CableControlPoint> cps) : static System.Boolean
+method TokageWorks.CableFasten.Bow(System.Collections.Generic.List<UnityEngine.Vector3> line, UnityEngine.Vector3 sag, System.Single length) : static System.Collections.Generic.List<UnityEngine.Vector3>
+method TokageWorks.CableFasten.BuildPath(System.Collections.Generic.IList<TokageWorks.CableControlPoint> cps, System.Int32 index, TokageWorks.CableSettings settings, System.Single back, System.Single front) : static System.Collections.Generic.List<UnityEngine.Vector3>
+method TokageWorks.CableFasten.Create(UnityEngine.Vector3 surfacePoint, UnityEngine.Vector3 normal, System.Single radius, TokageWorks.CableFastenerType type) : static TokageWorks.CableControlPoint
+method TokageWorks.CableFasten.Curve(UnityEngine.Vector3 a, UnityEngine.Vector3 dirA, UnityEngine.Vector3 b, UnityEngine.Vector3 dirB, System.Single handleScale = 1) : static System.Collections.Generic.List<UnityEngine.Vector3>
+method TokageWorks.CableFasten.Direction(System.Collections.Generic.IList<TokageWorks.CableControlPoint> cps, System.Int32 index, TokageWorks.CableSettings settings = null) : static UnityEngine.Vector3
+method TokageWorks.CableFasten.EndDirection(System.Collections.Generic.List<UnityEngine.Vector3> path) : static UnityEngine.Vector3
+method TokageWorks.CableFasten.FixedLength(System.Collections.Generic.IList<TokageWorks.CableControlPoint> cps, System.Int32 index, TokageWorks.CableSettings settings) : static System.Single
+method TokageWorks.CableFasten.HangDirection(UnityEngine.Vector3 a, UnityEngine.Vector3 b) : static UnityEngine.Vector3
+method TokageWorks.CableFasten.HoldPoint(System.Collections.Generic.IList<TokageWorks.CableControlPoint> cps, System.Int32 index, TokageWorks.CableSettings settings) : static UnityEngine.Vector3
+method TokageWorks.CableFasten.IsValid(System.Collections.Generic.IList<TokageWorks.CableControlPoint> cps, System.Int32 index) : static System.Boolean
+method TokageWorks.CableFasten.IsValid(TokageWorks.CableControlPoint cp) : static System.Boolean
+method TokageWorks.CableFasten.NearestSegment(System.Collections.Generic.List<TokageWorks.CableControlPoint> cps, UnityEngine.Vector3 point) : static System.Int32
+method TokageWorks.CableFasten.Normal(TokageWorks.CableControlPoint cp) : static UnityEngine.Vector3
+method TokageWorks.CableFasten.RemoveGuidesNear(System.Collections.Generic.List<TokageWorks.CableControlPoint> cps, UnityEngine.Vector3 a, UnityEngine.Vector3 b, System.Single distance, ref System.Int32 index) : static System.Int32
+method TokageWorks.CableFasten.Respace(System.Collections.Generic.List<TokageWorks.CableControlPoint> cps, TokageWorks.CableSettings settings, System.Single interval, TokageWorks.CableFasten+SurfaceProbe probe) : static System.Boolean
+method TokageWorks.CableFasten.Route(TokageWorks.CableControlPoint from, TokageWorks.CableControlPoint to, UnityEngine.Vector3 a, UnityEngine.Vector3 dirA, UnityEngine.Vector3 b, UnityEngine.Vector3 dirB, TokageWorks.CableSettings settings) : static System.Collections.Generic.List<UnityEngine.Vector3>
+method TokageWorks.CableFasten.Route(TokageWorks.CableControlPoint from, TokageWorks.CableControlPoint to, UnityEngine.Vector3 a, UnityEngine.Vector3 dirA, UnityEngine.Vector3 b, UnityEngine.Vector3 dirB, TokageWorks.CableSettings settings, out System.Boolean detoured) : static System.Collections.Generic.List<UnityEngine.Vector3>
+method TokageWorks.CableFasten.SagDirection(TokageWorks.CableControlPoint from, TokageWorks.CableControlPoint to, UnityEngine.Vector3 a, UnityEngine.Vector3 b, System.Single sign) : static UnityEngine.Vector3
+method TokageWorks.CableFasten.SectionNumber(System.Collections.Generic.IList<TokageWorks.CableControlPoint> cps, System.Int32 index, System.Single radius) : static System.Int32
+method TokageWorks.CableFasten.Sections(System.Collections.Generic.IList<TokageWorks.CableControlPoint> cps, System.Single radius) : static System.Collections.Generic.List<TokageWorks.CableFasten+Section>
+method TokageWorks.CableFasten.SegmentDistance(System.Collections.Generic.List<TokageWorks.CableControlPoint> cps, System.Int32 index, UnityEngine.Vector3 point) : static System.Single
+method TokageWorks.CableFasten.SetRunLength(System.Collections.Generic.List<TokageWorks.CableControlPoint> cps, System.Int32 a, System.Int32 b, System.Single length, TokageWorks.CableSettings settings, TokageWorks.CableFasten+SurfaceProbe probe) : static System.Boolean
+method TokageWorks.CableFasten.SingleCorner(System.Collections.Generic.IList<TokageWorks.CableControlPoint> cps, System.Int32 index, TokageWorks.CableSettings settings, out UnityEngine.Vector3 dirIn, out UnityEngine.Vector3 dirOut, out System.Single tangent) : static System.Boolean
+method TokageWorks.CableFasten.Snap(UnityEngine.Vector3 from, UnityEngine.Vector3 normal, UnityEngine.Vector3 target, UnityEngine.Vector3 previousLeg, out System.Boolean snapped) : static UnityEngine.Vector3
+method TokageWorks.CableFasten.SplitCorner(System.Collections.Generic.List<TokageWorks.CableControlPoint> cps, System.Int32 index, UnityEngine.Vector3 nextSurfacePoint, UnityEngine.Vector3 nextNormal, TokageWorks.CableSettings settings) : static System.Boolean
+method TokageWorks.CableFasten.StartDirection(System.Collections.Generic.List<UnityEngine.Vector3> path) : static UnityEngine.Vector3
+method TokageWorks.CableFasten.StraightRuns(System.Collections.Generic.IList<TokageWorks.CableControlPoint> cps, System.Single radius) : static System.Collections.Generic.List<UnityEngine.Vector2Int>
+method TokageWorks.CableFasten.SurfacePoint(TokageWorks.CableControlPoint cp, System.Single radius) : static UnityEngine.Vector3
+method TokageWorks.CableFastenerBuilder.Append(TokageWorks.CableFastenerPlacement[] fasteners, System.Single halfWidth, System.Single height, System.Single tapeWidth, TokageWorks.CableFastenerColor tapeColor, System.Collections.Generic.List<UnityEngine.Vector3> vertices, System.Collections.Generic.List<UnityEngine.Vector3> normals, System.Collections.Generic.List<UnityEngine.Vector4> tangents, System.Collections.Generic.List<UnityEngine.Vector2> uvs, System.Collections.Generic.List<System.Int32> triangles) : static System.Void
+method TokageWorks.CableFloatCheck.Describe(System.Collections.Generic.List<TokageWorks.CableFloatCheck+Span> spans) : static System.String
+method TokageWorks.CableFloatCheck.Find(UnityEngine.Vector3[] positions, System.Collections.Generic.List<TokageWorks.CableControlPoint> controlPoints, TokageWorks.CableSettings settings, System.Single tolerance) : static System.Collections.Generic.List<TokageWorks.CableFloatCheck+Span>
+method TokageWorks.CableFloatCheck.MaxGap(System.Collections.Generic.List<TokageWorks.CableFloatCheck+Span> spans) : static System.Single
+method TokageWorks.CableFollow.Apply(TokageWorks.CableData data, UnityEngine.Vector3[] path, System.Single side, System.String name) : static System.Int32
+method TokageWorks.CableFollow.FindRestNormal(UnityEngine.Vector3 point, UnityEngine.Vector3 tangent, System.Single leaderRadius, System.Int32 mask) : static UnityEngine.Vector3
+method TokageWorks.CableFollow.HalfWidth(TokageWorks.CableSettings s) : static System.Single
+method TokageWorks.CableFollow.IsValid(TokageWorks.CableControlPoint cp) : static System.Boolean
+method TokageWorks.CableFollow.Outward(TokageWorks.CableControlPoint cp, System.Boolean atStart) : static UnityEngine.Vector3
+method TokageWorks.CableFollow.Reverse(TokageWorks.CableControlPoint cp) : static System.Void
+method TokageWorks.CableFollow.TryBuildPath(System.Collections.Generic.IList<UnityEngine.Vector3> leader, System.Single leaderHalfWidth, System.Single leaderRadius, System.Single halfWidth, System.Single radius, System.Func<UnityEngine.Vector3, UnityEngine.Vector3, UnityEngine.Vector3> restNormal, UnityEngine.Vector3 start, UnityEngine.Vector3 end, out UnityEngine.Vector3[] path, out System.Single side, out System.String error) : static System.Boolean
+method TokageWorks.CableFollow.TryBuildPath(System.Collections.Generic.IList<UnityEngine.Vector3> leader, System.Single leaderHalfWidth, System.Single leaderRadius, System.Single halfWidth, System.Single radius, UnityEngine.Vector3 start, UnityEngine.Vector3 end, out UnityEngine.Vector3[] path, out System.Single side, out System.String error) : static System.Boolean
+method TokageWorks.CableFollow.TryBuildPath(System.Collections.Generic.IList<UnityEngine.Vector3> leader, System.Single leaderHalfWidth, System.Single leaderRadius, System.Single radius, UnityEngine.Vector3 start, UnityEngine.Vector3 end, out UnityEngine.Vector3[] path, out System.Single side, out System.String error) : static System.Boolean
+method TokageWorks.CableFollow.TryGetCable(UnityEngine.GameObject go, out UnityEngine.Vector3[] path, out System.Single halfWidth, out System.Single radius) : static System.Boolean
+method TokageWorks.CableGeneratorWindow.Open() : static System.Void
+method TokageWorks.CableGeneratorWindow.OpenAndEdit(UnityEngine.GameObject cable) : static System.Void
+method TokageWorks.CableGeneratorWindow.TryGetEditingEnd(UnityEngine.GameObject cable, System.Boolean isStart, out UnityEngine.Vector3 end) : static System.Boolean
+method TokageWorks.CableGuiProbe.Clear() : static System.Void
+method TokageWorks.CableGuiProbe.Mark(System.String key) : static System.Void
+method TokageWorks.CableGuiProbe.TryGet(System.String key, out UnityEngine.Rect screenRect) : static System.Boolean
+method TokageWorks.CableLegacyFolder.Migrate() : static System.String
+method TokageWorks.CableLegacyFolder.Migrate(System.String from, System.String to) : static System.String
+method TokageWorks.CableMaterialLibrary.CountSwitchable(System.Collections.Generic.IEnumerable<UnityEngine.GameObject> cables, TokageWorks.CableMaterialKind target) : static System.Int32
+method TokageWorks.CableMaterialLibrary.GetCable(TokageWorks.CableMaterialKind kind) : static UnityEngine.Material
+method TokageWorks.CableMaterialLibrary.GetCable(TokageWorks.CableMaterialKind kind, TokageWorks.CableColor color) : static UnityEngine.Material
+method TokageWorks.CableMaterialLibrary.GetConnector(TokageWorks.CableMaterialKind kind, TokageWorks.CableConnectorColor color) : static UnityEngine.Material
+method TokageWorks.CableMaterialLibrary.GetConnector(TokageWorks.CableMaterialKind kind, TokageWorks.CableConnectorColor ring, TokageWorks.CableColor body) : static UnityEngine.Material
+method TokageWorks.CableMaterialLibrary.GetProp(System.String name, TokageWorks.CableMaterialKind kind) : static UnityEngine.Material
+method TokageWorks.CableMaterialLibrary.IsAvailable(TokageWorks.CableMaterialKind kind) : static System.Boolean
+method TokageWorks.CableMaterialLibrary.IsCustomMaterial(UnityEngine.Material material) : static System.Boolean
+method TokageWorks.CableMaterialLibrary.IsToolMaterial(UnityEngine.Material material) : static System.Boolean
+method TokageWorks.CableMaterialLibrary.Label(TokageWorks.CableMaterialKind kind) : static System.String
+method TokageWorks.CableMaterialLibrary.LoadPropMaterials() : static System.Collections.Generic.HashSet<UnityEngine.Material>
+method TokageWorks.CableMaterialLibrary.Resolve(TokageWorks.CableMaterialKind kind) : static TokageWorks.CableMaterialKind
+method TokageWorks.CableMaterialLibrary.ResolveCable(UnityEngine.Material material, TokageWorks.CableColor color) : static UnityEngine.Material
+method TokageWorks.CableMaterialLibrary.ResolveConnector(UnityEngine.Material material, TokageWorks.CableConnectorColor ring, TokageWorks.CableColor body) : static UnityEngine.Material
+method TokageWorks.CableMaterialLibrary.SwitchCables(System.Collections.Generic.IEnumerable<UnityEngine.GameObject> cables, TokageWorks.CableMaterialKind target) : static System.String
+method TokageWorks.CableMath.ClosestPointOnSegment(UnityEngine.Vector3 p, UnityEngine.Vector3 a, UnityEngine.Vector3 b, out System.Single t) : static UnityEngine.Vector3
+method TokageWorks.CableMath.ClosestPointsSegmentSegment(UnityEngine.Vector3 p1, UnityEngine.Vector3 q1, UnityEngine.Vector3 p2, UnityEngine.Vector3 q2, out System.Single s, out System.Single t, out UnityEngine.Vector3 c1, out UnityEngine.Vector3 c2) : static System.Single
+method TokageWorks.CableMath.PolylineLength(System.Collections.Generic.List<UnityEngine.Vector3> points) : static System.Single
+method TokageWorks.CableMath.PolylineLength(UnityEngine.Vector3[] points, System.Int32 count) : static System.Single
+method TokageWorks.CableMath.ResampleUniform(System.Collections.Generic.List<UnityEngine.Vector3> points, System.Int32 outCount) : static UnityEngine.Vector3[]
+method TokageWorks.CableMath.SegmentsIntersectXZ(UnityEngine.Vector3 a1, UnityEngine.Vector3 a2, UnityEngine.Vector3 b1, UnityEngine.Vector3 b2, out System.Single ta, out System.Single tb) : static System.Boolean
+method TokageWorks.CableMath.Smooth01(System.Single x) : static System.Single
+method TokageWorks.CableMeshBuilder.Build(UnityEngine.Vector3[] points, System.Int32 count, TokageWorks.CableMeshOptions options, UnityEngine.Mesh reuse, out TokageWorks.CableMeshStats stats) : static UnityEngine.Mesh
+method TokageWorks.CableMeshBuilder.BuildCenterline(UnityEngine.Vector3[] points, System.Int32 count, TokageWorks.CableMeshOptions options) : static System.Collections.Generic.List<UnityEngine.Vector3>
+method TokageWorks.CableMeshBuilder.EffectiveSampleSpacing(TokageWorks.CableMeshOptions options) : static System.Single
+method TokageWorks.CableMeshBuilder.GetConnectorLayout(TokageWorks.CableConnectorType start, TokageWorks.CableConnectorDefinition startDefinition, TokageWorks.CableConnectorType end, TokageWorks.CableConnectorDefinition endDefinition, out System.Boolean hasBuiltin, System.Collections.Generic.List<UnityEngine.Material> customMaterials) : static System.Void
+method TokageWorks.CableMeshBuilder.GetTripleLayout(System.Boolean hasConnector, out System.Int32 cordSubmeshes, out System.Int32 connectorSubmeshes) : static System.Void
+method TokageWorks.CableNeighbors.Add(System.Collections.Generic.IList<UnityEngine.Vector3> path, System.Single radius, System.Single halfWidth, System.Nullable<UnityEngine.Bounds> region = null) : System.Void
+method TokageWorks.CableNeighbors.Collect(UnityEngine.Vector3[] positions, TokageWorks.CableSettings settings, UnityEngine.Object self) : static TokageWorks.CableNeighbors
+method TokageWorks.CableNeighbors.MinClearance(UnityEngine.Vector3[] pos, System.Int32 count, System.Single radius, out System.Int32 index) : System.Single
+method TokageWorks.CableNeighbors.Solve(UnityEngine.Vector3[] pos, UnityEngine.Vector3[] prev, System.Single[] invMass, System.Int32 count, System.Single radius, System.Single halfWidth, System.Single restLength, System.Single friction) : System.Int32
+method TokageWorks.CableNoise.Fbm1D(System.Single x, System.Int32 seed, System.Int32 octaves, System.Single lacunarity, System.Single gain) : static System.Single
+method TokageWorks.CableNoise.Hash01(System.Int32 index, System.Int32 seed) : static System.Single
+method TokageWorks.CableNoise.Noise1D(System.Single x, System.Int32 seed) : static System.Single
+method TokageWorks.CablePaths.BundledCableMaterialPath(TokageWorks.CableColor color) : static System.String
+method TokageWorks.CablePaths.CableMaterialName(TokageWorks.CableColor color) : static System.String
+method TokageWorks.CablePaths.GeneratedCableMaterialPath(TokageWorks.CableColor color) : static System.String
+method TokageWorks.CablePenetrationCheck.Describe(System.Collections.Generic.List<TokageWorks.CablePenetrationCheck+Hit> hits, System.Boolean settled) : static System.String
+method TokageWorks.CablePenetrationCheck.Find(UnityEngine.Vector3[] positions, TokageWorks.CableSettings settings, System.Single excludeStart, System.Single excludeEnd) : static System.Collections.Generic.List<TokageWorks.CablePenetrationCheck+Hit>
+method TokageWorks.CablePipeline.BuildMesh(TokageWorks.CableData data, UnityEngine.Mesh reuse, System.Boolean forBake, out TokageWorks.CableMeshStats stats) : static UnityEngine.Mesh
+method TokageWorks.CablePipeline.CreateSolver(TokageWorks.CableData data, UnityEngine.Object self = null) : static TokageWorks.CableSimulationSolver
+method TokageWorks.CablePipeline.Generate(TokageWorks.CableData data, out System.String message) : static System.Boolean
+method TokageWorks.CablePipeline.Generate(TokageWorks.CableData data, out System.String message, out System.Boolean isNote) : static System.Boolean
+method TokageWorks.CablePipeline.GetMaterials(TokageWorks.CableData data, UnityEngine.Mesh mesh) : static UnityEngine.Material[]
+method TokageWorks.CablePipeline.ResetShape(TokageWorks.CableData data) : static System.Void
+method TokageWorks.CablePipeline.SimulateBlocking(TokageWorks.CableData data, System.Int32 maxSteps = -1, UnityEngine.Object self = null) : static System.Int32
+method TokageWorks.CablePort.BaseName(System.String name) : static System.String
+method TokageWorks.CablePort.CablesUsing(System.String path) : static System.Collections.Generic.List<UnityEngine.GameObject>
+method TokageWorks.CablePort.CablesUsing(UnityEngine.Transform port) : static System.Collections.Generic.List<UnityEngine.GameObject>
+method TokageWorks.CablePort.Create(UnityEngine.Transform parent, UnityEngine.Vector3 position, UnityEngine.Vector3 outward, TokageWorks.CableConnectorType connector, System.Nullable<UnityEngine.Vector3> upHint = null) : static UnityEngine.Transform
+method TokageWorks.CablePort.Delete(UnityEngine.Transform port) : static System.Void
+method TokageWorks.CablePort.FindInScene() : static System.Collections.Generic.List<UnityEngine.Transform>
+method TokageWorks.CablePort.FindOwner(UnityEngine.Vector3 point, UnityEngine.Vector3 outward, TokageWorks.CableSettings settings) : static UnityEngine.Transform
+method TokageWorks.CablePort.IsNameFixed(UnityEngine.Transform port) : static System.Boolean
+method TokageWorks.CablePort.IsPort(UnityEngine.Transform t) : static System.Boolean
+method TokageWorks.CablePort.Mismatch(UnityEngine.Transform port, TokageWorks.CableConnectorType connector, out TokageWorks.CableConnectorType expected, out System.String label) : static System.Boolean
+method TokageWorks.CablePort.MismatchedCables(UnityEngine.Transform port) : static System.Collections.Generic.List<UnityEngine.GameObject>
+method TokageWorks.CablePort.NameFor(TokageWorks.CableConnectorType type) : static System.String
+method TokageWorks.CablePort.Orientation(UnityEngine.Vector3 outward, System.Nullable<UnityEngine.Vector3> upHint = null) : static UnityEngine.Quaternion
+method TokageWorks.CablePort.OwnerName(UnityEngine.Transform parent) : static System.String
+method TokageWorks.CablePort.Rename(UnityEngine.Transform port, System.String newName) : static System.Int32
+method TokageWorks.CablePort.SetExpected(UnityEngine.Transform port, System.String tag) : static System.Int32
+method TokageWorks.CablePort.TagMenu(System.Collections.Generic.List<System.String> items, System.Collections.Generic.List<System.String> tags) : static System.Void
+method TokageWorks.CablePort.TagNames() : static System.String[]
+method TokageWorks.CablePort.TagOf(TokageWorks.CableConnectorType type) : static System.String
+method TokageWorks.CablePort.TagText(System.String name) : static System.String
+method TokageWorks.CablePort.TryExpected(UnityEngine.Transform port, System.Collections.Generic.List<TokageWorks.CableConnectorType> into, out System.String label) : static System.Boolean
+method TokageWorks.CablePort.TypeOfTag(System.String tag) : static TokageWorks.CableConnectorType
+method TokageWorks.CablePresets+Preset.Apply(TokageWorks.CableSettings s) : System.Void
+method TokageWorks.CablePresets.BuildTypeMenu(out System.Int32[] typeOfItem) : static System.String[]
+method TokageWorks.CablePresets.CategoryOf(TokageWorks.CablePresets+Preset type) : static System.String
+method TokageWorks.CablePresets.Find(System.String namePrefix) : static TokageWorks.CablePresets+Preset
+method TokageWorks.CablePresets.FindMatchingType(TokageWorks.CableSettings settings) : static System.Int32
+method TokageWorks.CablePresets.HasCategory(TokageWorks.CablePresets+Preset type) : static System.Boolean
+method TokageWorks.CablePresets.Matches(TokageWorks.CableSettings settings, System.Int32 index) : static System.Boolean
+method TokageWorks.CablePresets.ResetTypeFields(TokageWorks.CableSettings s) : static System.Void
+method TokageWorks.CableProps.FindInScene() : static System.Collections.Generic.List<UnityEngine.GameObject>
+method TokageWorks.CableProps.Place(TokageWorks.CableProps+Entry entry, UnityEngine.Vector3 position, TokageWorks.CableMaterialKind kind) : static UnityEngine.GameObject
+method TokageWorks.CableProps.PrefabPath(TokageWorks.CableProps+Entry entry) : static System.String
+method TokageWorks.CableProxyCollider.Add(UnityEngine.GameObject target, UnityEngine.LayerMask mask) : static System.Int32
+method TokageWorks.CableProxyCollider.FindAll() : static System.Collections.Generic.List<UnityEngine.GameObject>
+method TokageWorks.CableProxyCollider.FindProxy(UnityEngine.GameObject go) : static UnityEngine.GameObject
+method TokageWorks.CableProxyCollider.IsProxy(UnityEngine.GameObject go) : static System.Boolean
+method TokageWorks.CableProxyCollider.PassedThrough(UnityEngine.Vector3[] positions, TokageWorks.CableSettings settings, System.Single excludeStart, System.Single excludeEnd) : static System.Collections.Generic.List<UnityEngine.GameObject>
+method TokageWorks.CableProxyCollider.PickLayer(UnityEngine.LayerMask mask) : static System.Int32
+method TokageWorks.CableProxyCollider.Remove(UnityEngine.GameObject target) : static System.Int32
+method TokageWorks.CableProxyCollider.SurfaceName(TokageWorks.CableControlPoint cp, TokageWorks.CableSettings settings) : static System.String
+method TokageWorks.CableProxyCollider.WhyNotSolid(UnityEngine.GameObject go, UnityEngine.LayerMask mask) : static System.String
+method TokageWorks.CableSceneHandles.AddWrap(TokageWorks.CableData data, UnityEngine.Vector3 axisStart, UnityEngine.Vector3 axisEnd, System.Single rodRadius) : static System.Int32
+method TokageWorks.CableSceneHandles.FindNearbyTerminal(UnityEngine.GameObject picked, UnityEngine.Vector3 point, System.Single maxDistance) : static UnityEngine.Transform
+method TokageWorks.CableSceneHandles.FindTerminalOnRay(UnityEngine.GameObject picked, UnityEngine.Ray ray, UnityEngine.Vector3 hitPoint, System.Single maxDistance) : static UnityEngine.Transform
+method TokageWorks.CableSceneHandles.FindTerminalsAround(UnityEngine.GameObject picked, UnityEngine.Vector3 point, System.Single maxDistance, System.Collections.Generic.List<UnityEngine.Transform> into) : static System.Void
+method TokageWorks.CableSceneHandles.FindUncollided(UnityEngine.Vector2 mousePosition, TokageWorks.CableSettings settings, out System.String placedOn) : static UnityEngine.GameObject
+method TokageWorks.CableSceneHandles.MovePoint(TokageWorks.CableData data, System.Int32 index, UnityEngine.Vector3 moved) : System.Void
+method TokageWorks.CableSceneHandles.OnSceneGUI(UnityEditor.SceneView view, TokageWorks.CableData data) : System.Void
+method TokageWorks.CableSceneHandles.SetMode(TokageWorks.CableSceneHandles+Mode next) : System.Void
+method TokageWorks.CableSceneHandles.ShowNotice(System.String text) : System.Void
+method TokageWorks.CableSceneHandles.TryPick(UnityEngine.Vector2 mousePosition, TokageWorks.CableSettings settings, out UnityEngine.Vector3 point, out UnityEngine.Vector3 normal) : static System.Boolean
+method TokageWorks.CableSceneHandles.TryPick(UnityEngine.Vector2 mousePosition, TokageWorks.CableSettings settings, out UnityEngine.Vector3 point, out UnityEngine.Vector3 normal, out System.Boolean onCollider) : static System.Boolean
+method TokageWorks.CableSceneHandles.TryPickRod(UnityEngine.Ray ray, UnityEngine.GameObject picked, TokageWorks.CableSettings settings, out UnityEngine.Vector3 axisPoint, out System.Single radius, out UnityEngine.Vector3 surfacePoint) : static System.Boolean
+method TokageWorks.CableSceneHandles.TryPickSurface(UnityEngine.Vector2 mousePosition, out UnityEngine.GameObject target, out UnityEngine.Vector3 point, out UnityEngine.Vector3 normal) : static System.Boolean
+method TokageWorks.CableSelfCollision.MinSegmentDistance(UnityEngine.Vector3[] pos, System.Int32 count, System.Int32 neighborSkip) : static System.Single
+method TokageWorks.CableSelfCollision.Solve(UnityEngine.Vector3[] pos, UnityEngine.Vector3[] prev, System.Single[] invMass, System.Int32 count, System.Single radius, System.Int32 neighborSkip, System.Single friction) : System.Int32
+method TokageWorks.CableSettings.Clone() : TokageWorks.CableSettings
+method TokageWorks.CableSettings.ConnectorDisplayName(System.Boolean isStart) : System.String
+method TokageWorks.CableSettings.ConnectorSeatLength(System.Boolean isStart) : System.Single
+method TokageWorks.CableSettings.CustomConnector(System.Boolean isStart) : TokageWorks.CableConnectorDefinition
+method TokageWorks.CableSettings.ResolvedConnector(System.Boolean isStart) : TokageWorks.CableConnectorType
+method TokageWorks.CableSettings.ToMeshOptions() : TokageWorks.CableMeshOptions
+method TokageWorks.CableSettings.Validate() : System.Void
+method TokageWorks.CableShapeInitializer+GroundSampler.BeginInvoke(UnityEngine.Vector3 position, System.Single fromY, out System.Single groundY, System.AsyncCallback callback, System.Object object) : System.IAsyncResult
+method TokageWorks.CableShapeInitializer+GroundSampler.EndInvoke(out System.Single groundY, System.IAsyncResult result) : System.Boolean
+method TokageWorks.CableShapeInitializer+GroundSampler.Invoke(UnityEngine.Vector3 position, System.Single fromY, out System.Single groundY) : System.Boolean
+method TokageWorks.CableShapeInitializer+ObstacleTest.BeginInvoke(UnityEngine.Vector3 position, System.AsyncCallback callback, System.Object object) : System.IAsyncResult
+method TokageWorks.CableShapeInitializer+ObstacleTest.EndInvoke(System.IAsyncResult result) : System.Boolean
+method TokageWorks.CableShapeInitializer+ObstacleTest.Invoke(UnityEngine.Vector3 position) : System.Boolean
+method TokageWorks.CableShapeInitializer.AutoLength(TokageWorks.CableSettings settings, System.Collections.Generic.List<TokageWorks.CableControlPoint> controlPoints, System.Single slack) : static System.Single
+method TokageWorks.CableShapeInitializer.DirectionShortage(TokageWorks.CableSettings settings, System.Collections.Generic.List<TokageWorks.CableControlPoint> cps) : static System.Single
+method TokageWorks.CableShapeInitializer.DirectionUsed(TokageWorks.CableSettings settings, System.Collections.Generic.List<TokageWorks.CableControlPoint> cps, System.Boolean isStart) : static System.Boolean
+method TokageWorks.CableShapeInitializer.EndClearance(TokageWorks.CableSettings settings, System.Boolean isStart) : static System.Single
+method TokageWorks.CableShapeInitializer.FastenExtraLength(TokageWorks.CableSettings settings, System.Collections.Generic.List<TokageWorks.CableControlPoint> controlPoints) : static System.Single
+method TokageWorks.CableShapeInitializer.Generate(TokageWorks.CableSettings settings, System.Collections.Generic.List<TokageWorks.CableControlPoint> controlPoints, TokageWorks.CableShapeInitializer+GroundSampler ground) : static TokageWorks.CableShapeInitializer+Result
+method TokageWorks.CableShapeInitializer.Generate(TokageWorks.CableSettings settings, System.Collections.Generic.List<TokageWorks.CableControlPoint> controlPoints, TokageWorks.CableShapeInitializer+GroundSampler ground, TokageWorks.CableShapeInitializer+ObstacleTest inside) : static TokageWorks.CableShapeInitializer+Result
+method TokageWorks.CableShapeInitializer.MinimumLength(TokageWorks.CableSettings settings, System.Collections.Generic.List<TokageWorks.CableControlPoint> controlPoints) : static System.Single
+method TokageWorks.CableShapeInitializer.RequiredLength(System.Collections.Generic.List<TokageWorks.CableControlPoint> controlPoints) : static System.Single
+method TokageWorks.CableShapeInitializer.RequiredLength(System.Collections.Generic.List<TokageWorks.CableControlPoint> controlPoints, TokageWorks.CableSettings settings) : static System.Single
+method TokageWorks.CableShapeInitializer.RouteLength(System.Collections.Generic.List<TokageWorks.CableControlPoint> controlPoints) : static System.Single
+method TokageWorks.CableShapeInitializer.RouteLength(System.Collections.Generic.List<TokageWorks.CableControlPoint> controlPoints, TokageWorks.CableSettings settings) : static System.Single
+method TokageWorks.CableShapeInitializer.Validate(TokageWorks.CableSettings settings, System.Collections.Generic.List<TokageWorks.CableControlPoint> controlPoints, out System.String error) : static System.Boolean
+method TokageWorks.CableShapeInitializer.WrappedLength(System.Collections.Generic.List<TokageWorks.CableControlPoint> cps, TokageWorks.CableSettings settings) : static System.Single
+method TokageWorks.CableSimulationRunner.Start(TokageWorks.CableSimulationSolver solver) : System.Void
+method TokageWorks.CableSimulationRunner.Stop() : System.Void
+method TokageWorks.CableSimulationSolver.Dispose() : System.Void
+method TokageWorks.CableSimulationSolver.Step() : System.Void
+method TokageWorks.CableWrap+SurfaceCast.BeginInvoke(UnityEngine.Ray ray, System.Single maxDistance, out UnityEngine.Vector3 point, out UnityEngine.Vector3 normal, System.AsyncCallback callback, System.Object object) : System.IAsyncResult
+method TokageWorks.CableWrap+SurfaceCast.EndInvoke(out UnityEngine.Vector3 point, out UnityEngine.Vector3 normal, System.IAsyncResult result) : System.Boolean
+method TokageWorks.CableWrap+SurfaceCast.Invoke(UnityEngine.Ray ray, System.Single maxDistance, out UnityEngine.Vector3 point, out UnityEngine.Vector3 normal) : System.Boolean
+method TokageWorks.CableWrap.BuildPath(TokageWorks.CableControlPoint cp, System.Single cableRadius, System.Int32 seed) : static System.Collections.Generic.List<UnityEngine.Vector3>
+method TokageWorks.CableWrap.Create(UnityEngine.Vector3 axisStart, UnityEngine.Vector3 axisEnd, System.Single rodRadius, UnityEngine.Vector3 toward) : static TokageWorks.CableControlPoint
+method TokageWorks.CableWrap.GetStartAngle(TokageWorks.CableControlPoint cp) : static System.Single
+method TokageWorks.CableWrap.IsValid(TokageWorks.CableControlPoint cp) : static System.Boolean
+method TokageWorks.CableWrap.MeasureRod(TokageWorks.CableWrap+SurfaceCast cast, UnityEngine.Vector3 surfacePoint, UnityEngine.Vector3 normal, out UnityEngine.Vector3 axisPoint, out System.Single radius) : static System.Boolean
+method TokageWorks.CableWrap.ReferenceDirection(UnityEngine.Vector3 axis) : static UnityEngine.Vector3
+method TokageWorks.CableWrap.Reverse(TokageWorks.CableControlPoint cp) : static System.Void
+method TokageWorks.CableWrap.SetStartAngle(TokageWorks.CableControlPoint cp, System.Single degrees) : static System.Void
+method TokageWorks.CableWrap.StartDirection(TokageWorks.CableControlPoint cp) : static UnityEngine.Vector3
+property TokageWorks.CableAutoRouter+EndOffset.Matches : System.Boolean { get }
+property TokageWorks.CableAutoRouter+RegeneratePlan.Label : System.String { get }
+property TokageWorks.CableAutoRouter+RegeneratePlan.MaxAngle : System.Single { get }
+property TokageWorks.CableAutoRouter+RegeneratePlan.MaxDistance : System.Single { get }
+property TokageWorks.CableAutoRouter+RegeneratePlan.NeedsConfirm : System.Boolean { get }
+property TokageWorks.CableBackup.HasBackup : static System.Boolean { get }
+property TokageWorks.CableBackup.RootFolder : static System.String { get set }
+property TokageWorks.CableCollisionSolver.Active : System.Boolean { get }
+property TokageWorks.CableConnectorDefinition.AxesConflict : System.Boolean { get }
+property TokageWorks.CableConnectorDefinition.Forward : UnityEngine.Vector3 { get }
+property TokageWorks.CableConnectorDefinition.IsUsable : System.Boolean { get }
+property TokageWorks.CableConnectorDefinition.Label : System.String { get }
+property TokageWorks.CableConnectorDefinition.MaxCableRadiusMeters : System.Single { get }
+property TokageWorks.CableConnectorDefinition.SeatLengthMeters : System.Single { get }
+property TokageWorks.CableConnectorDefinition.Up : UnityEngine.Vector3 { get }
+property TokageWorks.CableControlPoint.HasSurfaceNormal : System.Boolean { get }
+property TokageWorks.CableControlPoint.SurfaceFacesUp : System.Boolean { get }
+property TokageWorks.CableCustomizeWindow.IsPlacing : static System.Boolean { get }
+property TokageWorks.CableData.HasShape : System.Boolean { get }
+property TokageWorks.CableData.HasTerminalLink : System.Boolean { get }
+property TokageWorks.CableFasten+Section.Count : System.Int32 { get }
+property TokageWorks.CableGeneratorWindow.UnityToolsHidden : static System.Boolean { get }
+property TokageWorks.CableMaterialLibrary.Current : static TokageWorks.CableMaterialKind { get }
+property TokageWorks.CableMaterialLibrary.Selected : static TokageWorks.CableMaterialKind { get set }
+property TokageWorks.CableMeshOptions.HasFastener : System.Boolean { get }
+property TokageWorks.CableNeighbors.Count : System.Int32 { get }
+property TokageWorks.CablePaths.ConnectorFolder : static System.String { get }
+property TokageWorks.CablePaths.CustomConnectorFolder : static System.String { get }
+property TokageWorks.CablePaths.DefaultMaterialPath : static System.String { get }
+property TokageWorks.CablePaths.GeneratedConnectorFolder : static System.String { get }
+property TokageWorks.CablePaths.GeneratedMaterialPath : static System.String { get }
+property TokageWorks.CablePaths.PropFolder : static System.String { get }
+property TokageWorks.CablePaths.PropMaterialFolder : static System.String { get }
+property TokageWorks.CablePaths.Root : static System.String { get }
+property TokageWorks.CablePaths.VariantConnectorFolder : static System.String { get }
+property TokageWorks.CablePaths.VariantMaterialFolder : static System.String { get }
+property TokageWorks.CablePaths.VariantPropFolder : static System.String { get }
+property TokageWorks.CablePaths.WritableRoot : static System.String { get }
+property TokageWorks.CablePresets+Preset.MenuLabel : System.String { get }
+property TokageWorks.CableSettings.BendResistance : System.Single { get }
+property TokageWorks.CableSettings.DropRadius : System.Single { get }
+property TokageWorks.CableSettings.EffectiveLoopRadius : System.Single { get }
+property TokageWorks.CableSettings.EffectiveMeanderWavelength : System.Single { get }
+property TokageWorks.CableSettings.EffectiveMeshSampleSpacing : System.Single { get }
+property TokageWorks.CableSettings.EffectiveRingColor : TokageWorks.CableConnectorColor { get }
+property TokageWorks.CableSettings.EffectiveSegmentLength : System.Single { get }
+property TokageWorks.CableSettings.HasConnector : System.Boolean { get }
+property TokageWorks.CableSettings.MinBendRadius : System.Single { get }
+property TokageWorks.CableSettings.Radius : System.Single { get }
+property TokageWorks.CableSettings.SegmentCount : System.Int32 { get }
+property TokageWorks.CableSettings.SelfSupportLength : System.Single { get }
+property TokageWorks.CableSettings.TripleCordActive : System.Boolean { get }
+property TokageWorks.CableSettings.WireRadius : System.Single { get }
+property TokageWorks.CableSimulationRunner.IsRunning : System.Boolean { get }
+property TokageWorks.CableSimulationRunner.Solver : TokageWorks.CableSimulationSolver { get }
+property TokageWorks.CableSimulationSolver.AverageSpeed : System.Single { get }
+property TokageWorks.CableSimulationSolver.Converged : System.Boolean { get }
+property TokageWorks.CableSimulationSolver.Count : System.Int32 { get }
+property TokageWorks.CableSimulationSolver.CurrentLength : System.Single { get }
+property TokageWorks.CableSimulationSolver.Finished : System.Boolean { get }
+property TokageWorks.CableSimulationSolver.InvMass : System.Single[] { get }
+property TokageWorks.CableSimulationSolver.MaxSpeed : System.Single { get }
+property TokageWorks.CableSimulationSolver.MaxSteps : System.Int32 { get }
+property TokageWorks.CableSimulationSolver.Pos : UnityEngine.Vector3[] { get }
+property TokageWorks.CableSimulationSolver.Prev : UnityEngine.Vector3[] { get }
+property TokageWorks.CableSimulationSolver.StepCount : System.Int32 { get }
+property TokageWorks.CableSimulationSolver.Vel : UnityEngine.Vector3[] { get }
+type class TokageWorks.CableAssetBaker
+type class TokageWorks.CableAutoRouter
+type class TokageWorks.CableAutoRouter+EndOffset
+type class TokageWorks.CableAutoRouter+RegeneratePlan
+type class TokageWorks.CableBackup
+type class TokageWorks.CableBundle
+type class TokageWorks.CableCollisionSolver
+type class TokageWorks.CableConnection
+type class TokageWorks.CableConnectorBuilder
+type class TokageWorks.CableConnectorDefinition : UnityEngine.ScriptableObject
+type class TokageWorks.CableConnectorDefinitionEditor : UnityEditor.Editor
+type class TokageWorks.CableConnectorTextures
+type class TokageWorks.CableControlPoint
+type class TokageWorks.CableCustomizeWindow : UnityEditor.EditorWindow
+type class TokageWorks.CableData : UnityEngine.ScriptableObject
+type class TokageWorks.CableFasten
+type class TokageWorks.CableFastenerBuilder
+type class TokageWorks.CableFloatCheck
+type class TokageWorks.CableFollow
+type class TokageWorks.CableGeneratorWindow : UnityEditor.EditorWindow
+type class TokageWorks.CableGuiProbe
+type class TokageWorks.CableLegacyFolder
+type class TokageWorks.CableLinkGizmos
+type class TokageWorks.CableMaterialLibrary
+type class TokageWorks.CableMath
+type class TokageWorks.CableMeshBuilder
+type class TokageWorks.CableNeighbors
+type class TokageWorks.CableNoise
+type class TokageWorks.CablePaths
+type class TokageWorks.CablePenetrationCheck
+type class TokageWorks.CablePipeline
+type class TokageWorks.CablePort
+type class TokageWorks.CablePresets
+type class TokageWorks.CablePresets+Preset
+type class TokageWorks.CableProps
+type class TokageWorks.CableProxyCollider
+type class TokageWorks.CableSceneHandles
+type class TokageWorks.CableSelfCollision
+type class TokageWorks.CableSettings
+type class TokageWorks.CableShapeInitializer
+type class TokageWorks.CableShapeInitializer+Result
+type class TokageWorks.CableSimulationRunner
+type class TokageWorks.CableSimulationSolver
+type class TokageWorks.CableWrap
+type delegate TokageWorks.CableFasten+SurfaceProbe : System.MulticastDelegate
+type delegate TokageWorks.CableShapeInitializer+GroundSampler : System.MulticastDelegate
+type delegate TokageWorks.CableShapeInitializer+ObstacleTest : System.MulticastDelegate
+type delegate TokageWorks.CableWrap+SurfaceCast : System.MulticastDelegate
+type enum TokageWorks.CableAutoRouter+RegenerateKind
+type enum TokageWorks.CableColor
+type enum TokageWorks.CableConnectorAxis
+type enum TokageWorks.CableConnectorColor
+type enum TokageWorks.CableConnectorType
+type enum TokageWorks.CableFastenerColor
+type enum TokageWorks.CableFastenerType
+type enum TokageWorks.CableMaterialKind
+type enum TokageWorks.CableSceneHandles+Mode
+type struct TokageWorks.CableBundle+Occupied
+type struct TokageWorks.CableFasten+Section
+type struct TokageWorks.CableFastenerPlacement
+type struct TokageWorks.CableFloatCheck+Span
+type struct TokageWorks.CableMeshOptions
+type struct TokageWorks.CableMeshStats
+type struct TokageWorks.CablePenetrationCheck+Hit
+type struct TokageWorks.CableProps+Entry
