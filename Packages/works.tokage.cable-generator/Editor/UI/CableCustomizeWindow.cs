@@ -501,22 +501,13 @@ namespace TokageWorks
 
         public static string DescribeUsers(List<GameObject> users)
         {
-            if (users == null || users.Count == 0) return L.T("なし");
-            var names = new List<string>();
-            for (int i = 0; i < users.Count && i < 3; i++) names.Add(users[i].name);
-            string text = string.Join(L.T("、"), names.ToArray());
-            return users.Count > 3 ? L.F("{0}、ほか {1} 本", text, users.Count - 3) : text;
+            return CablePort.DescribeUsers(users);
         }
 
         /// <summary>合う端子を変えたときの知らせ。つないであるケーブルの端子は変わらないことを書く</summary>
         public static string TagChangedText(string tag, int users, int wrong = 0)
         {
-            string text = string.IsNullOrEmpty(tag) ? L.T("合う端子を「決めない」にしました。") : L.F("合う端子を「{0}」にしました。", tag);
-            if (users <= 0) return text;
-            text += L.F("つないであるケーブル {0} 本は、つながったままです。", users);
-            if (string.IsNullOrEmpty(tag)) return text;
-            // 直し方は「選んだつなぐ先」の枠に、ケーブルごとのボタンと一緒に出す（同じ文を 2 か所に出さない）
-            return text + (wrong > 0 ? L.F("端子の違うケーブルが {0} 本あります（上の枠の知らせ）。", wrong) : L.T("どのケーブルの端子も合っています。"));
+            return CablePort.TagChangedText(tag, users, wrong);
         }
 
         /// <summary>
@@ -742,31 +733,19 @@ namespace TokageWorks
         /// <summary>プロジェクトにある端子の定義（名前の順）</summary>
         public static List<CableConnectorDefinition> FindDefinitions()
         {
-            var found = new List<CableConnectorDefinition>();
-            foreach (string guid in AssetDatabase.FindAssets("t:" + nameof(CableConnectorDefinition)))
-            {
-                var definition = AssetDatabase.LoadAssetAtPath<CableConnectorDefinition>(AssetDatabase.GUIDToAssetPath(guid));
-                if (definition != null) found.Add(definition);
-            }
-            found.Sort((a, b) => string.CompareOrdinal(a.Label, b.Label));
-            return found;
+            return CableCustomConnectors.FindAll();
         }
 
         /// <summary>端子の定義を path に作る（フォルダが無ければ作り、同じ名前があれば重ならない名前にする）</summary>
         public static CableConnectorDefinition CreateDefinition(string path)
         {
-            string folder = System.IO.Path.GetDirectoryName(path).Replace('\\', '/');
-            if (!CableAssetBaker.EnsureFolder(folder)) return null;
-            var definition = CreateInstance<CableConnectorDefinition>();
-            AssetDatabase.CreateAsset(definition, AssetDatabase.GenerateUniqueAssetPath(path));
-            AssetDatabase.SaveAssets();
-            return definition;
+            return CableCustomConnectors.Create(path);
         }
 
         /// <summary>端子の定義を、はじめの場所（Assets/CableGenerator/CustomConnectors）に作る。保存先を聞かないのは、ケーブルの保存と同じ</summary>
         public static CableConnectorDefinition CreateDefinition()
         {
-            return CreateDefinition(CablePaths.CustomConnectorFolder + "/CableConnector.asset");
+            return CableCustomConnectors.Create();
         }
 
         private void DrawConnectors()

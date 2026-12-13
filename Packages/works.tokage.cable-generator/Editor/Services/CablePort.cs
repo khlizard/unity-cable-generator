@@ -367,6 +367,27 @@ namespace TokageWorks
             return CableAutoRouter.FindTerminal(cable.transform, path, CableAutoRouter.EndWorld(asset, cable, isStart)) == port;
         }
 
+        /// <summary>つないであるケーブルの名前を並べる（3 本まで。それより多ければ「ほか n 本」）</summary>
+        public static string DescribeUsers(List<GameObject> users)
+        {
+            if (users == null || users.Count == 0) return L.T("なし");
+            var names = new List<string>();
+            for (int i = 0; i < users.Count && i < 3; i++) names.Add(users[i].name);
+            string text = string.Join(L.T("、"), names.ToArray());
+            return users.Count > 3 ? L.F("{0}、ほか {1} 本", text, users.Count - 3) : text;
+        }
+
+        /// <summary>合う端子を変えたときの知らせ。つないであるケーブルの端子は変わらないことを書く</summary>
+        public static string TagChangedText(string tag, int users, int wrong = 0)
+        {
+            string text = string.IsNullOrEmpty(tag) ? L.T("合う端子を「決めない」にしました。") : L.F("合う端子を「{0}」にしました。", tag);
+            if (users <= 0) return text;
+            text += L.F("つないであるケーブル {0} 本は、つながったままです。", users);
+            if (string.IsNullOrEmpty(tag)) return text;
+            // 直し方は「選んだつなぐ先」の枠に、ケーブルごとのボタンと一緒に出す（同じ文を 2 か所に出さない）
+            return text + (wrong > 0 ? L.F("端子の違うケーブルが {0} 本あります（上の枠の知らせ）。", wrong) : L.T("どのケーブルの端子も合っています。"));
+        }
+
         /// <summary>つなぐ先 port を使っている、シーンの保存済みのケーブル</summary>
         public static List<GameObject> CablesUsing(Transform port)
         {

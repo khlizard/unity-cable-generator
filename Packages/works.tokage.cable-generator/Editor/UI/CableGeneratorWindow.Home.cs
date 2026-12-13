@@ -11,18 +11,9 @@ namespace TokageWorks
     /// </summary>
     public partial class CableGeneratorWindow
     {
-        private class HomeRow
-        {
-            public GameObject cable;
-            // つなぐ先から離れている、つなぐ先が見つからない、など。問題がなければ null
-            public string note;
-            // 合わせ直せる（端を寄せる、または形を作り直す）
-            public bool canAlign;
-        }
-
         private static readonly Color NOTE_COLOR = new Color(1f, 0.6f, 0.15f);
 
-        private List<HomeRow> homeRows;
+        private List<CableSceneInventory.Row> homeRows;
         private bool homeDirty = true;
         private string homeBackup;
         private Vector2 homeScroll;
@@ -78,32 +69,7 @@ namespace TokageWorks
         /// <summary>シーンのケーブルを集め、つなぐ先から離れていないかを測る（何も書き換えない）</summary>
         private void RefreshHome()
         {
-            homeRows = new List<HomeRow>();
-            foreach (MeshFilter filter in FindObjectsOfType<MeshFilter>(true))
-            {
-                CableData asset;
-                if (!CableAssetBaker.TryFindAsset(filter.gameObject, out asset)) continue;
-                var row = new HomeRow { cable = filter.gameObject };
-                if (CableAutoRouter.CanRegenerate(asset))
-                {
-                    CableAutoRouter.RegeneratePlan plan = CableAutoRouter.Plan(filter.gameObject);
-                    switch (plan.kind)
-                    {
-                        case CableAutoRouter.RegenerateKind.Fail:
-                            row.note = plan.note;
-                            break;
-                        case CableAutoRouter.RegenerateKind.Nudge:
-                        case CableAutoRouter.RegenerateKind.Rebuild:
-                            row.note = plan.MaxDistance > CableAutoRouter.END_TOLERANCE
-                                ? (plan.MaxDistance >= 0.01f ? L.F("端が {0:0} cm 離れている", plan.MaxDistance * 100f) : L.F("端が {0:0.#} mm 離れている", plan.MaxDistance * 1000f))
-                                : L.F("向きが {0:0} 度ずれている", plan.MaxAngle);
-                            row.canAlign = true;
-                            break;
-                    }
-                }
-                homeRows.Add(row);
-            }
-            homeRows.Sort((a, b) => string.CompareOrdinal(a.cable.name, b.cable.name));
+            homeRows = CableSceneInventory.Scan();
             homeBackup = CableBackup.Describe();
             homeSwitchable = CableMaterialLibrary.CountSwitchable(HomeCables(), CableMaterialLibrary.Selected);
             homeSwitchableProps = new List<GameObject>();
@@ -114,38 +80,9 @@ namespace TokageWorks
             homeDirty = false;
         }
 
-        /// <summary>
-        /// 保存したケーブルが机や機材を突き抜けていないかを調べ、突き抜けていれば知らせる文を返す（無ければ null）。
-        /// 合わせ直したあとに使う（作り直した形は、なじませていないので、突き抜けることがある）
-        /// </summary>
-        // 合わせ直したあと、机や機材を突き抜けているケーブル。一覧の行に印を出し、直して上書き保存したら外す
-        private static readonly HashSet<GameObject> penetratingCables = new HashSet<GameObject>();
-
-        private static string DescribePenetrations(List<GameObject> cables)
-        {
-            var found = new List<string>();
-            foreach (GameObject cable in cables) penetratingCables.Remove(cable);
-            foreach (GameObject cable in cables)
-            {
-                CableData asset;
-                if (cable == null || !CableAssetBaker.TryFindAsset(cable, out asset) || !asset.HasShape) continue;
-                Matrix4x4 m = cable.transform.localToWorldMatrix;
-                var world = new Vector3[asset.positions.Length];
-                for (int i = 0; i < world.Length; i++) world[i] = m.MultiplyPoint3x4(asset.positions[i]);
-                CableSettings s = asset.settings;
-                List<CablePenetrationCheck.Hit> hits = CablePenetrationCheck.Find(world, s,
-                    CableShapeInitializer.EndClearance(s, true), CableShapeInitializer.EndClearance(s, false));
-                if (hits.Count == 0) continue;
-                found.Add(L.F("「{0}」が「{1}」", cable.name, hits[0].objectName));
-                penetratingCables.Add(cable);
-            }
-            if (found.Count == 0) return null;
-            return L.F("合わせ直しました。ただし、{0}を突き抜けています。一覧の「編集して直す」で開くと赤い印が出るので、その外側に中間点を足して、「重力でなじませる」を押してください。", string.Join(L.T("、"), found));
-        }
-
         private IEnumerable<GameObject> HomeCables()
         {
-            foreach (HomeRow row in homeRows)
+            foreach (CableSceneInventory.Row row in homeRows)
             {
                 if (row.cable != null) yield return row.cable;
             }
@@ -273,7 +210,7 @@ namespace TokageWorks
 
             var toAlign = new List<GameObject>();
             homeScroll = EditorGUILayout.BeginScrollView(homeScroll);
-            foreach (HomeRow row in homeRows)
+            foreach (CableSceneInventory.Row row in homeRows)
             {
                 if (row.cable == null) continue;
                 if (row.canAlign) toAlign.Add(row.cable);
@@ -292,7 +229,7 @@ namespace TokageWorks
                         GUILayout.Label(row.note, EditorStyles.miniLabel, GUILayout.ExpandWidth(false));
                         GUI.contentColor = old;
                     }
-                    bool penetrating = penetratingCables.Contains(row.cable);
+                    bool penetrating = CableSceneInventory.Penetrating.Contains(row.cable);
                     if (penetrating)
                     {
                         Color old = GUI.contentColor;
@@ -320,7 +257,7 @@ namespace TokageWorks
                     Debug.Log(log);
                     bool failed = !report.Ok;
                     // 作り直した形が机や機材を突き抜けていても、一覧からは見えない。ここで調べて知らせる
-                    string penetration = failed ? null : DescribePenetrations(toAlign);
+                    string penetration = failed ? null : CableSceneInventory.DescribePenetrations(toAlign);
                     ShowMessage(failed ? log.TrimEnd() : penetration, MessageType.Warning);
                     MarkHomeDirty();
                     GUIUtility.ExitGUI();

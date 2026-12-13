@@ -1093,7 +1093,7 @@ namespace TokageWorks
                 ExitToIdle();
                 ShowMessage(L.F("「{0}」を上書き保存しました。", savedName), MessageType.Info);
                 if (saved != null) EditorGUIUtility.PingObject(saved);
-                if (saved != null && penetrationsAtSave == 0) penetratingCables.Remove(saved);
+                if (saved != null && penetrationsAtSave == 0) CableSceneInventory.Penetrating.Remove(saved);
             }
             else
             {
