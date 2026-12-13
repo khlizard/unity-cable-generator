@@ -877,8 +877,7 @@ namespace TokageWorks
         {
             CableGeneratorWindow window = FindWindow();
             if (window == null) return false;
-            FieldInfo field = typeof(CableGeneratorWindow).GetField("runner", BindingFlags.Instance | BindingFlags.NonPublic);
-            var runner = field != null ? field.GetValue(window) as CableSimulationRunner : null;
+            CableSimulationRunner runner = window.Session != null ? window.Session.runner : null;
             return runner != null && runner.IsRunning;
         }
 

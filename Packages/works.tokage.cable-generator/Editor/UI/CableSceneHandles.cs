@@ -9,7 +9,7 @@ namespace TokageWorks
     /// <summary>
     /// Scene ビュー上の操作。制御点の配置・移動と、できあがった形を手でつまんで直す操作を受け持つ。
     /// </summary>
-    public class CableSceneHandles
+    public class CableSceneHandles : ICableSceneView
     {
         public enum Mode
         {
@@ -664,6 +664,20 @@ namespace TokageWorks
             noticeUntil = EditorApplication.timeSinceStartup + NOTICE_SECONDS;
             SceneView.RepaintAll();
         }
+
+        // ---------- 編集の操作からの頼みごと（ICableSceneView） ----------
+
+        bool ICableSceneView.IsPlacingEnd => mode == Mode.PlaceStart || mode == Mode.PlaceEnd;
+        bool ICableSceneView.IsPlacingLastEnd => mode == Mode.PlaceEnd;
+        void ICableSceneView.PlaceStart() { SetMode(Mode.PlaceStart); }
+        void ICableSceneView.PlaceLastEnd() { SetMode(Mode.PlaceEnd); }
+        void ICableSceneView.StopPlacing() { SetMode(Mode.None); }
+        void ICableSceneView.ClearSelection() { selectedPoint = -1; }
+        void ICableSceneView.ClearGrab() { grabbedParticle = -1; }
+        void ICableSceneView.ShowNotice(string text) { ShowNotice(text); }
+        List<Vector3> ICableSceneView.Penetrations => penetrations;
+        List<string> ICableSceneView.PenetrationNames => penetrationNames;
+        List<Vector3> ICableSceneView.Floats => floats;
 
         /// <summary>端子の付いた端なら、どの端子の側を置くのかを案内に足す</summary>
         private static string PlaceHint(string what, CableSettings settings, bool isStart)

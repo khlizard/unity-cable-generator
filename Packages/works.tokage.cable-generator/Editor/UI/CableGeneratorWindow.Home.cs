@@ -157,7 +157,7 @@ namespace TokageWorks
                     {
                         SceneView view = SceneView.lastActiveSceneView;
                         GameObject placed = CableProps.Place(entry, view != null ? view.pivot : Vector3.zero, CableMaterialLibrary.Selected);
-                        if (placed == null) ShowMessage(L.F("{0}のプレハブが見つかりません（{1}）", L.T(entry.label), CableProps.PrefabPath(entry)), MessageType.Warning);
+                        if (placed == null) session.ShowMessage(L.F("{0}のプレハブが見つかりません（{1}）", L.T(entry.label), CableProps.PrefabPath(entry)), MessageType.Warning);
                         else
                         {
                             Selection.activeGameObject = placed;
@@ -191,7 +191,7 @@ namespace TokageWorks
             EditorGUILayout.Space(8f);
             if (GUILayout.Button(L.T("＋ 新しいケーブルを作る"), GUILayout.Height(32f)))
             {
-                StartNew();
+                session.StartNew();
                 GUIUtility.ExitGUI();
             }
             CableGuiProbe.Mark("new");
@@ -240,7 +240,7 @@ namespace TokageWorks
                     if (GUILayout.Button(penetrating ? L.T("編集して直す") : L.T("編集"), EditorStyles.miniButtonRight, GUILayout.Width(penetrating ? 84f : 44f)))
                     {
                         Selection.activeGameObject = row.cable;
-                        LoadSelected(row.cable);
+                        session.LoadSelected(row.cable);
                         GUIUtility.ExitGUI();
                     }
                 }
@@ -258,7 +258,7 @@ namespace TokageWorks
                     bool failed = !report.Ok;
                     // 作り直した形が机や機材を突き抜けていても、一覧からは見えない。ここで調べて知らせる
                     string penetration = failed ? null : CableSceneInventory.DescribePenetrations(toAlign);
-                    ShowMessage(failed ? log.TrimEnd() : penetration, MessageType.Warning);
+                    session.ShowMessage(failed ? log.TrimEnd() : penetration, MessageType.Warning);
                     MarkHomeDirty();
                     GUIUtility.ExitGUI();
                 }
@@ -282,7 +282,7 @@ namespace TokageWorks
                         if (!EditorUtility.DisplayDialog(L.T("元に戻す"), L.F("{0}\n\nこの保存の前の状態に、ケーブルを戻します。", homeBackup), L.T("やめる"), L.T("戻す")))
                         {
                             Debug.Log(CableBackup.RestoreLast());
-                            ShowMessage(null, MessageType.None);
+                            session.ShowMessage(null, MessageType.None);
                         }
                         MarkHomeDirty();
                         GUIUtility.ExitGUI();

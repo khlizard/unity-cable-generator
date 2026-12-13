@@ -3143,11 +3143,8 @@ namespace TokageWorks
                 go.transform.SetParent(cables.transform, true);
                 Assert.IsNull(CableAutoRouter.FindByPath(asset.toPath), "場面の前提：階層パスでは見つからない");
 
-                const System.Reflection.BindingFlags FLAGS = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
                 window = ScriptableObject.CreateInstance<CableGeneratorWindow>();
-                System.Reflection.MethodInfo load = typeof(CableGeneratorWindow).GetMethod("LoadSelected", FLAGS);
-                Assert.IsNotNull(load);
-                load.Invoke(window, new object[] { go });
+                window.Session.LoadSelected(go);
                 Assert.AreSame(from, window.Session.startTerminal);
                 Assert.AreSame(to, window.Session.endTerminal);
                 Assert.IsFalse(window.Session.holdStart, "動かしていないのに、端が離れている扱いになった");
