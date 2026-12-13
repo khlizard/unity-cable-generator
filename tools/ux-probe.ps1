@@ -30,14 +30,14 @@ if ($args.Count -eq 0) {
 }
 
 $list = @($args | ForEach-Object { "$_" })
-# reset・status・nomark・refresh は進行役だけが使う
+# reset・status・nomark・refresh・lang は進行役だけが使う
 $admin = $false
 if ($list[0] -eq 'admin') {
     $admin = $true
     $list = @($list | Select-Object -Skip 1)
 }
 $cmd = $list[0]
-if (-not $admin -and ($cmd -eq 'reset' -or $cmd -eq 'status' -or $cmd -eq 'nomark' -or $cmd -eq 'refresh')) {
+if (-not $admin -and ($cmd -eq 'reset' -or $cmd -eq 'status' -or $cmd -eq 'nomark' -or $cmd -eq 'refresh' -or $cmd -eq 'lang')) {
     Write-Host "分からない命令です: $cmd"
     exit 1
 }

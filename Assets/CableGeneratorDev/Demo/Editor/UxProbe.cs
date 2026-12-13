@@ -242,6 +242,13 @@ namespace TokageWorks
                 return Shot(new Result { message = "課題 " + task + " の始まりの状態にしました。" });
             }
             if (cmd == "status") return new Result { message = RunMainValue(Status) };
+            // 画面の言語を変える（保存はしない）。pseudo は、全部の文を 【 】 で囲む確認用の言語。引数なしで元に戻す
+            if (cmd == "lang")
+            {
+                string language = a.Length > 0 ? a[0] : null;
+                RunMain(() => L.SetOverride(language), false);
+                return new Result { message = "言語を " + (language ?? "設定どおり") + " にしました。reset で窓を開き直すと、全部の文に反映されます。" };
+            }
             // スクリプトを書き換えたあと、Unity を前面に出さずに読み直させる（Unity は、前面に来るまでファイルの変更を見ない）
             if (cmd == "refresh")
             {

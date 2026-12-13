@@ -44,7 +44,8 @@ namespace TokageWorks
         public void Constants_AreTranslatedWhereTheyAreShown()
         {
             // const の文は、宣言では包めない。使う所で L.T(名前) を通しているか、名前がデータ（比べるだけ）だと分かっていること
-            var data = new HashSet<string> { "OTHER", "NEW_GATHER_NAME", "OLD_GATHER_NAME" };
+            // PSEUDO_OPEN・PSEUDO_CLOSE は、仮の言語の囲み（訳す文ではない）
+            var data = new HashSet<string> { "OTHER", "NEW_GATHER_NAME", "OLD_GATHER_NAME", "PSEUDO_OPEN", "PSEUDO_CLOSE" };
             string folder = CableTextCatalog.EditorFolder();
             foreach (CableTextCatalog.Entry entry in CableTextCatalog.Collect())
             {

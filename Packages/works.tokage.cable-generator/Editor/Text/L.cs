@@ -26,12 +26,12 @@ namespace TokageWorks
         public const string AUTO = "auto";
         /// <summary>元の言語。表を引かない</summary>
         public const string JAPANESE = "ja";
-        /// <summary>確認用の仮の言語。全部の文を ⟦ ⟧ で囲む。囲まれていない文が画面に残っていれば、まだ L を通していない所。
+        /// <summary>確認用の仮の言語。全部の文を 【 】 で囲む。囲まれていない文が画面に残っていれば、まだ L を通していない所。
         /// 設定には保存できず、<see cref="SetOverride"/> でだけ使える</summary>
         public const string PSEUDO = "pseudo";
 
-        public const string PSEUDO_OPEN = "⟦";
-        public const string PSEUDO_CLOSE = "⟧";
+        public const string PSEUDO_OPEN = "【";
+        public const string PSEUDO_CLOSE = "】";
 
         private const string ASSEMBLY_NAME = "TokageWorks.CableGenerator.Editor";
         private const char KEY_SEPARATOR = '\u0001';
