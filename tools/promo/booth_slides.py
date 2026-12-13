@@ -83,6 +83,18 @@ paste(im, shots + "/promo_bundle_wide.png", (160, 60, 1760, 1000), (MARGIN, TOP,
 paste(im, shots + "/promo_bundle_edge.png", (0, 60, 1920, 1000), (MARGIN, TOP + half + GAP, W, half), "縁を回り込む所も並んだまま", chip_bottom=True)
 im.save(out_dir + "/booth_v110_bundle.png")
 
+# 端子の写真は、端子が右下、ケーブルが左上へ伸びる向きで撮ってある。大きさは端子ごとに違う。
+# 真ん中を正方形に切ると、横長の写真（DVI など）は端子の右が、縦長の写真（L字）は下のプラグが切れる。
+# そこで、ケーブルの側（左と上）だけを切って正方形にし、下に名前の札のぶんの余白を取る（写真の外は黒で埋まる）。
+def connector_crop(src):
+    pw, ph = Image.open(src).size
+    side = max(min(pw, ph), int(max(pw, ph) * 0.80))  # 長い辺は 2 割まで切る。それより細長い写真は余白で埋める
+    total = int(side / 0.78)  # 下の 2 割強は札のぶん。左右は同じだけ空ける
+    left = pw - side - (total - side) // 2
+    top = ph - side
+    return (left, top, left + total, top + total)
+
+
 # 端子 26 種類
 im, d = base("端子は26種類 プリセットは28種類", "プリセットを選ぶと太さ・硬さ・端子がまとめて決まります")
 conns = [("Rca", "RCA"), ("XlrFemale", "XLR メス"), ("XlrMale", "XLR オス"), ("Phone", "フォーン"), ("MiniPhone", "ミニプラグ"), ("MiniPhoneL", "ミニプラグ L字"),
@@ -98,7 +110,7 @@ for i, (name, label) in enumerate(conns):
     # 最後の段は 2 つだけなので、左から並べる
     x = MARGIN + col * (cw + G)
     y = TOP + row * (ch + G)
-    paste(im, conn_dir + "/sq_" + name + ".png", None, (x, y, cw, ch), label, chip_bottom=True, chip_size=17)
+    paste(im, conn_dir + "/sq_" + name + ".png", connector_crop(conn_dir + "/sq_" + name + ".png"), (x, y, cw, ch), label, chip_bottom=True, chip_size=17)
 # 余った所に、登録の案内を書く
 x = MARGIN + 2 * (cw + G) + 16
 y = TOP + 4 * (ch + G)
