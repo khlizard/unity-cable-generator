@@ -90,11 +90,27 @@ This repository is a project that opens directly in Unity 2022.3.
 | `promo` | Where the Booth, SNS and demo-video materials live ([index](promo/README.md), Japanese). Only the storyboard and the index are in the repository; images, videos and draft texts are kept locally |
 | `tools` | A script that builds the `.unitypackage`, a script that builds the HTML manual (figures and page skeleton in `tools/manual`), a script that records the demo video, and a script that makes the fixtures (`tools/fixtures`) |
 
+The package code (`Packages/works.tokage.cable-generator/Editor`) is split into folders by role. A folder uses the ones below it, never the other way round.
+
+| Folder | Contents |
+|---|---|
+| `UI` | Windows, Scene view handles, inspectors |
+| `Services` | Things that read and write Unity scenes and assets: saving, ports, materials, backups, refitting |
+| `Core` | The math that builds the shape and the mesh (initial shape, settling, wrapping, fasteners, connectors) |
+| `Data` | Saved data (`CableData`, `CableSettings`), enums, presets |
+| `Text` | The mechanism for on-screen text (`L`) |
+
+`CableAutoRouter.cs` and `CablePipeline.cs`, directly under `Editor`, are the entry points for scripts.
+
+Text shown in windows and logs is written in Japanese as `L.T("text")`, or `L.F("{0}が {1} cm 動きます", name, length)` when it takes values. Japanese is the only language included today; adding `Editor/Text/<language>.tsv` (a tab-separated table of Japanese, context and translation) makes the tool show that language. A test (`CableTextGuardTests`) catches text that is not wrapped.
+
 Run the tests in the Test Runner (EditMode). From the command line:
 
 ```
 Unity.exe -batchmode -projectPath . -runTests -testPlatform EditMode -testResults results.xml
 ```
+
+`Tests/Golden` records the generated shapes (74 cases across presets, layouts, connectors and so on), the result of reading the fixture cables, and the list of public types and members; the tests compare against those records. After an intended change, run with the environment variable `CABLE_GOLDEN_RECORD=1` to record them again.
 
 The demo video is recorded with `pwsh tools/record-demo.ps1 -Cut 4` (`-All` for every cut), which operates Unity automatically while recording. It needs Windows and ffmpeg. The cuts are described in the [storyboard](promo/video/storyboard.md) (Japanese). The 1.1.0 video and promo images are made without screen recording: run `PromoShots.ShootAll` (stills) and `PromoShots.ShootVideo` (video frames) in batch mode, then assemble them with `booth_slides.py`, `sns_images.py` and `promo_video.py` in `tools/promo/` (steps are in the storyboard). The three Booth images that show the editor are built from Unity screenshots taken with `tools/ux-probe.ps1`, passed to `booth_two_clicks.py`, `booth_refit.py` and `booth_slides.py`.
 

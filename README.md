@@ -67,11 +67,27 @@ VRC Light Volumes や Mochie のシェーダーが入っていれば、それら
 | `promo` | Booth・SNS・紹介動画の素材の置き場（[場所の一覧](promo/README.md)）。リポジトリに入っているのはコンテと一覧だけで、画像・動画・文案は手元にだけ置く |
 | `tools` | `.unitypackage` を作るスクリプト、マニュアルの HTML を作るスクリプト（`tools/manual` に図と骨組み）、紹介動画を録画するスクリプト、fixture を作るスクリプト（`tools/fixtures`） |
 
+パッケージのコード（`Packages/works.tokage.cable-generator/Editor`）は、役割ごとのフォルダに分けてあります。上のフォルダが下のフォルダを使い、逆向きには使いません。
+
+| フォルダ | 中身 |
+|---|---|
+| `UI` | ウィンドウ、Scene ビューのハンドル、インスペクター |
+| `Services` | 保存、差し込み口、マテリアル、控え、合わせ直しなど、Unity のシーンやアセットを読み書きする処理 |
+| `Core` | 形とメッシュを作る計算（初期形状、なじませ、巻きつけ、留め具、端子） |
+| `Data` | 保存するデータ（`CableData`、`CableSettings`）、列挙型、プリセット |
+| `Text` | 画面に出す文の仕組み（`L`） |
+
+`Editor` の直下の `CableAutoRouter.cs` と `CablePipeline.cs` は、スクリプトから呼ぶ窓口です。
+
+画面とログに出す文は、日本語のまま `L.T("文")`、値を入れる文は `L.F("{0}が {1} cm 動きます", 名前, 長さ)` と書きます。いま入っている言語は日本語だけですが、`Editor/Text/<言語>.tsv`（日本語・文脈・訳をタブで区切った表）を足すと、その言語で出ます。包み忘れはテスト（`CableTextGuardTests`）が見つけます。
+
 テストは、Test Runner の EditMode で実行します。コマンドで実行するときは次のとおりです。
 
 ```
 Unity.exe -batchmode -projectPath . -runTests -testPlatform EditMode -testResults results.xml
 ```
+
+`Tests/Golden` には、生成される形（プリセット・置き方・端子などの 74 場面）、fixture のケーブルを読んだ結果、公開している型とメンバーの一覧を記録してあり、テストはそれと比べます。わざと変えたときは、環境変数 `CABLE_GOLDEN_RECORD=1` を付けて実行すると記録し直します。
 
 紹介動画は、`pwsh tools/record-demo.ps1 -Cut 4`（全カットは `-All`）で、Unity を自動で操作しながら録画します。Windows と ffmpeg が要ります。カットの内容は [コンテ](promo/video/storyboard.md) にあります。 1.1.0 の動画と告知の画像は、画面を録画せずに作ります。`PromoShots.ShootAll`（写真）と `PromoShots.ShootVideo`（動画のコマ）をバッチモードで動かし、`tools/promo/` の `booth_slides.py`・`sns_images.py`・`promo_video.py` でまとめます（手順はコンテにあります）。Booth の画像のうち画面を見せる 3 枚は、Unity の画面を `tools/ux-probe.ps1` で撮り、`booth_two_clicks.py`・`booth_refit.py`・`booth_slides.py` に渡して作ります。
 
