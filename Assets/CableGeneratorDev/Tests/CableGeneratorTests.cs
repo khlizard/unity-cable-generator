@@ -3020,6 +3020,49 @@ namespace TokageWorks
         }
 
         [Test]
+        public void EditWindow_FindsTheLinkedPorts_AfterDevicesAndCablesAreTidiedIntoFolders()
+        {
+            // ヒエラルキーを片づける（機材を 1 つの親へ、ケーブルをその中の「cables」へ）と、
+            // 編集で開いたときに「つなぐ先が見つかりません」と出た（開く処理が、ケーブルを知らないまま探していた）
+            GameObject root = null, go = null, holder = null;
+            CableGeneratorWindow window = null;
+            Object before = Selection.activeObject;
+            try
+            {
+                CableBackup.RootFolder = BACKUP_FOLDER;
+                Transform from, to;
+                CableData asset;
+                go = BakeLinkedCable("TestTidied", out root, out from, out to, out asset);
+                holder = new GameObject("__CableTidyHolder");
+                var cables = new GameObject("cables");
+                cables.transform.SetParent(holder.transform, true);
+                root.transform.SetParent(holder.transform, true);
+                go.transform.SetParent(cables.transform, true);
+                Assert.IsNull(CableAutoRouter.FindByPath(asset.toPath), "場面の前提：階層パスでは見つからない");
+
+                const System.Reflection.BindingFlags FLAGS = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+                window = ScriptableObject.CreateInstance<CableGeneratorWindow>();
+                System.Reflection.MethodInfo load = typeof(CableGeneratorWindow).GetMethod("LoadSelected", FLAGS);
+                Assert.IsNotNull(load);
+                load.Invoke(window, new object[] { go });
+                Assert.AreSame(from, typeof(CableGeneratorWindow).GetField("startTerminal", FLAGS).GetValue(window));
+                Assert.AreSame(to, typeof(CableGeneratorWindow).GetField("endTerminal", FLAGS).GetValue(window));
+                Assert.IsFalse((bool)typeof(CableGeneratorWindow).GetField("holdStart", FLAGS).GetValue(window), "動かしていないのに、端が離れている扱いになった");
+                Assert.IsFalse((bool)typeof(CableGeneratorWindow).GetField("holdEnd", FLAGS).GetValue(window));
+            }
+            finally
+            {
+                if (window != null) Object.DestroyImmediate(window);
+                Selection.activeObject = before;
+                if (go != null) Object.DestroyImmediate(go);
+                AssetDatabase.DeleteAsset(TEMP_FOLDER);
+                if (holder != null) Object.DestroyImmediate(holder);
+                else if (root != null) Object.DestroyImmediate(root);
+                CleanBackup();
+            }
+        }
+
+        [Test]
         public void Regenerate_LargeMove_NeedsConfirm_AndBackupRestoresFile()
         {
             GameObject root = null, go = null;

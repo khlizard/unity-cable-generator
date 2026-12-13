@@ -559,7 +559,7 @@ namespace TokageWorks
         private void ResolveTerminals()
         {
             // 編集中のケーブルから見て探す（機材ごと別の親の下へ移してあっても見つかる）。作業中の点はワールド座標
-            Transform cable = stage == Stage.Edit && editingObject != null ? editingObject.transform : null;
+            Transform cable = editingObject != null ? editingObject.transform : null;
             int n = working.controlPoints != null ? working.controlPoints.Count : 0;
             startTerminal = CableAutoRouter.FindTerminal(cable, working.fromPath, n >= 2 ? working.controlPoints[0].position : (Vector3?)null);
             endTerminal = CableAutoRouter.FindTerminal(cable, working.toPath, n >= 2 ? working.controlPoints[n - 1].position : (Vector3?)null);
@@ -786,9 +786,10 @@ namespace TokageWorks
             RestoreEditingObject();
             Undo.RecordObjects(new Object[] { this, working }, "Load Cable");
             CableAssetBaker.LoadToWorking(asset, selected, working);
-            ResolveTerminals();
+            // つなぐ先は、このケーブルから見て探す。だから、探す前に編集の相手を入れておく
             editingAsset = asset;
             editingObject = selected;
+            ResolveTerminals();
             // 種類を選んだままのケーブルなら、その種類を出す（0 はカスタム）
             typeIndex = CablePresets.FindMatchingType(working.settings) + 1;
             bakeName = asset.name;
