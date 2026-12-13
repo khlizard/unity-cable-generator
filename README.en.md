@@ -27,9 +27,9 @@ Use any one of these. Each of them installs the tool to `Packages/works.tokage.c
 
 | Method | Steps |
 |---|---|
-| VCC (VRChat Creator Companion, ALCOM) | Add the listing `https://khlizard.github.io/vpm/index.json`, then add "Procedural Cable Generator" on the project's manage screen |
-| unitypackage | Download the `.unitypackage` from [Releases](https://github.com/khlizard/unity-cable-generator/releases) and drag it into the Unity window |
-| Unity Package Manager | Enter `https://github.com/khlizard/unity-cable-generator.git?path=/Packages/works.tokage.cable-generator` in "Add package from git URL" |
+| VCC (VRChat Creator Companion, ALCOM) | Add the listing `https://tokage-works.github.io/vpm/index.json`, then add "Procedural Cable Generator" on the project's manage screen |
+| unitypackage | Download the `.unitypackage` from [Releases](https://github.com/tokage-works/unity-cable-generator/releases) and drag it into the Unity window |
+| Unity Package Manager | Enter `https://github.com/tokage-works/unity-cable-generator.git?path=/Packages/works.tokage.cable-generator` in "Add package from git URL" |
 
 ## Usage
 
@@ -69,7 +69,7 @@ A second window, `Tools > TokageWorks > Ports and Custom Connectors`, is for thi
 | 名前 / 合う端子 | Rename a port, or set which plug fits it. Cables already connected to the port stay connected |
 | 登録した端子 / ＋ 新しい端子を登録する | Custom plugs: register your own mesh as a plug, with a preview for aligning it |
 
-Details are in the [manual](Packages/works.tokage.cable-generator/Manual/CableGenerator_Manual.md) (Japanese, with pictures). A version with more figures is at <https://khlizard.github.io/unity-cable-generator/>.
+Details are in the [manual](Packages/works.tokage.cable-generator/Manual/CableGenerator_Manual.md) (Japanese, with pictures). A version with more figures is at <https://tokage-works.github.io/unity-cable-generator/>.
 
 ### Bundled props
 
@@ -100,7 +100,7 @@ Edit the manual in Markdown, then rebuild the HTML with `python tools/build-manu
 
 The "first screen" picture in the manual is taken with `Unity.exe -projectPath . -executeMethod TokageWorks.ManualShots.Run` (it writes `recordings/manual-shots/win_home.png` and closes Unity by itself).
 
-To make a release, update `version` in `package.json` and `CHANGELOG.md`, then push a tag in the form `v1.0.0`. The VCC listing is rebuilt once a day by [khlizard/vpm](https://github.com/khlizard/vpm); to list a new release right away, run `gh workflow run build-listing.yml -R khlizard/vpm`.
+To make a release, update `version` in `package.json` and `CHANGELOG.md`, then push a tag in the form `v1.0.0`. The VCC listing is rebuilt once a day by [tokage-works/vpm](https://github.com/tokage-works/vpm); to list a new release right away, run `gh workflow run build-listing.yml -R tokage-works/vpm`.
 
 ## License
 

@@ -106,9 +106,9 @@
 
 | 方法 | 手順 |
 |---|---|
-| VCC（VRChat Creator Companion、ALCOM） | 一覧 `https://khlizard.github.io/vpm/index.json` を VCC に追加し、プロジェクトの管理画面で「Procedural Cable Generator」を追加する |
-| unitypackage | Booth か [GitHub の Releases](https://github.com/khlizard/unity-cable-generator/releases) から `.unitypackage` を取り、Unity のウィンドウにドラッグする |
-| Unity の Package Manager | 「Add package from git URL」に `https://github.com/khlizard/unity-cable-generator.git?path=/Packages/works.tokage.cable-generator` を入れる |
+| VCC（VRChat Creator Companion、ALCOM） | 一覧 `https://tokage-works.github.io/vpm/index.json` を VCC に追加し、プロジェクトの管理画面で「Procedural Cable Generator」を追加する |
+| unitypackage | Booth か [GitHub の Releases](https://github.com/tokage-works/unity-cable-generator/releases) から `.unitypackage` を取り、Unity のウィンドウにドラッグする |
+| Unity の Package Manager | 「Add package from git URL」に `https://github.com/tokage-works/unity-cable-generator.git?path=/Packages/works.tokage.cable-generator` を入れる |
 
 ### ステップ 2　ウィンドウを開く
 
@@ -1733,7 +1733,7 @@ Debug.Log(result);
 
 ### G. 動作確認用のシーンとテスト
 
-動作確認用のシーンとテストは、配布物には入っていません。[GitHub のリポジトリ](https://github.com/khlizard/unity-cable-generator)を clone して Unity で開くと使えます。
+動作確認用のシーンとテストは、配布物には入っていません。[GitHub のリポジトリ](https://github.com/tokage-works/unity-cable-generator)を clone して Unity で開くと使えます。
 
 - シーン：`Assets/CableGeneratorDev/TestScenes/CableTestCases.unity`（床・机・段差・照明スタンドと、保存済みのケーブル 4 本）。操作を試すのに使えます。
 - テスト：Test Runner の EditMode にある、アセンブリ `TokageWorks.CableGenerator.Editor.Tests`。

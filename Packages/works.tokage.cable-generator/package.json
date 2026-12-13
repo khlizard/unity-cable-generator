@@ -6,12 +6,12 @@
   "description": "床や机に沿って自然にたるむケーブルを、Unity エディター上で作ってメッシュとして保存するツール。保存後に残るのは MeshFilter と MeshRenderer だけです。",
   "author": {
     "name": "tokage works",
-    "url": "https://github.com/khlizard"
+    "url": "https://github.com/tokage-works"
   },
   "license": "MIT",
-  "documentationUrl": "https://khlizard.github.io/unity-cable-generator/",
-  "changelogUrl": "https://github.com/khlizard/unity-cable-generator/blob/main/Packages/works.tokage.cable-generator/CHANGELOG.md",
-  "licensesUrl": "https://github.com/khlizard/unity-cable-generator/blob/main/Packages/works.tokage.cable-generator/LICENSE.md",
+  "documentationUrl": "https://tokage-works.github.io/unity-cable-generator/",
+  "changelogUrl": "https://github.com/tokage-works/unity-cable-generator/blob/main/Packages/works.tokage.cable-generator/CHANGELOG.md",
+  "licensesUrl": "https://github.com/tokage-works/unity-cable-generator/blob/main/Packages/works.tokage.cable-generator/LICENSE.md",
   "keywords": [
     "cable",
     "procedural",

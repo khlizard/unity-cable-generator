@@ -629,9 +629,9 @@ svg .brace { fill: none; stroke: var(--fg); stroke-width: 1.5; }
 <div class="table-wrap"><table>
 <thead><tr><th>方法</th><th>手順</th></tr></thead>
 <tbody>
-<tr><td>VCC（VRChat Creator Companion、ALCOM）</td><td>一覧 <code>https://khlizard.github.io/vpm/index.json</code> を VCC に追加し、プロジェクトの管理画面で「Procedural Cable Generator」を追加する</td></tr>
-<tr><td>unitypackage</td><td>Booth か <a href="https://github.com/khlizard/unity-cable-generator/releases">GitHub の Releases</a> から <code>.unitypackage</code> を取り、Unity のウィンドウにドラッグする</td></tr>
-<tr><td>Unity の Package Manager</td><td>「Add package from git URL」に <code>https://github.com/khlizard/unity-cable-generator.git?path=/Packages/works.tokage.cable-generator</code> を入れる</td></tr>
+<tr><td>VCC（VRChat Creator Companion、ALCOM）</td><td>一覧 <code>https://tokage-works.github.io/vpm/index.json</code> を VCC に追加し、プロジェクトの管理画面で「Procedural Cable Generator」を追加する</td></tr>
+<tr><td>unitypackage</td><td>Booth か <a href="https://github.com/tokage-works/unity-cable-generator/releases">GitHub の Releases</a> から <code>.unitypackage</code> を取り、Unity のウィンドウにドラッグする</td></tr>
+<tr><td>Unity の Package Manager</td><td>「Add package from git URL」に <code>https://github.com/tokage-works/unity-cable-generator.git?path=/Packages/works.tokage.cable-generator</code> を入れる</td></tr>
 </tbody></table></div>
 <h3 id="ステップ-2ウィンドウを開く">ステップ 2　ウィンドウを開く</h3>
 <p>Unity の上のメニューから、<code>Tools &gt; TokageWorks &gt; Cable Generator</code> を選びます。 「Cable Generator」というウィンドウが開きます。Scene ビューと並べて置くと、作業しやすくなります。</p>
@@ -2361,7 +2361,7 @@ Debug.Log(result);</code></pre>
   <li><strong>プリセットの欄の表示</strong>：保存済みのケーブルを開いたとき、プリセットを選んだままの値（色と端子の回転は変えていてよい）なら、そのプリセットが出ます。値を変えていれば「カスタム」です。</li>
 </ul>
 <h3 id="g-動作確認用のシーンとテスト">G. 動作確認用のシーンとテスト</h3>
-<p>動作確認用のシーンとテストは、配布物には入っていません。<a href="https://github.com/khlizard/unity-cable-generator">GitHub のリポジトリ</a>を clone して Unity で開くと使えます。</p>
+<p>動作確認用のシーンとテストは、配布物には入っていません。<a href="https://github.com/tokage-works/unity-cable-generator">GitHub のリポジトリ</a>を clone して Unity で開くと使えます。</p>
 <ul>
   <li>シーン：<code>Assets/CableGeneratorDev/TestScenes/CableTestCases.unity</code>（床・机・段差・照明スタンドと、保存済みのケーブル 4 本）。操作を試すのに使えます。</li>
   <li>テスト：Test Runner の EditMode にある、アセンブリ <code>TokageWorks.CableGenerator.Editor.Tests</code>。</li>

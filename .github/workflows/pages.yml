@@ -1,6 +1,6 @@
 # マニュアル（HTML）を GitHub Pages に出す。
 # 使う前に、リポジトリの Settings > Pages > Build and deployment > Source を「GitHub Actions」にしておく。
-# 出る場所: https://khlizard.github.io/unity-cable-generator/
+# 出る場所: https://tokage-works.github.io/unity-cable-generator/
 name: pages
 
 on:

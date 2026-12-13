@@ -25,9 +25,9 @@ VRC Light Volumes や Mochie のシェーダーが入っていれば、それら
 
 | 方法 | 手順 |
 |---|---|
-| VCC（VRChat Creator Companion、ALCOM） | 一覧 `https://khlizard.github.io/vpm/index.json` を追加し、プロジェクトの管理画面で「Procedural Cable Generator」を追加する |
-| unitypackage | [Releases](https://github.com/khlizard/unity-cable-generator/releases) から `.unitypackage` を取り、Unity のウィンドウにドラッグする |
-| Unity の Package Manager | 「Add package from git URL」に `https://github.com/khlizard/unity-cable-generator.git?path=/Packages/works.tokage.cable-generator` を入れる |
+| VCC（VRChat Creator Companion、ALCOM） | 一覧 `https://tokage-works.github.io/vpm/index.json` を追加し、プロジェクトの管理画面で「Procedural Cable Generator」を追加する |
+| unitypackage | [Releases](https://github.com/tokage-works/unity-cable-generator/releases) から `.unitypackage` を取り、Unity のウィンドウにドラッグする |
+| Unity の Package Manager | 「Add package from git URL」に `https://github.com/tokage-works/unity-cable-generator.git?path=/Packages/works.tokage.cable-generator` を入れる |
 
 ## 使い方
 
@@ -46,7 +46,7 @@ VRC Light Volumes や Mochie のシェーダーが入っていれば、それら
 
 自分の機材に差し込み口（つなぐ先）を作るとき、自分のメッシュを端子として登録するとき、Collider の無い机や機材にケーブル用の Collider をまとめて付けるときは、別のウィンドウ `Tools > TokageWorks > Ports and Custom Connectors` を使います。ケーブルを作るだけなら、開かなくてかまいません。
 
-くわしい説明は [マニュアル](Packages/works.tokage.cable-generator/Manual/CableGenerator_Manual.md) にあります。図の多い版は <https://khlizard.github.io/unity-cable-generator/> で読めます。
+くわしい説明は [マニュアル](Packages/works.tokage.cable-generator/Manual/CableGenerator_Manual.md) にあります。図の多い版は <https://tokage-works.github.io/unity-cable-generator/> で読めます。
 
 ### 同梱の小物
 
@@ -79,7 +79,7 @@ Unity.exe -batchmode -projectPath . -runTests -testPlatform EditMode -testResult
 
 マニュアルの「最初の画面」の写真は、`Unity.exe -projectPath . -executeMethod TokageWorks.ManualShots.Run` で撮ります（`recordings/manual-shots/win_home.png` にでき、Unity は自動で閉じます）。
 
-リリースは、`package.json` の `version` と `CHANGELOG.md` を更新し、`v1.0.0` の形のタグを push すると作られます。VCC の一覧は [khlizard/vpm](https://github.com/khlizard/vpm) が 1 日 1 回作り直します。すぐ載せるときは `gh workflow run build-listing.yml -R khlizard/vpm` を実行します。
+リリースは、`package.json` の `version` と `CHANGELOG.md` を更新し、`v1.0.0` の形のタグを push すると作られます。VCC の一覧は [tokage-works/vpm](https://github.com/tokage-works/vpm) が 1 日 1 回作り直します。すぐ載せるときは `gh workflow run build-listing.yml -R tokage-works/vpm` を実行します。
 
 ## ライセンス
 
