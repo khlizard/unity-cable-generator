@@ -1,0 +1,62 @@
+scene/Move Cable Point（つないだ端）	名前=Move Cable Point｜変わる=点、設定、形｜1 回の Undo で戻らない=なし
+scene/Move Cable Point（つないでいない端）	名前=Move Cable Point｜変わる=点、設定、形｜1 回の Undo で戻らない=なし
+source/DestroyObjectImmediate:(変数)	4
+source/Edit:Apply Cable Preset	2
+source/Edit:Bake Cable	1
+source/Edit:Bundle Cable	1
+source/Edit:Clear Cable Terminal	1
+source/Edit:Edit Cable Fastener	1
+source/Edit:Edit Cable Fasteners	2
+source/Edit:Edit Cable Point	4
+source/Edit:Edit Cable Wrap	2
+source/Edit:Follow Cable	1
+source/Edit:Move Cable End	1
+source/Edit:Randomize Cable	1
+source/Edit:Remove Cable Point	1
+source/Edit:Reset Cable Fastener Direction	1
+source/Edit:Rotate Cable End	1
+source/Edit:Set Cable Connector	1
+source/Edit:Turn Cable Plug	1
+source/RecordObject:(変数)	1
+source/RecordObject:Add Cable Wrap	1
+source/RecordObject:Fasten Cable	1
+source/RecordObject:Generate Cable	1
+source/RecordObject:Move Cable	1
+source/RecordObject:Move Cable Point	1
+source/RecordObject:Move Cable Terminal	2
+source/RecordObject:Move Cable Wrap	1
+source/RecordObject:Pin Cable Particle	1
+source/RecordObject:Place Cable Point	1
+source/RecordObject:Rename Cable Port	1
+source/RecordObject:Reset Cable	1
+source/RecordObject:Rewrite Cable Paths	1
+source/RecordObject:Roll Cable Connector	1
+source/RecordObject:Rotate Cable End	1
+source/RecordObject:Rotate Cable Port	1
+source/RecordObject:Simulate Cable	1
+source/RecordObject:Switch Cable Material	2
+source/RecordObject:Turn Cable Fastener	1
+source/RecordObject:Unpin Cable Particles	1
+source/RecordObject:Update Cable	2
+source/RecordObjects:Align Cable End	1
+source/RecordObjects:Load Cable	1
+source/RecordObjects:New Cable	1
+source/RecordObjects:Set Cable Terminal	1
+source/RecordObjects:Swap Cable Ends	1
+source/RegisterCreatedObjectUndo:Add Cable Collider	1
+source/RegisterCreatedObjectUndo:Bake Cable	1
+source/RegisterCreatedObjectUndo:Create Cable Port	1
+source/RegisterCreatedObjectUndo:Place Cable Prop	1
+window/Align Cable End（つなぐ先を寄せる）	名前=Move Cable Terminal｜変わる=終点の保留、変更あり、見ている物2｜1 回の Undo で戻らない=なし
+window/Align Cable End（ケーブルを寄せる）	名前=Align Cable End｜変わる=終点の保留、変更あり、点、設定、形｜1 回の Undo で戻らない=なし
+window/Bake Cable（保存の前の記録）	名前=Bake Cable｜変わる=スクリプトの指定｜1 回の Undo で戻らない=なし
+window/Edit（設定や点を書き換える操作の共通の形）	名前=Edit Cable Point｜変わる=点、設定、形｜1 回の Undo で戻らない=なし
+window/Generate Cable	名前=Generate Cable｜変わる=形｜1 回の Undo で戻らない=なし
+window/Load Cable	名前=Hide GameObject｜変わる=段階、変更あり、保存する名前、保存先、始点のつなぐ先、終点のつなぐ先、編集中のオブジェクト、編集中のアセット、点、形、つなぐ先の記録｜1 回の Undo で戻らない=なし
+window/New Cable	名前=New Cable｜変わる=変更あり、点、形｜1 回の Undo で戻らない=なし
+window/Randomize Cable	名前=Randomize Cable｜変わる=設定、形｜1 回の Undo で戻らない=なし
+window/Reset Cable	名前=Reset Cable｜変わる=形｜1 回の Undo で戻らない=なし
+window/Set Cable Terminal（つなぐ）	名前=Set Cable Terminal｜変わる=始点のつなぐ先、点、形、つなぐ先の記録｜1 回の Undo で戻らない=なし
+window/Set Cable Terminal（外す）	名前=Set Cable Terminal｜変わる=終点のつなぐ先、つなぐ先の記録｜1 回の Undo で戻らない=なし
+window/Simulate Cable	名前=(記録なし)｜変わる=なし｜1 回の Undo で戻らない=なし
+window/Swap Cable Ends	名前=Swap Cable Ends｜変わる=始点のつなぐ先、終点のつなぐ先、点、形、つなぐ先の記録｜1 回の Undo で戻らない=なし
