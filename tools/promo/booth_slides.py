@@ -125,7 +125,7 @@ im.save(out_dir + "/booth_v110_stack.png")
 # 自分の機材につなぐ先を作る
 im, d = base("自分の機材にも挿せます", "差し込み口をクリックすると つなぐ先ができます")
 lw = int(W * 0.52)
-paste(im, shots + "/ux_ports.png", (200, 300, 620, 640), (MARGIN, TOP, lw, half), "1 機材の面をクリック")
+paste(im, shots + "/ux_ports.png", (60, 150, 760, 695), (MARGIN, TOP, lw, half), "1 機材の面をクリック")
 paste(im, shots + "/ux_ports.png", (1440, 22, 1880, 816), (MARGIN + lw + GAP, TOP, W - lw - GAP, H), "2 名前と合う端子を決める", chip_bottom=True)
 d.text((MARGIN, TOP + half + GAP + 64), "ケーブルの端を置くとき", font=noto(34, 700), fill=WHITE, anchor="ls")
 d.text((MARGIN, TOP + half + GAP + 114), "ここをクリックするとつながります", font=fit(d, "ここをクリックするとつながります", 700, 34, lw), fill=WHITE, anchor="ls")
