@@ -186,6 +186,60 @@ namespace TokageWorks
         }
 
         [Test]
+        public void TypeNote_SaysWhichPresetWasLeft()
+        {
+            session.typeIndex = 1;
+            PlaceEnds();
+            Assert.IsNull(session.TypeNote(), "プリセットのままなら、何も出さない");
+            session.SetConnector(false, CableConnectorType.Hdmi);
+            string note = session.TypeNote();
+            Assert.IsNotNull(note, "値を変えて「カスタム」になったら、理由を出す");
+            StringAssert.Contains(CablePresets.TYPES[0].name, note, "どのプリセットから外れたかが分かる");
+            StringAssert.Contains("カスタム", note);
+
+            session.ApplyType(1);
+            Assert.IsNull(session.TypeNote(), "プリセットを選び直したら消える");
+        }
+
+        [Test]
+        public void TypeNote_IsNotShown_WhenCustomWasChosenOrCarriedOver()
+        {
+            session.typeIndex = 1;
+            PlaceEnds();
+            Assert.IsNull(session.TypeNote());
+            session.ApplyType(0);
+            Assert.IsNull(session.TypeNote(), "自分で「カスタム」を選んだときは出さない");
+
+            session.ApplyType(1);
+            Assert.IsNull(session.TypeNote());
+            session.SetConnector(false, CableConnectorType.Hdmi);
+            Assert.IsNotNull(session.TypeNote());
+            // 次の新しいケーブルは「カスタム」のまま始まる。前のケーブルの理由は持ち越さない
+            session.StartNew();
+            Assert.AreEqual(0, session.typeIndex, "場面の前提：カスタムのまま始まる");
+            Assert.IsNull(session.TypeNote(), "新しいケーブルには出さない");
+        }
+
+        [Test]
+        public void StandEndOnSurface_SaysSo_WhenAlreadyStanding()
+        {
+            PlaceEnds();
+            CableControlPoint end = session.working.controlPoints[1];
+            end.surfaceNormal = Vector3.up;
+            end.surfacePoint = END;
+            session.ShowMessage(null, MessageType.None);
+            session.StandEndOnSurface(false);
+            Assert.IsTrue(end.useDirection, "1 回目は立つ");
+            Assert.IsTrue(string.IsNullOrEmpty(session.message) || !session.message.Contains("もう面に垂直"), "変わったときは、この知らせを出さない: " + session.message);
+
+            session.ShowMessage(null, MessageType.None);
+            Vector3 position = end.position;
+            session.StandEndOnSurface(false);
+            Assert.AreEqual(position, end.position, "2 回目は何も変わらない");
+            Assert.AreEqual("終点は、もう面に垂直です。", session.message, "変わらなかったときは、そう知らせる");
+        }
+
+        [Test]
         public void RemovePoints_IsOneUndo()
         {
             PlaceMiddle();

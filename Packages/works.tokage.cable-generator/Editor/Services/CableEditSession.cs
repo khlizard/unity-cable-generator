@@ -573,6 +573,7 @@ namespace TokageWorks
 
         internal void StartNew()
         {
+            ForgetLeftType();
             runner.Stop();
             RestoreEditingObject();
             Undo.RecordObjects(new Object[] { this, working }, "New Cable");
@@ -620,6 +621,7 @@ namespace TokageWorks
             ResolveTerminals();
             // 種類を選んだままのケーブルなら、その種類を出す（0 はカスタム）
             typeIndex = CablePresets.FindMatchingType(working.settings) + 1;
+            ForgetLeftType();
             bakeName = asset.name;
             string folder = System.IO.Path.GetDirectoryName(AssetDatabase.GetAssetPath(asset));
             if (!string.IsNullOrEmpty(folder)) bakeFolder = folder.Replace('\\', '/');

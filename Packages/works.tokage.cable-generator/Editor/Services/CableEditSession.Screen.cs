@@ -460,10 +460,38 @@ namespace TokageWorks
             else if (remesh) UpdatePreview();
         }
 
+        // 「カスタム」になる前に選んでいたプリセット（typeIndex と同じ数え方。0 は無い）
+        [SerializeField] private int leftType;
+
+        /// <summary>
+        /// プリセットの欄の下に出す文。値を変えてプリセットから外れ、欄が「カスタム」に変わったときに、どのプリセットから外れたかを返す。
+        /// 出すものが無ければ null（プリセットのまま、はじめからカスタム、自分でカスタムを選んだ）
+        /// </summary>
+        internal string TypeNote()
+        {
+            if (working == null) return null;
+            if (typeIndex > 0)
+            {
+                leftType = typeIndex;
+                return null;
+            }
+            if (leftType <= 0 || leftType > CablePresets.TYPES.Length) return null;
+            return L.F("「{0}」から値を変えたので、「カスタム」になりました。ケーブルはそのまま使えます。プリセットを選び直すと、プリセットの値に戻ります。",
+                L.T(CablePresets.TYPES[leftType - 1].name));
+        }
+
+        /// <summary>開いたケーブルや新しいケーブルでは、前のケーブルで外れたプリセットを持ち越さない</summary>
+        internal void ForgetLeftType()
+        {
+            leftType = 0;
+        }
+
         /// <summary>プリセットのメニューで選んだ値（typeIndex と同じ数え方。0 はカスタム）を当てる</summary>
         internal void ApplyType(int picked)
         {
             typeIndex = picked;
+            // 自分で「カスタム」を選んだときは、理由を出さない
+            if (picked == 0) leftType = 0;
             if (picked > 0)
             {
                 Edit("Apply Cable Preset", () => CablePresets.TYPES[picked - 1].Apply(working.settings));
@@ -587,8 +615,18 @@ namespace TokageWorks
             CableControlPoint cp = EndPoint(isStart);
             CableSettings s = working.settings;
             CableConnectorType connector = s.ResolvedConnector(isStart);
+            Vector3 position = cp.position;
+            Vector3 direction = cp.direction;
+            bool useDirection = cp.useDirection;
             Edit("Edit Cable Point", () => cp.StandOnSurface(s.Radius, connector != CableConnectorType.None));
             OnControlPointsChanged();
+            // もう垂直だった端では、押しても何も変わらない。効いたか分からないので、そう知らせる（警告が出ていれば、そちらを残す）
+            bool same = useDirection && cp.useDirection && (cp.position - position).sqrMagnitude < 1e-10f && (cp.direction - direction).sqrMagnitude < 1e-10f;
+            bool warned = !string.IsNullOrEmpty(message) && (messageType == MessageType.Warning || messageType == MessageType.Error);
+            if (same && !warned)
+            {
+                ShowMessage(L.F("{0}は、もう面に垂直です。", isStart ? L.T("始点") : L.T("終点")), MessageType.Info);
+            }
         }
 
         /// <summary>ケーブルが端から出ていく向き（ワールド座標）を変える</summary>

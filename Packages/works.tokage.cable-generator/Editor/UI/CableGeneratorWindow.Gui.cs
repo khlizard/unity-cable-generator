@@ -195,6 +195,9 @@ namespace TokageWorks
             }
             // どちらの端にどの端子が付くか。置く順番（始点が先）を決める手がかりになる
             EditorGUILayout.LabelField(" ", session.ConnectorSummary(detailed), EditorStyles.wordWrappedMiniLabel);
+            // 端子や置き方を変えると、欄が「カスタム」に変わる。なぜ変わったかを出す
+            string typeNote = session.TypeNote();
+            if (typeNote != null) EditorGUILayout.LabelField(" ", typeNote, EditorStyles.wordWrappedMiniLabel);
             // 新しいケーブルは、前に使ったプリセットのまま始点のクリック待ちで始まる。違う種類を作る人が、先にここを見るように書く
             if (handles.mode == CableSceneHandles.Mode.PlaceStart && working.controlPoints.Count == 0)
             {
@@ -636,7 +639,7 @@ namespace TokageWorks
                         bool directionUsed = CableShapeInitializer.DirectionUsed(working.settings, working.controlPoints, isStart);
                         bool buttons = directionUsed && DrawLExitButtons(isStart);
                         EditorGUILayout.LabelField(" ", !directionUsed
-                            ? L.T("床に寝かせた端では、プラグの頭の向きを回します。")
+                            ? L.T("床に寝かせた端では、プラグの頭の向きを回します。壁や機材の差し込み口に挿した端では、上・下・左・右で選べます。")
                             : buttons
                                 ? L.T("差し込み口を正面から見た向きです。Scene ビューの黄色い矢印の向きにケーブルが出ます。")
                                 : L.T("Scene ビューの黄色い矢印の向きにケーブルが出ます。"), EditorStyles.wordWrappedMiniLabel);
