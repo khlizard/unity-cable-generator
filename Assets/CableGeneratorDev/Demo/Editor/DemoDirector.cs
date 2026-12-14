@@ -442,6 +442,12 @@ namespace TokageWorks
             Wait(0.5f);
             ClickScene(DemoSceneBuilder.STAND_INLET);
             Wait(1.5f);
+            // かんたんでは、巻きつけのボタンは「ほかの通し方」の中にたたんである。先に開く
+            if (!HasButton("addwrap"))
+            {
+                ClickButton("otherroutes");
+                Wait(0.5f);
+            }
             // 支柱：下から上へ
             ClickButton("addwrap");
             Wait(0.4f);
@@ -678,6 +684,26 @@ namespace TokageWorks
             Wait(0.5f);
             Vector2 point;
             int index;
+            // 種類は分類（音響・映像・PC・電源・その他）のサブメニューに分かれている。先に分類を開く
+            IntPtr sub;
+            int parentIndex;
+            int subIndex;
+            if (FindInSubMenus(menu, contains, out sub, out parentIndex, out subIndex))
+            {
+                Vector2 parentPoint;
+                if (!MenuItemCenter(menu, parentIndex, out parentPoint)) throw new Exception("種類の一覧の分類の位置が取れません。");
+                MoveTo(parentPoint);
+                Wait(0.3f);
+                Click();
+                Vector2 subPoint = Vector2.zero;
+                WaitUntil(() => MenuItemCenter(sub, subIndex, out subPoint), 3f, "種類の分類が開きません。");
+                Wait(0.3f);
+                MoveTo(subPoint);
+                Wait(0.35f);
+                Click();
+                Sleep(300);
+                return;
+            }
             if (!FindMenuItem(IntPtr.Zero, menu, contains, out point, out index))
             {
                 // 一覧の外をクリックして閉じる
@@ -707,6 +733,32 @@ namespace TokageWorks
         }
 
         /// <summary>ウィンドウのボタンが、画面のどこにあるか（画素）。描かれるまで待つ</summary>
+        /// <summary>その印のボタンが、いまウィンドウに出ているか</summary>
+        private static bool HasButton(string key)
+        {
+            Main(() =>
+            {
+                CableGuiProbe.Enabled = true;
+                CableGuiProbe.Clear();
+                CableGeneratorWindow window = FindWindow();
+                if (window != null) window.Repaint();
+            });
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            while (watch.Elapsed.TotalSeconds < 1.5)
+            {
+                Rect rect = default(Rect);
+                bool found = Main(() =>
+                {
+                    CableGeneratorWindow window = FindWindow();
+                    if (window != null) window.Repaint();
+                    return CableGuiProbe.TryGet(key, out rect);
+                });
+                if (found) return true;
+                Thread.Sleep(100);
+            }
+            return false;
+        }
+
         private static Rect ButtonRect(string key)
         {
             Main(() =>
@@ -1238,6 +1290,44 @@ namespace TokageWorks
                 return false;
             }
             return false;
+        }
+
+        /// <summary>メニューのサブメニューの中から、名前に contains を含む項目を探す（サブメニューは開いていなくてよい）</summary>
+        private static bool FindInSubMenus(IntPtr menu, string contains, out IntPtr sub, out int parentIndex, out int subIndex)
+        {
+            sub = IntPtr.Zero;
+            parentIndex = -1;
+            subIndex = -1;
+            if (menu == IntPtr.Zero) return false;
+            var text = new StringBuilder(256);
+            int count = GetMenuItemCount(menu);
+            for (int i = 0; i < count; i++)
+            {
+                IntPtr child = GetSubMenu(menu, i);
+                if (child == IntPtr.Zero) continue;
+                int childCount = GetMenuItemCount(child);
+                for (int k = 0; k < childCount; k++)
+                {
+                    text.Length = 0;
+                    GetMenuString(child, (uint)k, text, text.Capacity, MF_BYPOSITION);
+                    if (text.ToString().Replace("&", "").IndexOf(contains, StringComparison.Ordinal) < 0) continue;
+                    sub = child;
+                    parentIndex = i;
+                    subIndex = k;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>開いているメニューの項目の真ん中（画面の座標）。まだ開いていなければ false</summary>
+        private static bool MenuItemCenter(IntPtr menu, int index, out Vector2 center)
+        {
+            center = Vector2.zero;
+            RECT rect;
+            if (!GetMenuItemRect(IntPtr.Zero, menu, (uint)index, out rect) || rect.right <= rect.left) return false;
+            center = new Vector2((rect.left + rect.right) * 0.5f, (rect.top + rect.bottom) * 0.5f);
+            return true;
         }
 
         /// <summary>開いているポップアップメニュー（このプロセスのもの）を探す</summary>
