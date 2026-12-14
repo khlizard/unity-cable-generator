@@ -264,6 +264,106 @@ namespace TokageWorks
             Undo.PerformUndo();
             Assert.IsFalse(session.IsParticlePinned(g), "1 回の Undo で、固定が戻る");
         }
+
+        /// <summary>高さ 0 の床に、x 方向へ 50 cm ごとに 5 か所（2 m）留めたケーブル</summary>
+        private void PlaceFastened()
+        {
+            session.StartNew();
+            CableSettings s = session.working.settings;
+            s.useFloorPlane = true;
+            s.floorHeight = 0f;
+            float r = s.Radius;
+            var cps = session.working.controlPoints;
+            cps.Add(new CableControlPoint { position = new Vector3(69.7f, r, 70f), pinned = true });
+            for (int i = 0; i <= 4; i++)
+            {
+                cps.Add(new CableControlPoint
+                {
+                    position = new Vector3(70f + i * 0.5f, r, 70f), pinned = true, fastener = CableFastenerType.Tape,
+                    surfaceNormal = Vector3.up, surfacePoint = new Vector3(70f + i * 0.5f, 0f, 70f)
+                });
+            }
+            cps.Add(new CableControlPoint { position = new Vector3(72.3f, r, 70f), pinned = true });
+            session.OnControlPointsChanged();
+            Assert.AreEqual(5, session.FastenCount, "場面の前提：留める点が 5 か所");
+        }
+
+        [Test]
+        public void FastenCount_SaysThatTheIntervalChanged()
+        {
+            PlaceFastened();
+            float interval = session.IntervalForCount(3, 0.5f);
+            Assert.AreEqual(0.9f, interval, 0.001f, "2 m を 3 か所で留める間隔（同じ数になる間隔のうち、狭いほう）");
+            session.ApplyFastenSettings(false, true, CableFastenerType.Tape, interval, 3, 0.5f);
+            Assert.AreEqual(3, session.FastenCount);
+            StringAssert.Contains("3 か所にするため", session.message);
+            StringAssert.Contains("「間隔」を 50 cm から 90 cm に変えました", session.message, "数を入れて間隔の欄が変わった理由を出す");
+        }
+
+        [Test]
+        public void FastenCount_SaysSo_WhenTheCountCannotBeReached()
+        {
+            PlaceFastened();
+            float interval = session.IntervalForCount(1, 0.5f);
+            session.ApplyFastenSettings(false, true, CableFastenerType.Tape, interval, 1, 0.5f);
+            Assert.AreEqual(2, session.FastenCount, "列の両端は残る");
+            StringAssert.Contains("1 か所にはできないので、いちばん近い 2 か所にしました", session.message);
+        }
+
+        [Test]
+        public void FastenInterval_SaysThatTheCountChanged()
+        {
+            PlaceFastened();
+            session.ApplyFastenSettings(false, true, CableFastenerType.Tape, 1f);
+            StringAssert.Contains("「間隔」を変えたので、留める点は 5 か所から 3 か所になりました", session.message);
+        }
+
+        [Test]
+        public void Scroll_StartsAtTheTop_AndTheListComesBackWhereItWas()
+        {
+            session.scroll = new Vector2(0f, 300f);
+            session.StartNew();
+            Assert.AreEqual(Vector2.zero, session.scroll, "編集の画面は、いちばん上から始まる");
+            session.scroll = new Vector2(0f, 120f);
+            session.StartNew();
+            Assert.AreEqual(Vector2.zero, session.scroll, "続けて次のケーブルを作るときも、上から");
+            session.ExitToIdle();
+            Assert.AreEqual(new Vector2(0f, 300f), session.scroll, "最初の画面は、離れたときの位置に戻る");
+        }
+
+        [Test]
+        public void NeedsResimulate_IsTrue_OnlyWhileTheSettledShapeWasReset()
+        {
+            PlaceEnds();
+            Assert.IsFalse(session.NeedsResimulate, "なじませる前は、ふつうの案内");
+            session.shapeSettled = true;
+            session.Generate(false);
+            Assert.IsTrue(session.NeedsResimulate, "なじませた形が作り直されたら、なじませ直しを待つ");
+            StringAssert.Contains("もう一度「重力でなじませる」", session.NextStepHint());
+            session.StartNew();
+            Assert.IsFalse(session.NeedsResimulate, "新しく作り始めたら消える");
+        }
+
+        [Test]
+        public void PortsFacing_LeavesOutPortsThatFaceAway()
+        {
+            Transform front = new GameObject("Port_Front").transform;
+            Transform back = new GameObject("Port_Back").transform;
+            Transform off = new GameObject("Port_Off").transform;
+            front.SetParent(root.transform);
+            back.SetParent(root.transform);
+            off.SetParent(root.transform);
+            front.SetPositionAndRotation(new Vector3(80f, 1f, 80f), Quaternion.LookRotation(Vector3.back));
+            back.SetPositionAndRotation(new Vector3(80f, 1f, 80.3f), Quaternion.LookRotation(Vector3.forward));
+            off.SetPositionAndRotation(new Vector3(80.2f, 1f, 80f), Quaternion.LookRotation(Vector3.back));
+            off.gameObject.SetActive(false);
+            var all = new System.Collections.Generic.List<Transform> { front, back, off, null };
+            var shown = new System.Collections.Generic.List<Transform>();
+            CableSceneQueries.PortsFacing(all, new Vector3(80f, 1.5f, 78f), Vector3.forward, false, shown);
+            CollectionAssert.AreEqual(new[] { front }, shown, "手前を向いた口だけ（裏側の口と、非アクティブの口は出さない）");
+            CableSceneQueries.PortsFacing(all, new Vector3(80f, 1.5f, 78f), Vector3.back, true, shown);
+            CollectionAssert.AreEqual(new[] { back }, shown, "平行投影では、カメラの向きで見る");
+        }
     }
 }
 #endif

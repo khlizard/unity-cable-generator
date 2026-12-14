@@ -770,6 +770,8 @@ namespace TokageWorks
                     fastenInterval * 100f);
                 bool intervalChanged = EditorGUI.EndChangeCheck();
                 CableGuiProbe.Mark("fasteninterval");
+                int wantedCount = 0;
+                float intervalBefore = fastenInterval;
                 // 数でも決められる（「半分にしたい」を、間隔に直して考えなくてよいように）。いちばん近い数になる間隔を探す
                 if (hasAny)
                 {
@@ -779,7 +781,8 @@ namespace TokageWorks
                     int wanted = EditorGUILayout.DelayedIntField(new GUIContent(L.T("数"), L.T("留める点の数。入れた数にいちばん近くなるように、間隔を決め直す（両端と角の留める点は残るので、それより少なくはならない）")), countNow, GUILayout.Width(70f));
                     if (EditorGUI.EndChangeCheck() && wanted != countNow)
                     {
-                        cm = session.IntervalForCount(Mathf.Max(wanted, 1), fastenInterval) * 100f;
+                        wantedCount = Mathf.Max(wanted, 1);
+                        cm = session.IntervalForCount(wantedCount, fastenInterval) * 100f;
                         intervalChanged = true;
                     }
                     CableGuiProbe.Mark("fastencount");
@@ -794,9 +797,11 @@ namespace TokageWorks
                     EditorPrefs.SetFloat(PREF_FASTEN_INTERVAL, fastenInterval);
                     handles.fastenType = fastenType;
                     handles.fastenInterval = fastenInterval;
-                    if (hasAny && ((typeChanged && !detailed) || intervalChanged)) session.ApplyFastenSettings(typeChanged && !detailed, intervalChanged, fastenType, fastenInterval);
+                    if (hasAny && ((typeChanged && !detailed) || intervalChanged)) session.ApplyFastenSettings(typeChanged && !detailed, intervalChanged, fastenType, fastenInterval, wantedCount, intervalBefore);
                 }
             }
+            // 「間隔」と「数」は同じことの 2 つの決め方。片方を変えるともう片方も変わるので、先に書いておく
+            if (CableFasten.Any(cps)) EditorGUILayout.LabelField(" ", L.T("「間隔」と「数」は連動します。片方を変えると、もう片方も変わります。"), EditorStyles.wordWrappedMiniLabel);
             // テープの色は、テープで留め始める前から選べるようにする（1 つ置くまで欄が出ないと、色を選べると分からない）
             bool tape = session.UsesTape(placing && fastenType == CableFastenerType.Tape);
             if (tape)
@@ -1205,6 +1210,19 @@ namespace TokageWorks
 
         // ---------- 仕上げ ----------
 
+        // 進み具合の行の高さの下限。知らせの行（印つき）に変わっても、下の「保存」が動かないようにそろえる
+        private const float STATUS_ROW_HEIGHT = 18f;
+        private static readonly Color RESIMULATE_COLOR = new Color(1f, 0.85f, 0.35f);
+        private static GUIStyle resimulateStyle;
+        private static GUIStyle ResimulateStyle
+        {
+            get
+            {
+                if (resimulateStyle == null) resimulateStyle = new GUIStyle(EditorStyles.wordWrappedLabel) { fontStyle = FontStyle.Bold };
+                return resimulateStyle;
+            }
+        }
+
         private void DrawFinish()
         {
             Header(detailed ? L.T("6　仕上げ") : L.T("4　仕上げ"));
@@ -1217,9 +1235,14 @@ namespace TokageWorks
                     {
                         if (GUILayout.Button(new GUIContent(L.T("止める"), L.T("重力でなじませるのを止める（形は残る）")), GUILayout.Height(28f))) runner.Stop();
                     }
-                    else if (GUILayout.Button(new GUIContent(L.T("重力でなじませる"), L.T("今の形から、重力と衝突を計算して、床や机に沿わせる。両端を置いたら、まずこれを押す")), GUILayout.Height(28f)))
+                    else
                     {
-                        session.StartSimulation();
+                        // なじませ直しを待っているあいだは、ボタンに色を付ける（下の知らせだけでは、押し直すことに気づきにくい）
+                        Color oldBackground = GUI.backgroundColor;
+                        if (session.NeedsResimulate) GUI.backgroundColor = RESIMULATE_COLOR;
+                        bool pressed = GUILayout.Button(new GUIContent(L.T("重力でなじませる"), L.T("今の形から、重力と衝突を計算して、床や机に沿わせる。両端を置いたら、まずこれを押す")), GUILayout.Height(28f));
+                        GUI.backgroundColor = oldBackground;
+                        if (pressed) session.StartSimulation();
                     }
                     CableGuiProbe.Mark("simulate");
                 }
@@ -1228,7 +1251,21 @@ namespace TokageWorks
             // 進み具合の行は、空でも場所を取っておく（なじませ始めたときに下の「保存」がずれて、押し間違えないように）
             // 形ができて、まだなじませていないときは、次に押すボタンを書く（押すまで突き抜けの有無も確かでない）
             string status = session.NextStepHint();
-            EditorGUILayout.LabelField(string.IsNullOrEmpty(status) ? " " : status, EditorStyles.wordWrappedMiniLabel);
+            if (session.NeedsResimulate)
+            {
+                // なじませ直すよう知らせる行は、注意の印を付けて、ふつうの大きさの字で出す（小さい字では見落とす）
+                // 印と文を 1 つのラベルにすると折り返さないので、並べて置く
+                using (new EditorGUILayout.HorizontalScope(GUILayout.MinHeight(STATUS_ROW_HEIGHT)))
+                {
+                    GUILayout.Label(EditorGUIUtility.IconContent("console.warnicon.sml"), GUILayout.Width(18f), GUILayout.Height(STATUS_ROW_HEIGHT));
+                    GUILayout.Label(status, ResimulateStyle);
+                }
+                CableGuiProbe.Mark("resimulate-notice");
+            }
+            else
+            {
+                EditorGUILayout.LabelField(string.IsNullOrEmpty(status) ? " " : status, EditorStyles.wordWrappedMiniLabel, GUILayout.MinHeight(STATUS_ROW_HEIGHT));
+            }
             if (handles.mode == CableSceneHandles.Mode.Grab) DrawGrabTools();
             using (new EditorGUILayout.HorizontalScope())
             {

@@ -669,9 +669,10 @@ namespace TokageWorks
 
         /// <summary>
         /// 「留め具」「間隔」の欄を変えたあと、留めてある点に当てる。
-        /// typeToAll は、留める点すべての留め具を type にする。intervalChanged は、interval で留め直す
+        /// typeToAll は、留める点すべての留め具を type にする。intervalChanged は、interval で留め直す。
+        /// 「数」の欄から来たときは、wantedCount に入れた数、intervalBefore に前の間隔を渡す（間隔が変わった理由を知らせる）
         /// </summary>
-        internal void ApplyFastenSettings(bool typeToAll, bool intervalChanged, CableFastenerType type, float interval)
+        internal void ApplyFastenSettings(bool typeToAll, bool intervalChanged, CableFastenerType type, float interval, int wantedCount = 0, float intervalBefore = 0f)
         {
             var cps = working.controlPoints;
             CableSettings s = working.settings;
@@ -697,9 +698,24 @@ namespace TokageWorks
             if (intervalChanged)
             {
                 int after = FastenCount;
-                if (after != countBefore)
+                string note = null;
+                if (wantedCount > 0)
                 {
-                    string note = L.F("留める点は {0} か所から {1} か所になりました（両端と角の留める点は残ります）。", countBefore, after);
+                    // 「数」を入れると「間隔」の欄も変わる。黙って変えると、変えたつもりのない値が変わったように見える
+                    bool moved = Mathf.Abs(interval - intervalBefore) > 0.001f;
+                    string how = moved
+                        ? L.F("「間隔」を {0:0.#} cm から {1:0.#} cm に変えました。", intervalBefore * 100f, interval * 100f)
+                        : L.F("「間隔」は {0:0.#} cm のままです。", interval * 100f);
+                    note = after == wantedCount
+                        ? L.F("留める点を {0} か所にするため、{1}", after, how)
+                        : L.F("留める点は {0} か所にはできないので、いちばん近い {1} か所にしました（両端と角の留める点は残ります）。{2}", wantedCount, after, how);
+                }
+                else if (after != countBefore)
+                {
+                    note = L.F("「間隔」を変えたので、留める点は {0} か所から {1} か所になりました（両端と角の留める点は残ります）。", countBefore, after);
+                }
+                if (note != null)
+                {
                     ShowMessage(string.IsNullOrEmpty(message) ? note : note + "\n" + message, string.IsNullOrEmpty(message) ? MessageType.Info : messageType);
                 }
             }

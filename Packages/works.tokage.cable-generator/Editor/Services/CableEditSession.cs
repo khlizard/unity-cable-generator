@@ -45,6 +45,8 @@ namespace TokageWorks
         public bool changed;
         // 画面の表示の状態（スクロールの位置と、折りたたみ）。前からウィンドウの状態と一緒に Undo で戻るので、ここに置く
         public Vector2 scroll;
+        // 最初の画面（ケーブルの一覧）のスクロールの位置。編集から戻ったときに、一覧の元の所へ戻す
+        public Vector2 homeScroll;
         public bool showPhysics;
         public bool showMesh;
 
@@ -81,6 +83,19 @@ namespace TokageWorks
             statusPenetration = PenetrationNote.None;
             statusUnchecked = null;
             statusPassed = null;
+        }
+
+        /// <summary>なじませた形が設定の変更で戻り、もう一度なじませるのを待っているか（進み具合の行と「重力でなじませる」を目立たせる）</summary>
+        internal bool NeedsResimulate => statusIsResetNotice && !string.IsNullOrEmpty(simulationStatus) && !runner.IsRunning;
+
+        /// <summary>
+        /// 編集の画面を開くとき、画面をいちばん上から始める（前の編集で下まで送ったままだと、途中から始まって上の欄に気づかない）。
+        /// 最初の画面の位置は覚えておき、戻ったときに元の所を出す
+        /// </summary>
+        private void ScrollToTopForEditing()
+        {
+            if (stage == Stage.Idle) homeScroll = scroll;
+            scroll = Vector2.zero;
         }
 
         /// <summary>進み具合の行に出す文</summary>
@@ -516,6 +531,7 @@ namespace TokageWorks
             scene.StopPlacing();
             SetStatus(null);
             shapeSettled = false;
+            if (stage != Stage.Idle) scroll = homeScroll;
             stage = Stage.Idle;
             changed = false;
             MarkHomeDirty();
@@ -600,6 +616,7 @@ namespace TokageWorks
             scene.PlaceStart();
             SetStatus(null);
             shapeSettled = false;
+            ScrollToTopForEditing();
             stage = Stage.New;
             changed = false;
             ShowMessage(null, MessageType.None);
@@ -632,6 +649,7 @@ namespace TokageWorks
             // 保存した端がつなぐ先とずれていたら、黙って合わせない。どちらへ合わせるかは人が決める
             holdStart = !CableAutoRouter.MeasureEnd(working, true, startTerminal).Matches;
             holdEnd = !CableAutoRouter.MeasureEnd(working, false, endTerminal).Matches;
+            ScrollToTopForEditing();
             stage = Stage.Edit;
             changed = false;
             if (holdStart || holdEnd)

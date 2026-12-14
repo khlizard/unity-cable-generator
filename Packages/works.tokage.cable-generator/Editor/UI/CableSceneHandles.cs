@@ -133,6 +133,9 @@ namespace TokageWorks
         private CableConnectorType portConnector;
         // ほかの保存したケーブルがつないでいる目印と、そのケーブルの名前（端を置くモードに入ったときに集める）
         private readonly Dictionary<Transform, string> portUsedBy = new Dictionary<Transform, string>();
+        // シーンの差し込み口（名前が Port で始まるもの）。端を置くモードに入ったときに集め、マウスを乗せる前から薄い丸で見せる
+        private readonly List<Transform> portAll = new List<Transform>();
+        private readonly List<Transform> portFacing = new List<Transform>();
 
         // 点の名前の札。明るい床の上でも読めるよう、背景つきにする
         private static GUIStyle labelStyle;
@@ -580,7 +583,7 @@ namespace TokageWorks
                     break;
             }
             if (text == null) return;
-            if ((mode == Mode.PlaceStart || mode == Mode.PlaceEnd) && portShown.Count > 0)
+            if ((mode == Mode.PlaceStart || mode == Mode.PlaceEnd) && (portShown.Count > 0 || portAll.Count > 0))
             {
                 text += L.T("　水色の丸は差し込み口。丸の中をクリックすると、つながります");
             }
@@ -855,7 +858,9 @@ namespace TokageWorks
         private void CollectUsedPorts()
         {
             portUsedBy.Clear();
+            portAll.Clear();
             if (mode != Mode.PlaceStart && mode != Mode.PlaceEnd) return;
+            portAll.AddRange(CablePort.FindInScene());
             foreach (MeshFilter filter in UnityEngine.Object.FindObjectsOfType<MeshFilter>())
             {
                 GameObject go = filter.gameObject;
@@ -875,9 +880,25 @@ namespace TokageWorks
         /// <summary>見せている目印に、水色の丸（クリックでつながる範囲）と名前を出す。クリックしたらつながる目印は緑、ほかのケーブルが使っている目印は灰色</summary>
         private void DrawPorts()
         {
-            if (portShown.Count == 0) return;
             Camera camera = SceneView.currentDrawingSceneView != null ? SceneView.currentDrawingSceneView.camera : null;
             Color old = Handles.color;
+            // マウスを乗せる前から、シーンの差し込み口を薄い丸と点で見せる（乗せるまで、どこにつなげるか分からなかった）。
+            // 遠くからでも場所が分かるよう、真ん中に画面で同じ大きさの点を打つ。名前の札は、乗せた機材のぶんだけ出す
+            if (camera != null)
+            {
+                CableSceneQueries.PortsFacing(portAll, camera.transform.position, camera.transform.forward, camera.orthographic, portFacing);
+                foreach (Transform t in portFacing)
+                {
+                    if (portShown.Contains(t)) continue;
+                    if (camera.WorldToViewportPoint(t.position).z <= 0f) continue;
+                    Color faint = portUsedBy.ContainsKey(t) ? PORT_USED_COLOR : PORT_COLOR;
+                    Handles.color = new Color(faint.r, faint.g, faint.b, 0.6f);
+                    Handles.DrawWireDisc(t.position, t.forward, TERMINAL_SNAP_DISTANCE, 1.5f);
+                    Handles.DrawSolidDisc(t.position, camera.transform.forward, HandleUtility.GetHandleSize(t.position) * 0.022f);
+                }
+                Handles.color = old;
+            }
+            if (portShown.Count == 0) return;
             var labels = new List<KeyValuePair<Transform, Vector2>>();
             foreach (Transform t in portShown)
             {

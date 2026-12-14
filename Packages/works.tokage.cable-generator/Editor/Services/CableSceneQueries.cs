@@ -195,6 +195,23 @@ namespace TokageWorks
             }
         }
 
+        /// <summary>
+        /// 端を置いているあいだ、マウスを乗せる前から見せる差し込み口：all のうち、見ている側を向いているもの。
+        /// 丸は物を透かして描くので、向こうを向いた口（機材の裏側）は出さない。eye はカメラの位置、
+        /// 平行投影（orthographic）のときは viewForward（カメラの向き）で見る
+        /// </summary>
+        internal static void PortsFacing(List<Transform> all, Vector3 eye, Vector3 viewForward, bool orthographic, List<Transform> into)
+        {
+            into.Clear();
+            foreach (Transform t in all)
+            {
+                if (t == null || !t.gameObject.activeInHierarchy) continue;
+                Vector3 toEye = orthographic ? -viewForward : eye - t.position;
+                if (Vector3.Dot(t.forward, toEye) <= 0f) continue;
+                into.Add(t);
+            }
+        }
+
         /// <summary>マウスの下の面を探す。Collider がなければ仮の床（なければ高さ 0 の平面）に置く。</summary>
         internal static bool TryPick(Vector2 mousePosition, CableSettings settings, out Vector3 point, out Vector3 normal)
         {
