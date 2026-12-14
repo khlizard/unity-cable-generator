@@ -6,6 +6,7 @@
 - ほかの言語に対応できるよう、画面とログに出す文を 1 か所（`L`）に通した。入っている言語は日本語だけで、表示は今までどおり
 - スクリプトの `CableConnection.preset` に、プリセットの英数字の名前（`"hdmi"`、`"xlr"`、`"power-standard"` など）も書ける。これまでの日本語の名前（先頭だけでもよい）も、そのまま使える
 - つなぐ先の名前の [ ] の中に、英数字の名前（`Port [hdmi]`、`Port [xlr-male]` など）を書いても合う端子が決まる。ツールが付ける名前は、これまでどおり
+- マニュアルに、`preset` に書ける英数字の名前の一覧（付録 D）と、[ ] の中に書ける英数字の名前の一覧（9 章「合う端子を決める」）を足した
 - スクリプト用に、結果を型で受け取れる入口を足した（`CableAutoRouter.ConnectAllReport`・`RegenerateAllReport`・`RegenerateUnderReport`・`RegenerateReport`・`RewritePathsReport`）。1 本ごとに、作った・作り直した・変更なし・失敗などが分かる。文字列を返すこれまでの入口も、同じ文を返す
 
 ## 1.1.0
