@@ -773,6 +773,55 @@ namespace TokageWorks
             OnControlPointsChanged();
         }
 
+        /// <summary>中間点が、なじませるあいだケーブルをどれだけ引き留めるか</summary>
+        internal enum PointHold
+        {
+            /// <summary>はじめの形を寄せるだけ</summary>
+            Guide,
+            /// <summary>なじませるあいだも引き寄せる（重さや机に負ければ離れる）</summary>
+            Pull,
+            /// <summary>必ず通る</summary>
+            Fixed,
+        }
+
+        internal static PointHold HoldOf(CableControlPoint cp)
+        {
+            return cp.pinned ? PointHold.Fixed : cp.pull > 0f ? PointHold.Pull : PointHold.Guide;
+        }
+
+        /// <summary>選んでいる段の、1 行の説明</summary>
+        internal static string HoldNote(PointHold hold)
+        {
+            switch (hold)
+            {
+                case PointHold.Pull: return L.T("なじませるあいだ、ケーブルをこの点へ引き寄せます。重さや机に負けると、点から離れます。");
+                case PointHold.Fixed: return L.T("ケーブルは必ずこの点を通ります。");
+                default: return L.T("はじめの形をこの点へ寄せるだけです。なじませると、点から離れます。");
+            }
+        }
+
+        /// <summary>中間点の「ガイド・引き寄せる・固定」を切り替える。引き寄せる強さは、前に決めた値があればそれを使う</summary>
+        internal void SetPointHold(int index, PointHold hold)
+        {
+            CableControlPoint cp = working.controlPoints[index];
+            Edit("Edit Cable Point", () =>
+            {
+                cp.pinned = hold == PointHold.Fixed;
+                // 固定にしても強さは消さない（引き寄せるに戻したとき、前の強さで始まる）
+                if (hold == PointHold.Pull && cp.pull <= 0f) cp.pull = CableControlPoint.DEFAULT_PULL;
+                if (hold == PointHold.Guide) cp.pull = 0f;
+            });
+            OnControlPointsChanged();
+        }
+
+        /// <summary>引き寄せる強さ（1〜100 %）を変える</summary>
+        internal void SetPointPullPercent(int index, float percent)
+        {
+            CableControlPoint cp = working.controlPoints[index];
+            Edit("Edit Cable Point", () => cp.pull = Mathf.Clamp(percent, 1f, 100f) / 100f);
+            OnControlPointsChanged();
+        }
+
         /// <summary>Scene ビューで回した留め具の向きをやめて、前後の点から決める向きに戻す</summary>
         internal void ResetFastenerDirection(int index)
         {

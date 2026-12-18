@@ -54,6 +54,9 @@ namespace TokageWorks
         public string[] waypointFastener;
         // 省略可。留める点の、留めた面の法線。無ければ（ゼロなら）上向きの面
         public Vector3[] waypointNormal;
+        // 省略可。0 より大きい中間点は、なじませるあいだも、その点へ引き寄せる（0〜1。1 がいちばん強い）。
+        // waypointPinned が true の点と、留める点では使わない
+        public float[] waypointPull;
     }
 }
 #endif

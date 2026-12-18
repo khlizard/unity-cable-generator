@@ -364,6 +364,40 @@ namespace TokageWorks
             CableSceneQueries.PortsFacing(all, new Vector3(80f, 1.5f, 78f), Vector3.back, true, shown);
             CollectionAssert.AreEqual(new[] { back }, shown, "平行投影では、カメラの向きで見る");
         }
+
+        [Test]
+        public void Hold_ThreeSteps()
+        {
+            PlaceMiddle();
+            CableControlPoint cp = session.working.controlPoints[1];
+            Assert.AreEqual(CableEditSession.PointHold.Fixed, CableEditSession.HoldOf(cp));
+
+            session.SetPointHold(1, CableEditSession.PointHold.Pull);
+            Assert.IsFalse(cp.pinned);
+            Assert.AreEqual(CableControlPoint.DEFAULT_PULL, cp.pull, "引き寄せるの初めの強さ");
+            Assert.AreEqual(CableEditSession.PointHold.Pull, CableEditSession.HoldOf(cp));
+
+            session.SetPointPullPercent(1, 80f);
+            Assert.AreEqual(0.8f, cp.pull, 1e-5f);
+            session.SetPointPullPercent(1, 0f);
+            Assert.AreEqual(0.01f, cp.pull, 1e-5f, "強さの欄では 0 にならない（0 はガイド）");
+            session.SetPointPullPercent(1, 80f);
+
+            session.SetPointHold(1, CableEditSession.PointHold.Fixed);
+            Assert.IsTrue(cp.pinned);
+            Assert.AreEqual(CableEditSession.PointHold.Fixed, CableEditSession.HoldOf(cp));
+            session.SetPointHold(1, CableEditSession.PointHold.Pull);
+            Assert.AreEqual(0.8f, cp.pull, 1e-5f, "固定から戻すと、前の強さで始まる");
+
+            session.SetPointHold(1, CableEditSession.PointHold.Guide);
+            Assert.IsFalse(cp.pinned);
+            Assert.AreEqual(0f, cp.pull);
+            Assert.AreEqual(CableEditSession.PointHold.Guide, CableEditSession.HoldOf(cp));
+            foreach (CableEditSession.PointHold hold in System.Enum.GetValues(typeof(CableEditSession.PointHold)))
+            {
+                Assert.IsNotEmpty(CableEditSession.HoldNote(hold));
+            }
+        }
     }
 }
 #endif

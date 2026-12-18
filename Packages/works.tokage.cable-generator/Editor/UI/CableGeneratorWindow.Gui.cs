@@ -1033,14 +1033,12 @@ namespace TokageWorks
                             position = EditorGUILayout.Vector3Field(GUIContent.none, cp.position);
                         }
                         else GUILayout.FlexibleSpace();
-                        bool pinned = cp.pinned;
-                        // 巻きつけと留める点は必ず通るので、固定の切り替えは出さない
-                        if (!cp.wrap && !fastened) pinned = GUILayout.Toggle(cp.pinned, new GUIContent(L.T("固定"), L.T("ON: 必ずここを通る / OFF: 経路を寄せるだけ")), GUILayout.Width(44f));
-                        CableGuiProbe.Mark("pin:" + i);
                         if (EditorGUI.EndChangeCheck())
                         {
-                            session.EditPoint(i, position, pinned);
+                            session.EditPoint(i, position, cp.pinned);
                         }
+                        // 巻きつけと留める点は必ず通るので、切り替えは出さない。詳細では行が位置の欄で埋まるので、下の行に出す
+                        if (!cp.wrap && !fastened && !detailed) DrawHold(cp, i);
                         // 留め具は詳細だけ（かんたんでは「テープで留める」「クリップで留める」で置く）
                         if (detailed && !cp.wrap) DrawFastenerPopup(cp, i);
                         if (detailed && fastened && cp.fastenDirection.sqrMagnitude > 1e-8f &&
@@ -1052,6 +1050,9 @@ namespace TokageWorks
                     if (GUILayout.Button(new GUIContent("×", follow ? L.T("沿わせるのをやめる") : cp.wrap ? L.T("この巻きつけを消す") : L.T("この中間点を消す")), GUILayout.Width(22f))) remove = i;
                 }
                 if (cp.wrap && detailed) DrawWrap(cp, i);
+                // 「引き寄せる」は新しい考え方なので、選んだときに結果を 1 行で知らせる（ガイドと固定はツールチップ）
+                if (detailed && !cp.wrap && !fastened && !CableFollow.IsValid(cp)) DrawHoldDetailed(cp, i);
+                if (cp.IsPulled) EditorGUILayout.LabelField(" ", CableEditSession.HoldNote(CableEditSession.PointHold.Pull), EditorStyles.wordWrappedMiniLabel);
             }
             if (remove >= 0)
             {
@@ -1076,6 +1077,44 @@ namespace TokageWorks
         }
 
         /// <summary>巻きつけの中間点の設定（巻き終わりの位置、巻き数、棒の半径など）。詳細だけ</summary>
+        /// <summary>中間点の「ガイド｜引き寄せる｜固定」。押した段だけが沈む</summary>
+        private void DrawHold(CableControlPoint cp, int index)
+        {
+            CableEditSession.PointHold hold = CableEditSession.HoldOf(cp);
+            CableEditSession.PointHold next = hold;
+            if (GUILayout.Toggle(hold == CableEditSession.PointHold.Guide, new GUIContent(L.T("ガイド"), L.T("はじめの形を寄せるだけ。なじませると、点から離れる")), EditorStyles.miniButtonLeft, GUILayout.Width(HOLD_GUIDE_WIDTH)) && hold != CableEditSession.PointHold.Guide) next = CableEditSession.PointHold.Guide;
+            CableGuiProbe.Mark("guide:" + index);
+            if (GUILayout.Toggle(hold == CableEditSession.PointHold.Pull, new GUIContent(L.T("引き寄せる"), L.T("なじませるあいだも、この点へ引き寄せる。重さや机に負けると離れる")), EditorStyles.miniButtonMid, GUILayout.Width(HOLD_PULL_WIDTH)) && hold != CableEditSession.PointHold.Pull) next = CableEditSession.PointHold.Pull;
+            CableGuiProbe.Mark("pull:" + index);
+            if (GUILayout.Toggle(hold == CableEditSession.PointHold.Fixed, new GUIContent(L.T("固定"), L.T("必ずこの点を通る")), EditorStyles.miniButtonRight, GUILayout.Width(HOLD_FIXED_WIDTH)) && hold != CableEditSession.PointHold.Fixed) next = CableEditSession.PointHold.Fixed;
+            CableGuiProbe.Mark("pin:" + index);
+            if (next != hold) session.SetPointHold(index, next);
+        }
+
+        private const float HOLD_GUIDE_WIDTH = 46f;
+        private const float HOLD_PULL_WIDTH = 68f;
+        private const float HOLD_FIXED_WIDTH = 40f;
+
+        /// <summary>詳細の、中間点の行の下：3 つのボタンと、引き寄せる強さ</summary>
+        private void DrawHoldDetailed(CableControlPoint cp, int index)
+        {
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                GUILayout.Space(56f);
+                DrawHold(cp, index);
+                if (cp.IsPulled)
+                {
+                    GUILayout.Space(6f);
+                    GUILayout.Label(new GUIContent(L.T("強さ (%)"), L.T("引き寄せる強さ。大きいほど、点の近くを通る。100 でも、重さや机に負ければ少し離れる")), GUILayout.Width(52f));
+                    EditorGUI.BeginChangeCheck();
+                    float percent = EditorGUILayout.Slider(Mathf.Round(cp.pull * 100f), 1f, 100f);
+                    CableGuiProbe.Mark("pullstrength:" + index);
+                    if (EditorGUI.EndChangeCheck()) session.SetPointPullPercent(index, percent);
+                }
+                else GUILayout.FlexibleSpace();
+            }
+        }
+
         private void DrawWrap(CableControlPoint cp, int index)
         {
             using (new EditorGUI.IndentLevelScope())

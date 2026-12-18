@@ -645,7 +645,8 @@ namespace TokageWorks
                             data.controlPoints.Add(CableFasten.Create(c.waypoints[i], normal, s.Radius, fastener));
                             continue;
                         }
-                        data.controlPoints.Add(new CableControlPoint { position = c.waypoints[i], pinned = pinned });
+                        float pull = c.waypointPull != null && i < c.waypointPull.Length ? Mathf.Clamp01(c.waypointPull[i]) : 0f;
+                        data.controlPoints.Add(new CableControlPoint { position = c.waypoints[i], pinned = pinned, pull = pull });
                     }
                 }
                 data.controlPoints.Add(end);

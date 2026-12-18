@@ -22,6 +22,7 @@ ctor TokageWorks.CableShapeInitializer+ObstacleTest(System.Object object, System
 ctor TokageWorks.CableShapeInitializer+Result()
 ctor TokageWorks.CableSimulationRunner()
 ctor TokageWorks.CableSimulationSolver(TokageWorks.CableSettings settings, UnityEngine.Vector3[] positions, System.Boolean[] pinned, UnityEngine.Vector3[] restShape, System.Boolean tether = False, TokageWorks.CableNeighbors neighbors = null)
+ctor TokageWorks.CableSimulationSolver(TokageWorks.CableSettings settings, UnityEngine.Vector3[] positions, System.Boolean[] pinned, UnityEngine.Vector3[] restShape, System.Boolean tether, TokageWorks.CableNeighbors neighbors, TokageWorks.CableSimulationSolver+Pull[] pulls)
 ctor TokageWorks.CableWrap+SurfaceCast(System.Object object, System.IntPtr method)
 enum TokageWorks.CableAutoRouter+RegenerateKind.Fail = 1
 enum TokageWorks.CableAutoRouter+RegenerateKind.Nudge = 3
@@ -163,6 +164,7 @@ field TokageWorks.CableConnection.useToDirection : System.Boolean
 field TokageWorks.CableConnection.waypointFastener : System.String[]
 field TokageWorks.CableConnection.waypointNormal : UnityEngine.Vector3[]
 field TokageWorks.CableConnection.waypointPinned : System.Boolean[]
+field TokageWorks.CableConnection.waypointPull : System.Single[]
 field TokageWorks.CableConnection.waypoints : UnityEngine.Vector3[]
 field TokageWorks.CableConnectorBuilder.RADIAL_SEGMENTS : const System.Int32 = 24
 field TokageWorks.CableConnectorDefinition.cableEntry : UnityEngine.Vector3
@@ -176,6 +178,7 @@ field TokageWorks.CableConnectorDefinition.seatLength : System.Single
 field TokageWorks.CableConnectorDefinition.upAxis : TokageWorks.CableConnectorAxis
 field TokageWorks.CableConnectorTextures.HEIGHT : const System.Int32 = 512
 field TokageWorks.CableConnectorTextures.WIDTH : const System.Int32 = 512
+field TokageWorks.CableControlPoint.DEFAULT_PULL : const System.Single = 0.5
 field TokageWorks.CableControlPoint.FACING_UP_NORMAL_Y : const System.Single = 0.7
 field TokageWorks.CableControlPoint.direction : UnityEngine.Vector3
 field TokageWorks.CableControlPoint.fastenCover : UnityEngine.Vector3
@@ -188,6 +191,7 @@ field TokageWorks.CableControlPoint.followPath : UnityEngine.Vector3[]
 field TokageWorks.CableControlPoint.followSide : System.Single
 field TokageWorks.CableControlPoint.pinned : System.Boolean
 field TokageWorks.CableControlPoint.position : UnityEngine.Vector3
+field TokageWorks.CableControlPoint.pull : System.Single
 field TokageWorks.CableControlPoint.surfaceNormal : UnityEngine.Vector3
 field TokageWorks.CableControlPoint.surfacePoint : UnityEngine.Vector3
 field TokageWorks.CableControlPoint.useDirection : System.Boolean
@@ -378,6 +382,9 @@ field TokageWorks.CableShapeInitializer+Result.positions : UnityEngine.Vector3[]
 field TokageWorks.CableShapeInitializer+Result.requiredLength : System.Single
 field TokageWorks.CableShapeInitializer+Result.warning : System.String
 field TokageWorks.CableShapeInitializer+Result.warningIsNote : System.Boolean
+field TokageWorks.CableSimulationSolver+Pull.particle : System.Int32
+field TokageWorks.CableSimulationSolver+Pull.strength : System.Single
+field TokageWorks.CableSimulationSolver+Pull.target : UnityEngine.Vector3
 field TokageWorks.CableSimulationSolver.FIXED_DT : const System.Single = 0.01666667
 field TokageWorks.CableWrap.DEFAULT_PITCH : const System.Single = 0.15
 field TokageWorks.L.AUTO : const System.String = auto
@@ -761,6 +768,7 @@ property TokageWorks.CableConnectorDefinition.MaxCableRadiusMeters : System.Sing
 property TokageWorks.CableConnectorDefinition.SeatLengthMeters : System.Single { get }
 property TokageWorks.CableConnectorDefinition.Up : UnityEngine.Vector3 { get }
 property TokageWorks.CableControlPoint.HasSurfaceNormal : System.Boolean { get }
+property TokageWorks.CableControlPoint.IsPulled : System.Boolean { get }
 property TokageWorks.CableControlPoint.SurfaceFacesUp : System.Boolean { get }
 property TokageWorks.CableCustomizeWindow.IsPlacing : static System.Boolean { get }
 property TokageWorks.CableData.HasShape : System.Boolean { get }
@@ -892,3 +900,4 @@ type struct TokageWorks.CableMeshOptions
 type struct TokageWorks.CableMeshStats
 type struct TokageWorks.CablePenetrationCheck+Hit
 type struct TokageWorks.CableProps+Entry
+type struct TokageWorks.CableSimulationSolver+Pull

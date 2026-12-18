@@ -979,12 +979,13 @@ svg .brace { fill: none; stroke: var(--fg); stroke-width: 1.5; }
 <div class="table-wrap"><table>
 <thead><tr><th>色</th><th>点</th><th>意味</th></tr></thead>
 <tbody>
-<tr><td class="nowrap"><span class="dot start"></span>緑</td><td>始点</td><td>ケーブルの端</td></tr>
-<tr><td class="nowrap"><span class="dot end"></span>赤</td><td>終点</td><td>ケーブルの端</td></tr>
-<tr><td class="nowrap"><span class="dot fasten"></span>橙</td><td>留める点</td><td>テープやクリップで面に留めた所。ケーブルが必ずここを通り、通る向きも決まる</td></tr>
-<tr><td class="nowrap"><span class="dot pinned"></span>黄</td><td>固定の中間点</td><td>ケーブルが必ずここを通る</td></tr>
-<tr><td class="nowrap"><span class="dot guide"></span>青</td><td>ガイドの中間点</td><td>経路を寄せるだけ。通らないこともある</td></tr>
-<tr><td class="nowrap"><span class="dot wrap"></span>桃</td><td>巻きつけ</td><td>棒に巻きつける区間の巻き始め</td></tr>
+<tr><td>緑</td><td>始点</td><td>ケーブルの端</td></tr>
+<tr><td>赤</td><td>終点</td><td>ケーブルの端</td></tr>
+<tr><td>橙</td><td>留める点</td><td>テープやクリップで面に留めた所。ケーブルが必ずここを通り、通る向きも決まる</td></tr>
+<tr><td>黄</td><td>固定の中間点</td><td>ケーブルが必ずここを通る</td></tr>
+<tr><td>紫</td><td>引き寄せる中間点</td><td>なじませるあいだも、ケーブルをここへ引き寄せる。重さや机に負けると離れる</td></tr>
+<tr><td>青</td><td>ガイドの中間点</td><td>経路を寄せるだけ。通らないこともある</td></tr>
+<tr><td>桃</td><td>巻きつけ</td><td>棒に巻きつける区間の巻き始め</td></tr>
 </tbody></table></div>
 <h3 id="床や壁に這わせるテープクリップで留める">床や壁に這わせる（テープ・クリップで留める） <span class="new">1.1.0 で追加</span></h3>
 <p>床や壁に沿ってまっすぐ通したいときは、実際の配線と同じように、ところどころを留めていきます。 留めた所は動きません。留めた点と点の間はほぼ張り、なじませると重さで少しだけ緩みます。留めていない所（端から最初の留める点まで）は、たるみのぶんだけ緩みます。</p>
@@ -1148,8 +1149,16 @@ svg .brace { fill: none; stroke: var(--fg); stroke-width: 1.5; }
   <figcaption>机の上から机の下へつなぐときなど、まっすぐ結ぶと家具を突き抜ける経路では、家具の外側にガイドを置きます。</figcaption>
 </figure>
 <ul>
-  <li>置いた中間点はガイド（青）です。なじませると動き、ケーブルが通らないこともあります。一覧の「固定」を ON にすると固定（黄）になり、ケーブルが必ず通ります。</li>
-  <li>Scene ビューでは、ガイドは「中間 1」、固定は「固定 2」のように番号付きで出ます。</li>
+  <li><p>置いた中間点はガイド（青）です。一覧の行の「ガイド｜引き寄せる｜固定」で、ケーブルをその点にどれだけ留めるかを選びます。</p>
+<div class="table-wrap"><table>
+<thead><tr><th>ボタン</th><th>なじませたときの動き</th><th>Scene ビュー</th></tr></thead>
+<tbody>
+<tr><td>ガイド</td><td>はじめの形を点へ寄せるだけ。なじませると動き、ケーブルが通らないこともある</td><td>青「中間 1」</td></tr>
+<tr><td>引き寄せる</td><td>なじませるあいだも、ケーブルを点へ引き寄せる。ケーブルの重さや、机・床に負けると、点から少し離れる。机や床の中へは引かない</td><td>紫「引寄 1」</td></tr>
+<tr><td>固定</td><td>ケーブルが必ず点を通る</td><td>黄「固定 1」</td></tr>
+</tbody></table></div>
+  </li>
+  <li>「引き寄せる」は、「だいたいこの辺りを通したいが、固定ほど不自然に張らせたくない」ときに使います。詳細では「引き寄せる強さ (%)」が出ます（はじめは 50）。大きいほど点の近くを通ります。</li>
   <li>一覧の「×」で消せます。詳細では、座標を直接入れられます。</li>
 </ul>
 <h3 id="棒に巻きつける">棒に巻きつける</h3>
@@ -1271,7 +1280,7 @@ svg .brace { fill: none; stroke: var(--fg); stroke-width: 1.5; }
   <li>置いた直後の形なら、まず「重力でなじませる」を押す。多くはこれで抜ける。</li>
   <li>なじませても残るときは、お知らせの下の「中間点を足す」を押し、赤い印の外側（突き抜けている物の外。手前や上）をクリックする。足し終えたら、同じボタン（「中間点の追加を終える」に変わっている）を押す。</li>
   <li>もう一度「重力でなじませる」を押す。</li>
-  <li>足した中間点がなじませるときに動いて、まだ突き抜けるときは、その中間点の行の「固定」を ON にする。</li>
+  <li>足した中間点がなじませるときに動いて、まだ突き抜けるときは、その中間点の行で「引き寄せる」か「固定」を選ぶ。</li>
 </ol>
 <p>調べるのは、Collider のある物だけです。Collider の無い机や機材をケーブルが通り抜けているときは、赤い印の代わりに、形を作った時点で「いまの形は、Collider の無い「Desk の Top」を通り抜けています。このままなじませても、すり抜けます」、なじませたあとに「ケーブルが、Collider の無い「Desk の Top」をすり抜けています」と出ます。お知らせの上のボタンでケーブル用の Collider を付けると、形を作り直すので、もう一度「重力でなじませる」を押します（<a href="#collider-の無い物に引くケーブル用の-collider">付録 B</a>）。</p>
 <h3 id="点をつまんで直す">点をつまんで直す</h3>
@@ -2090,7 +2099,7 @@ svg .brace { fill: none; stroke: var(--fg); stroke-width: 1.5; }
 <div class="table-wrap"><table>
 <thead><tr><th>症状</th><th>対処</th></tr></thead>
 <tbody>
-<tr><td>ケーブルが机や機材を突き抜ける（赤い印が出る）</td><td>まず「重力でなじませる」。残るときは「中間点を足す」で赤い印の外側に中間点を置き、なじませ直す。中間点が動いて突き抜けるときは「固定」を ON にする（<a href="#突き抜けたとき">4 章</a>）</td></tr>
+<tr><td>ケーブルが机や機材を突き抜ける（赤い印が出る）</td><td>まず「重力でなじませる」。残るときは「中間点を足す」で赤い印の外側に中間点を置き、なじませ直す。中間点が動いて突き抜けるときは、中間点の行で「引き寄せる」か「固定」を選ぶ（<a href="#突き抜けたとき">4 章</a>）</td></tr>
 <tr><td>家具を突き抜けているのに、警告が出ない</td><td>調べるのは、衝突レイヤーの Collider がある物だけ。端子のあたりは、挿さっているのが正しいので調べない。家具に Collider を付けるか（<a href="#b-collider-とレイヤー">付録 B</a>）、家具の外側に中間点を置く</td></tr>
 <tr><td>Collider の無い床や家具をすり抜ける</td><td>机や機材は、お知らせの上のボタンか、カスタマイズのウィンドウの「ケーブル用の Collider」で付ける。平らな床は、「仮の床を使う」（詳細）を ON にして高さを入れてもよい（<a href="#collider-の無い物に引くケーブル用の-collider">付録 B</a>）</td></tr>
 <tr><td>なかなか止まらない</td><td>「止める」で止めても形は残る。減衰を上げるか、最大ステップ数を下げる</td></tr>
@@ -2316,6 +2325,7 @@ Debug.Log(result);</code></pre>
 <tr><td><code>slack</code></td><td>たるみ（0.2 で 20 %）</td></tr>
 <tr><td><code>length</code></td><td>全長 (m)。入れると <code>slack</code> より優先する。経路や向き指定に足りないときは、足りる長さに引き上げる</td></tr>
 <tr><td><code>waypoints</code>・<code>waypointPinned</code></td><td>中間点（ワールド座標）。<code>waypointPinned</code> を true にすると固定点になる</td></tr>
+<tr><td><code>waypointPull</code></td><td>省略可。中間点ごとの、引き寄せる強さ（0〜1）。0 より大きい中間点は「引き寄せる」になる（<a href="#中間点">3 章</a>。ウィンドウの 50 % は 0.5）。<code>waypointPinned</code> が true の点では使わない</td></tr>
 <tr><td><code>waypointFastener</code>・<code>waypointNormal</code></td><td>省略可。<code>waypointFastener</code> に <code>"Tape"</code> か <code>"Clip"</code> を入れた中間点は、留める点になる（<a href="#床や壁に這わせるテープクリップで留める">3 章</a>）。その点の <code>waypoints</code> には、面の上の点を入れる。<code>waypointNormal</code> は留めた面の法線で、入れなければ上向きの面（床）。壁に留めるときは、壁から手前へ向く向きを入れる</td></tr>
 <tr><td><code>startConnector</code>・<code>endConnector</code></td><td>端子の種類の上書き。<code>Rca</code>、<code>UsbA</code>、<code>UsbB</code>、<code>XlrMale</code>、<code>XlrFemale</code>、<code>Phone</code>、<code>AcPlug2P</code>、<code>AcPlug2PE</code>、<code>IecC13</code>、<code>CType30A</code>、<code>Hdmi</code>、<code>UsbC</code>、<code>Rj45</code>、<code>MiniPhone</code>、<code>Speakon</code>、<code>Xlr5Male</code>、<code>Xlr5Female</code>、<code>Bnc</code>、<code>IecC14</code>、<code>DcPlug</code>、<code>Vga</code>、<code>Dvi</code>、<code>DSub25</code>、<code>Centronics36</code>、<code>DcPlugL</code>、<code>MiniPhoneL</code>、<code>None</code></td></tr>
 <tr><td><code>startCustomConnector</code>・<code>endCustomConnector</code></td><td>登録した端子の定義。アセットのパス（<code>Assets/…/MyConnector.asset</code>）か GUID。入れると、その端は「登録した端子」になる</td></tr>

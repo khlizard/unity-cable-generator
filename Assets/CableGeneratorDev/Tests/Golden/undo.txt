@@ -7,7 +7,7 @@ source/Edit:Bundle Cable	1
 source/Edit:Clear Cable Terminal	1
 source/Edit:Edit Cable Fastener	1
 source/Edit:Edit Cable Fasteners	2
-source/Edit:Edit Cable Point	4
+source/Edit:Edit Cable Point	6
 source/Edit:Edit Cable Wrap	2
 source/Edit:Follow Cable	1
 source/Edit:Move Cable End	1

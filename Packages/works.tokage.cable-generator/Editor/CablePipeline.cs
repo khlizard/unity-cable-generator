@@ -2,6 +2,7 @@
 using System;
 using System.Diagnostics;
 using UnityEditor;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace TokageWorks
@@ -57,7 +58,37 @@ namespace TokageWorks
             for (int i = 0; i < n; i++) pinned[i] = data.IsPinned(i);
             // 「ケーブル同士の衝突」が ON なら、シーンのほかの保存したケーブルにも当たる（あとから引いたほうが上に乗る）
             CableNeighbors neighbors = data.settings.selfCollision ? CableNeighbors.Collect(data.positions, data.settings, self) : null;
-            return new CableSimulationSolver(data.settings, data.positions, pinned, data.initialPositions, CableFasten.Any(data.controlPoints), neighbors);
+            return new CableSimulationSolver(data.settings, data.positions, pinned, data.initialPositions, CableFasten.Any(data.controlPoints), neighbors, FindPulls(data));
+        }
+
+        /// <summary>
+        /// 「引き寄せる」の中間点ごとに、引き寄せる粒子を決める：はじめの形で、その点にいちばん近い、固定でない粒子。
+        /// 目標は中間点の位置。引き寄せる点が無ければ null（なじませの計算は、今までとまったく同じ道を通る）
+        /// </summary>
+        internal static CableSimulationSolver.Pull[] FindPulls(CableData data)
+        {
+            List<CableSimulationSolver.Pull> pulls = null;
+            var cps = data.controlPoints;
+            Vector3[] shape = data.initialPositions != null && data.initialPositions.Length == data.positions.Length ? data.initialPositions : data.positions;
+            for (int c = 1; c < cps.Count - 1; c++)
+            {
+                CableControlPoint cp = cps[c];
+                if (!cp.IsPulled) continue;
+                int best = -1;
+                float bestDistance = float.MaxValue;
+                for (int i = 1; i < shape.Length - 1; i++)
+                {
+                    if (data.IsPinned(i)) continue;
+                    float d = (shape[i] - cp.position).sqrMagnitude;
+                    if (d >= bestDistance) continue;
+                    bestDistance = d;
+                    best = i;
+                }
+                if (best < 0) continue;
+                if (pulls == null) pulls = new List<CableSimulationSolver.Pull>();
+                pulls.Add(new CableSimulationSolver.Pull { particle = best, target = cp.position, strength = cp.pull });
+            }
+            return pulls != null ? pulls.ToArray() : null;
         }
 
         /// <summary>止まるまで一気に解く（テストやスクリプト用）。戻り値は進めたステップ数。</summary>

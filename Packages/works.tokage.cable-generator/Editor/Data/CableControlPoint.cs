@@ -73,6 +73,16 @@ namespace TokageWorks
         public float fastenCoverRadius;
         public float fastenCoverHalfWidth;
 
+        // ---- 引き寄せる（固定でない、ふつうの中間点だけ有効。既存の項目の後ろに足している） ----
+        [Tooltip("0: 経路を寄せるだけ（ガイド） / 0 より大きい: なじませるあいだも、この点へ引き寄せる（1 がいちばん強い）。「固定」が ON なら使わない")]
+        public float pull;
+
+        /// <summary>「引き寄せる」の、はじめの強さ</summary>
+        public const float DEFAULT_PULL = 0.5f;
+
+        /// <summary>なじませるあいだも引き寄せる中間点か（固定・巻きつけ・沿わせる・留める点は、もともと動かないので当たらない）</summary>
+        public bool IsPulled => !pinned && pull > 0f && !wrap && fastener == CableFastenerType.None && (followPath == null || followPath.Length == 0);
+
         // 面の法線の Y がこれより大きければ「上向きの面」（床や机の上）とみなす
         public const float FACING_UP_NORMAL_Y = 0.7f;
 

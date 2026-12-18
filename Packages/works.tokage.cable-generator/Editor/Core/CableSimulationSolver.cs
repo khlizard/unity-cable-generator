@@ -72,6 +72,32 @@ namespace TokageWorks
         /// <param name="neighbors">ほかの保存したケーブル（重なった所から押し出す。null なら相手にしない）</param>
         /// <param name="tether">固定した粒子からの道のりより遠くへ行かせない（留める点のあるケーブル。重さで伸びて、留めた間が設定より垂れるのを防ぐ）</param>
         public CableSimulationSolver(CableSettings settings, Vector3[] positions, bool[] pinned, Vector3[] restShape, bool tether = false, CableNeighbors neighbors = null)
+            : this(settings, positions, pinned, restShape, tether, neighbors, null)
+        {
+        }
+
+        /// <summary>粒子を、目標の位置へばねのように引き寄せる指定（「引き寄せる」の中間点）</summary>
+        public struct Pull
+        {
+            public int particle;
+            public Vector3 target;
+            // 0〜1。大きいほど強く引く
+            public float strength;
+        }
+
+        // 引き寄せるばねの強さ（質量あたり。1/s²）。strength 0 でこの値、1 でこの PULL_RANGE 倍。
+        // 釣り合う位置のずれは、支える重さ × 重力 ÷ この値。弱いと自重で数十 cm 垂れ、強いとほぼ動かない
+        private const float PULL_BASE = 500f;
+        private const float PULL_RANGE = 60f;
+        // 粒子ごとの、引き寄せの係数（式の対角に足す）と目標。引き寄せる粒子が無ければ null
+        private double[] pullCoef;
+        private Vector3[] pullTarget;
+        // 引き寄せる粒子が当たっている面（向きと、当たった位置）。当たっていなければ向きはゼロ
+        private Vector3[] pullBlockNormal;
+        private Vector3[] pullBlockPoint;
+
+        /// <param name="pulls">目標の位置へ引き寄せる粒子（null なら無し）。固定した粒子への指定は使わない</param>
+        public CableSimulationSolver(CableSettings settings, Vector3[] positions, bool[] pinned, Vector3[] restShape, bool tether, CableNeighbors neighbors, Pull[] pulls)
         {
             if (tether) BuildTethers(positions.Length, pinned);
             this.settings = settings.Clone();
@@ -116,6 +142,25 @@ namespace TokageWorks
             bandL2 = new double[Count];
             pinRhs = new[] { new double[Count], new double[Count], new double[Count] };
             solveBuffer = new[] { new double[Count], new double[Count], new double[Count] };
+            if (pulls != null)
+            {
+                foreach (Pull pull in pulls)
+                {
+                    if (pull.particle < 0 || pull.particle >= Count || InvMass[pull.particle] <= 0f || pull.strength <= 0f) continue;
+                    if (pullCoef == null)
+                    {
+                        pullCoef = new double[Count];
+                        pullTarget = new Vector3[Count];
+                        pullBlockNormal = new Vector3[Count];
+                        pullBlockPoint = new Vector3[Count];
+                    }
+                    double coef = (double)subH * subH * PULL_BASE * Mathf.Pow(PULL_RANGE, Mathf.Clamp01(pull.strength));
+                    // 同じ粒子に 2 つ来たら、強いほうを使う
+                    if (coef <= pullCoef[pull.particle]) continue;
+                    pullCoef[pull.particle] = coef;
+                    pullTarget[pull.particle] = pull.target;
+                }
+            }
             FactorizeBending();
 
             environment = new CableCollisionSolver(settings);
@@ -313,6 +358,31 @@ namespace TokageWorks
             }
         }
 
+        /// <summary>
+        /// 引き寄せる先。面に当たっている粒子は、面の中へは引かない（面に沿う向きにだけ引く）。
+        /// 曲げは衝突のあとに解くので、そのまま引くと、机や床の中の点へ引いたときにめり込んだまま落ち着く。
+        /// 当たった面は覚えておき、粒子が面から離れるまで使う（当たりは毎回は記録されないので、1 回おきにめり込むのを防ぐ）
+        /// </summary>
+        private Vector3 PullTargetOutsideSurface(int i, Vector3 position)
+        {
+            Vector3 target = pullTarget[i];
+            float depth = contactBuffer[i].magnitude;
+            if (depth > 0f)
+            {
+                pullBlockNormal[i] = contactBuffer[i] / depth;
+                pullBlockPoint[i] = position;
+            }
+            Vector3 normal = pullBlockNormal[i];
+            if (normal == Vector3.zero) return target;
+            if (Vector3.Dot(position - pullBlockPoint[i], normal) > radius * 0.5f)
+            {
+                pullBlockNormal[i] = Vector3.zero;
+                return target;
+            }
+            float into = Vector3.Dot(target - position, normal);
+            return into < 0f ? target - normal * into : target;
+        }
+
         /// <summary>行列 I + c DtD + k GtG（曲げと長さ）を作り、固定した粒子を外してから LDLt 分解する</summary>
         private void FactorizeBending()
         {
@@ -337,6 +407,11 @@ namespace TokageWorks
                 a0[i] += k;
                 a0[i + 1] += k;
                 a1[i] -= k;
+            }
+            // 引き寄せる粒子：目標の位置とのばねを足す（対角に係数、右辺に係数 × 目標）
+            if (pullCoef != null)
+            {
+                for (int i = 0; i < n; i++) a0[i] += pullCoef[i];
             }
             // 固定した粒子は動かさない: 行と列を外し、ほかの粒子への影響は右辺へ移す
             for (int i = 0; i < n; i++)
@@ -411,6 +486,13 @@ namespace TokageWorks
                         bx[i] = p.x + (double)bendCoef * t.x + (double)stretchCoef * u.x + pinRhs[0][i];
                         by[i] = p.y + (double)bendCoef * t.y + (double)stretchCoef * u.y + pinRhs[1][i];
                         bz[i] = p.z + (double)bendCoef * t.z + (double)stretchCoef * u.z + pinRhs[2][i];
+                        if (pullCoef != null && pullCoef[i] > 0.0)
+                        {
+                            Vector3 target = PullTargetOutsideSurface(i, p);
+                            bx[i] += pullCoef[i] * target.x;
+                            by[i] += pullCoef[i] * target.y;
+                            bz[i] += pullCoef[i] * target.z;
+                        }
                     }
                     else
                     {

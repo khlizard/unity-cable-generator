@@ -90,6 +90,8 @@ namespace TokageWorks
         private static readonly Color END_COLOR = new Color(1f, 0.4f, 0.35f);
         private static readonly Color PINNED_COLOR = new Color(1f, 0.85f, 0.2f);
         private static readonly Color GUIDE_COLOR = new Color(0.3f, 0.8f, 1f);
+        // 引き寄せる中間点。水色と黄の間（緑）は始点と紛れるので、ほかの点に無い紫にする
+        private static readonly Color PULL_COLOR = new Color(0.74f, 0.62f, 1f);
         private static readonly Color WRAP_COLOR = new Color(1f, 0.55f, 0.9f);
         private static readonly Color FOLLOW_COLOR = new Color(0.55f, 1f, 0.75f);
         private static readonly Color FASTEN_COLOR = new Color(1f, 0.6f, 0.25f);
@@ -306,7 +308,7 @@ namespace TokageWorks
                 bool isWrap = !isStart && !isEnd && cp.wrap;
                 bool isFollow = !isStart && !isEnd && CableFollow.IsValid(cp);
                 bool isFastened = CableFasten.IsValid(cps, i);
-                Handles.color = isStart ? START_COLOR : isEnd ? END_COLOR : isFollow ? FOLLOW_COLOR : isWrap ? WRAP_COLOR : isFastened ? FASTEN_COLOR : cp.pinned ? PINNED_COLOR : GUIDE_COLOR;
+                Handles.color = isStart ? START_COLOR : isEnd ? END_COLOR : isFollow ? FOLLOW_COLOR : isWrap ? WRAP_COLOR : isFastened ? FASTEN_COLOR : cp.pinned ? PINNED_COLOR : cp.IsPulled ? PULL_COLOR : GUIDE_COLOR;
                 if (isWrap && Event.current.type == EventType.Repaint) DrawWrapRange(cp.position, cp.wrapEnd, cp.wrapRadius);
                 if (isFollow && Event.current.type == EventType.Repaint) Handles.DrawAAPolyLine(3f, cp.followPath);
 
@@ -366,7 +368,7 @@ namespace TokageWorks
                     DrawLExitArrow(data, cp, isStart, size);
                 }
 
-                string label = isStart ? L.T("始点") : isEnd ? L.T("終点") : (isFollow ? L.T("沿う ") : isWrap ? L.T("巻きつけ ") : isFastened ? L.T("留め ") : cp.pinned ? L.T("固定 ") : L.T("中間 ")) + i;
+                string label = isStart ? L.T("始点") : isEnd ? L.T("終点") : (isFollow ? L.T("沿う ") : isWrap ? L.T("巻きつけ ") : isFastened ? L.T("留め ") : cp.pinned ? L.T("固定 ") : cp.IsPulled ? L.T("引寄 ") : L.T("中間 ")) + i;
                 // かんたんでは、留める点を「区間」で呼ぶ（ウィンドウの行と同じ名前）
                 if (isFastened && sectionLabels) label = L.F("区間 {0}", CableFasten.SectionNumber(data.controlPoints, i, data.settings.Radius));
                 if (locked) label += L.T("（つなぐ先）");
