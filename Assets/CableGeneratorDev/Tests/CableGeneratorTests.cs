@@ -2176,7 +2176,7 @@ namespace TokageWorks
                 { "Hdmi", 11 }, { "UsbC", 12 }, { "Rj45", 13 }, { "MiniPhone", 14 }, { "Speakon", 15 },
                 { "Xlr5Male", 16 }, { "Xlr5Female", 17 }, { "Bnc", 18 }, { "IecC14", 19 }, { "DcPlug", 20 },
                 { "Vga", 21 }, { "Dvi", 22 }, { "DSub25", 23 }, { "Centronics36", 24 },
-                { "DcPlugL", 25 }, { "MiniPhoneL", 26 },
+                { "DcPlugL", 25 }, { "MiniPhoneL", 26 }, { "AcAdapter", 27 },
                 { "Custom", 100 },
             };
             foreach (KeyValuePair<string, int> pair in expected)
@@ -3545,7 +3545,7 @@ namespace TokageWorks
         [Test]
         public void Props_Prefabs_HaveMeshMaterialsAndNamedPorts()
         {
-            var expectedPorts = new Dictionary<string, int> { { "PowerStrip", 7 }, { "HomePowerStrip", 7 }, { "CableReel", 5 } };
+            var expectedPorts = new Dictionary<string, int> { { "PowerStrip", 7 }, { "HomePowerStrip", 7 }, { "CableReel", 5 }, { "AcAdapterBrick", 2 } };
             foreach (CableProps.Entry entry in CableProps.ENTRIES)
             {
                 var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(CableProps.PrefabPath(entry));
@@ -3575,6 +3575,12 @@ namespace TokageWorks
                     Assert.IsTrue(names.Add(child.name), entry.prefab + " の目印の名前が重なっている: " + child.name);
                 }
                 Assert.AreEqual(expectedPorts[entry.prefab], names.Count, entry.prefab + " の目印の数");
+                if (entry.prefab == "AcAdapterBrick")
+                {
+                    Assert.IsTrue(names.Contains("Port_AC [IEC C13]"));
+                    Assert.IsTrue(names.Contains("Port_DC"));
+                    continue;
+                }
                 Assert.IsTrue(names.Contains("Port_Cord"));
                 Assert.IsTrue(names.Contains("Port_Outlet1"));
             }
@@ -3689,7 +3695,7 @@ namespace TokageWorks
         [Test]
         public void Props_Switch_ReplacesToolMaterials_AndLeavesCustomAlone()
         {
-            GameObject reel = CableProps.Place(CableProps.ENTRIES[CableProps.ENTRIES.Length - 1], new Vector3(42f, 0f, 42f), CableMaterialKind.Standard);
+            GameObject reel = CableProps.Place(System.Array.Find(CableProps.ENTRIES, e => e.prefab == "CableReel"), new Vector3(42f, 0f, 42f), CableMaterialKind.Standard);
             var custom = new Material(Shader.Find("Standard"));
             var other = new GameObject("CustomProp", typeof(MeshFilter), typeof(MeshRenderer));
             try

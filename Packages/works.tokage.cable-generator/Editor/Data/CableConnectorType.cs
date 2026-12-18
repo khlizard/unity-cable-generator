@@ -34,6 +34,7 @@ namespace TokageWorks
         [InspectorName("セントロニクス 36 ピン（プリンター）")] Centronics36 = 24,
         [InspectorName("DC プラグ（L字）")] DcPlugL = 25,
         [InspectorName("ミニプラグ 3.5mm（L字）")] MiniPhoneL = 26,
+        [InspectorName("AC アダプター（コンセントに挿す本体）")] AcAdapter = 27,
         // 自分で登録した端子（CableConnectorDefinition）。形は定義のメッシュから取る
         [InspectorName("登録した端子")] Custom = 100,
     }

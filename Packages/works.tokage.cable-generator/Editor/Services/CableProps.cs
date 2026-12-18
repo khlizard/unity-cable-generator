@@ -25,6 +25,7 @@ namespace TokageWorks
             new Entry { label = L.N("電源タップ"), prefab = "PowerStrip", tooltip = L.N("6 口の電源タップを置く。差し込み口（Port_Outlet1〜6）とコードの根元（Port_Cord）を、ケーブルのつなぐ先に使える") },
             new Entry { label = L.N("家庭用タップ"), prefab = "HomePowerStrip", tooltip = L.N("家庭用の黒い電源タップ（上面 5 口＋端 1 口）を置く。差し込み口（Port_Outlet1〜6）とコードの根元（Port_Cord）を、ケーブルのつなぐ先に使える") },
             new Entry { label = L.N("ケーブルリール"), prefab = "CableReel", tooltip = L.N("ケーブルリールを置く。差し込み口（Port_Outlet1〜4）とコードの先（Port_Cord）を、ケーブルのつなぐ先に使える") },
+            new Entry { label = L.N("AC アダプター"), prefab = "AcAdapterBrick", tooltip = L.N("コードの途中に箱がある AC アダプターの、箱を置く。電源ケーブルを挿す口（Port_AC）と、DC のコードが出る所（Port_DC）を、ケーブルのつなぐ先に使える") },
         };
 
         public static string PrefabPath(Entry entry)

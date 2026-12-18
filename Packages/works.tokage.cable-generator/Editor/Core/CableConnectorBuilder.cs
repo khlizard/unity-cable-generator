@@ -64,6 +64,29 @@ namespace TokageWorks
         // 腕の根元（ケーブルの入口）から角までの長さ
         private const float L_ARM = 0.024f;
 
+        // AC アダプターの本体（倍率 1）。頭は箱で、後ろの面から前の面（コンセントに当たる面）までが奥行き。
+        // コードは箱の後ろ寄りから出る（床に寝かせたとき、箱が床に沈まないように）
+        private const float AC_ADAPTER_DEPTH = 0.026f;
+        private const float AC_ADAPTER_HALF_WIDTH = 0.020f;
+        private const float AC_ADAPTER_HALF_HEIGHT = 0.026f;
+        // 箱の中心を、刃の位置から、コードの出る側へずらす量（刃は箱の上寄りに付く）
+        private const float AC_ADAPTER_DROP = 0.008f;
+        private const float AC_ADAPTER_CORNER = 0.005f;
+        private const float AC_ADAPTER_BUSH = 0.012f;
+
+        /// <summary>L字の、頭の根元から機材の面に当たる面までの長さ（倍率 1）</summary>
+        private static float LHeadFace(CableConnectorType type)
+        {
+            return type == CableConnectorType.AcAdapter ? AC_ADAPTER_DEPTH : L_HEAD_FACE;
+        }
+
+        /// <summary>L字の、腕の根元（ケーブルの入口）から角までの長さ（倍率 1）</summary>
+        private static float LArm(CableConnectorType type)
+        {
+            // 箱の下の面までと、その先のブッシュ
+            return type == CableConnectorType.AcAdapter ? AC_ADAPTER_HALF_HEIGHT + AC_ADAPTER_DROP + AC_ADAPTER_BUSH : L_ARM;
+        }
+
         private static Section circleSection;
 
         private static Section Circle
@@ -119,6 +142,7 @@ namespace TokageWorks
                 // L字は、機材の面から、頭の軸と腕の軸が交わる角までの長さ
                 case CableConnectorType.DcPlugL: return L_HEAD_FACE - 0.0065f;
                 case CableConnectorType.MiniPhoneL: return L_HEAD_FACE - 0.0055f;
+                case CableConnectorType.AcAdapter: return AC_ADAPTER_DEPTH - AC_ADAPTER_CORNER;
                 default: return 0f;
             }
         }
@@ -154,6 +178,7 @@ namespace TokageWorks
                 case CableConnectorType.Centronics36: return 0.0045f;
                 case CableConnectorType.DcPlugL: return 0.0026f;
                 case CableConnectorType.MiniPhoneL: return 0.0026f;
+                case CableConnectorType.AcAdapter: return 0.0030f;
                 default: return 1f;
             }
         }
@@ -373,7 +398,7 @@ namespace TokageWorks
             if (type == CableConnectorType.None) return 0f;
             float s = GetEffectiveScale(type, scale, cableRadius);
             // L字は、ケーブルが腕の中へ入る。切り詰める長さも腕の長さで決まる
-            if (IsLShaped(type)) return Mathf.Max(L_ARM - INSERT_DEPTH, 0f) * s;
+            if (IsLShaped(type)) return Mathf.Max(LArm(type) - INSERT_DEPTH, 0f) * s;
             return Mathf.Max(GetSeatLength(type, scale, cableRadius) - INSERT_DEPTH * s, 0f);
         }
 
@@ -384,19 +409,45 @@ namespace TokageWorks
         /// <summary>L字（直角に曲がった）の端子か</summary>
         public static bool IsLShaped(CableConnectorType type)
         {
-            return type == CableConnectorType.DcPlugL || type == CableConnectorType.MiniPhoneL;
+            return type == CableConnectorType.DcPlugL || type == CableConnectorType.MiniPhoneL || type == CableConnectorType.AcAdapter;
+        }
+
+        /// <summary>
+        /// L字のうち、ケーブルの出る向きが差し込み口で決まる端子か。
+        /// AC アダプターは刃が 2 枚あるので、コンセントの穴の向きに合わせて挿す。コードは、コンセントの下へ出る。
+        /// 丸いプラグ（DC・ミニプラグ）は、どの向きにも挿せるので、使う人が決める
+        /// </summary>
+        public static bool LExitFollowsPort(CableConnectorType type)
+        {
+            return type == CableConnectorType.AcAdapter;
+        }
+
+        /// <summary>
+        /// 差し込み口（上の向きが up）に挿したときの、端子の回転（度）。axis は端子の軸（端点へ入っていく向き）。
+        /// ふつうの端子は、端子の上を差し込み口の上に合わせる。AC アダプターは、コードが差し込み口の下へ出るよう合わせる
+        /// </summary>
+        public static float PortRoll(CableConnectorType type, Vector3 axis, Vector3 up)
+        {
+            return ComputeRoll(axis, LExitFollowsPort(type) ? -up : up);
+        }
+
+        /// <summary>つなぐ先が無いときの、はじめの回転（度）。AC アダプターは、コードが下へ出る向き</summary>
+        public static float DefaultRoll(CableConnectorType type)
+        {
+            return LExitFollowsPort(type) ? 180f : 0f;
         }
 
         /// <summary>L字の端子の、腕（ケーブルの入口から角まで）の実寸の長さ。L字でなければ 0</summary>
         public static float GetLArmLength(CableConnectorType type, float scale, float cableRadius)
         {
             if (!IsLShaped(type)) return 0f;
-            return L_ARM * GetEffectiveScale(type, scale, cableRadius);
+            return LArm(type) * GetEffectiveScale(type, scale, cableRadius);
         }
 
         /// <summary>頭の軸（機材へ挿す向き）の位置。頭の根元から角までの長さ（倍率 1）</summary>
         private static float LCornerAlongHead(CableConnectorType type)
         {
+            if (type == CableConnectorType.AcAdapter) return AC_ADAPTER_CORNER;
             return type == CableConnectorType.MiniPhoneL ? 0.0055f : 0.0065f;
         }
 
@@ -423,6 +474,20 @@ namespace TokageWorks
             if (lying.sqrMagnitude < 1e-6f) lying = Vector3.Cross(exit, Vector3.right);
             lying.Normalize();
             return Quaternion.AngleAxis(roll, exit) * lying;
+        }
+
+        /// <summary>
+        /// 床に寝かせた L字の端子の、頭の向き（種類ごと）。AC アダプターは、箱の広い面を下にして、刃を上へ向ける
+        /// （回転では変わらない）。ほかは LLyingAxis(exit, roll) と同じ
+        /// </summary>
+        public static Vector3 LLyingAxis(CableConnectorType type, Vector3 exit, float roll)
+        {
+            if (type != CableConnectorType.AcAdapter) return LLyingAxis(exit, roll);
+            if (exit.sqrMagnitude < 1e-12f) return Vector3.up;
+            exit = exit.normalized;
+            Vector3 up = Vector3.up - exit * Vector3.Dot(Vector3.up, exit);
+            if (up.sqrMagnitude < 1e-6f) up = Vector3.right - exit * Vector3.Dot(Vector3.right, exit);
+            return up.normalized;
         }
 
         /// <summary>
@@ -487,7 +552,7 @@ namespace TokageWorks
             Vector3 headOrigin = corner - insertAxis * (LCornerAlongHead(type) * s);
             var head = new Loft(vertices, normals, tangents, uvs, triangles, headOrigin, insertAxis, exit, s);
             // 腕：ケーブルの入口から角へ向かう（z が増えるほど角に近い）
-            Vector3 armOrigin = corner + exit * (L_ARM * s);
+            Vector3 armOrigin = corner + exit * (LArm(type) * s);
             var arm = new Loft(vertices, normals, tangents, uvs, triangles, armOrigin, -exit, insertAxis, s);
             switch (type)
             {
@@ -498,6 +563,10 @@ namespace TokageWorks
                 case CableConnectorType.MiniPhoneL:
                     AppendMiniPhoneLHead(head);
                     AppendMiniPhoneLArm(arm, cable);
+                    break;
+                case CableConnectorType.AcAdapter:
+                    AppendAcAdapterHead(head);
+                    AppendAcAdapterArm(arm, cable);
                     break;
             }
         }
@@ -1128,6 +1197,35 @@ namespace TokageWorks
             loft.Tube(BOOT_END, ARM_RADIUS - c, BOOT_END + c, ARM_RADIUS, BAND_PLASTIC);
             // 先は頭の中に入るので、ふさがない
             loft.Tube(BOOT_END + c, ARM_RADIUS, L_ARM, ARM_RADIUS, BAND_GRIP);
+        }
+
+        /// <summary>
+        /// AC アダプターの本体（頭）。樹脂の四角い箱の前の面に、平行 2P の刃が 2 枚。
+        /// 箱は、刃の位置からコードの出る側（頭の上）へずれている
+        /// </summary>
+        private static void AppendAcAdapterHead(Loft loft)
+        {
+            const float BLADE_END = AC_ADAPTER_DEPTH + 0.017f, c = 0.0012f;
+            Section body = Section.CreateRoundedRect(AC_ADAPTER_HALF_WIDTH, AC_ADAPTER_HALF_HEIGHT, 0.004f, 0.004f, 3);
+            var inset = new Vector2(0.94f, 0.955f);
+            loft.Offset = new Vector2(0f, AC_ADAPTER_DROP);
+            loft.Segment(body, 0f, Vector2.zero, 0f, inset, BAND_PLASTIC);
+            loft.Segment(body, 0f, inset, c, Vector2.one, BAND_PLASTIC);
+            loft.Segment(body, c, Vector2.one, AC_ADAPTER_DEPTH - c, Vector2.one, BAND_PLASTIC);
+            loft.Segment(body, AC_ADAPTER_DEPTH - c, Vector2.one, AC_ADAPTER_DEPTH, inset, BAND_PLASTIC);
+            loft.Segment(body, AC_ADAPTER_DEPTH, inset, AC_ADAPTER_DEPTH, Vector2.zero, BAND_PLASTIC);
+            loft.Offset = Vector2.zero;
+            AppendBlade(loft, new Vector2(-0.00635f, 0f), 0.00075f, 0.00315f, AC_ADAPTER_DEPTH, BLADE_END, BAND_BRASS);
+            AppendBlade(loft, new Vector2(0.00635f, 0f), 0.00075f, 0.00315f, AC_ADAPTER_DEPTH, BLADE_END, BAND_BRASS);
+        }
+
+        /// <summary>AC アダプターの腕。箱の下の面から出るブッシュ（箱へ向かって太くなる）</summary>
+        private static void AppendAcAdapterArm(Loft loft, float cable)
+        {
+            const float BUSH_RADIUS = 0.0038f;
+            AppendBoot(loft, cable, AC_ADAPTER_BUSH, BUSH_RADIUS, BAND_RUBBER);
+            // 先は箱の中に入るので、ふさがない
+            loft.Tube(AC_ADAPTER_BUSH, BUSH_RADIUS, AC_ADAPTER_BUSH + 0.002f, BUSH_RADIUS, BAND_RUBBER);
         }
 
         // ---------------------------------------------------------------

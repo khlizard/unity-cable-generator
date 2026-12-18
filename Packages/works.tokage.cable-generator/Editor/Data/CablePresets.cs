@@ -39,8 +39,19 @@ namespace TokageWorks
             /// </summary>
             public void Apply(CableSettings s)
             {
-                if (!isStyle) ResetTypeFields(s);
+                if (isStyle)
+                {
+                    apply(s);
+                    return;
+                }
+                bool startTurned = CableConnectorBuilder.LExitFollowsPort(s.startConnector);
+                bool endTurned = CableConnectorBuilder.LExitFollowsPort(s.endConnector);
+                ResetTypeFields(s);
                 apply(s);
+                // AC アダプターの本体は、コードが下へ出る向きから始める（ほかの端子の「上」とは逆）。
+                // 本体の端子に替えたときと、本体からほかへ替えたときだけ、回転をその端子のはじめの値にする
+                if (startTurned || CableConnectorBuilder.LExitFollowsPort(s.startConnector)) s.startConnectorRoll = CableConnectorBuilder.DefaultRoll(s.startConnector);
+                if (endTurned || CableConnectorBuilder.LExitFollowsPort(s.endConnector)) s.endConnectorRoll = CableConnectorBuilder.DefaultRoll(s.endConnector);
             }
         }
 
@@ -56,6 +67,9 @@ namespace TokageWorks
             {
                 var copy = UnityEngine.JsonUtility.FromJson<CableSettings>(current);
                 TYPES[i].Apply(copy);
+                // 回転は種類が決めない（当てたときに、はじめの値を入れることがあるだけ）ので、比べない
+                copy.startConnectorRoll = settings.startConnectorRoll;
+                copy.endConnectorRoll = settings.endConnectorRoll;
                 if (UnityEngine.JsonUtility.ToJson(copy) == current) return i;
             }
             return -1;
@@ -68,6 +82,8 @@ namespace TokageWorks
             string current = UnityEngine.JsonUtility.ToJson(settings);
             var copy = UnityEngine.JsonUtility.FromJson<CableSettings>(current);
             TYPES[index].Apply(copy);
+            copy.startConnectorRoll = settings.startConnectorRoll;
+            copy.endConnectorRoll = settings.endConnectorRoll;
             return UnityEngine.JsonUtility.ToJson(copy) == current;
         }
 
@@ -396,6 +412,17 @@ namespace TokageWorks
                 id = "gathered", name = L.N("置き方: 余りを束ねて置いた"), isStyle = true, shortName = L.N("輪にして置く"), summary = L.N("たるみを 1 か所に"),
                 // 余りを 1 か所に巻いて束ね、束ねた所のほかは素直に流す
                 apply = s => { s.meanderStrength = 0.3f; s.loopAmount = 0.85f; s.curlStrength = 0.15f; s.spreadWidth = 0.45f; s.gatherLoops = true; },
+            },
+            // 1.2.0 で足した種類。置き方のあとに足す（前からある並びを、1 つも動かさない）
+            new Preset
+            {
+                id = "ac-adapter-wall", name = L.N("AC アダプター（本体をコンセントに挿す）"), category = L.N("電源"), menuNote = L.N("本体 → DC プラグ"),
+                apply = s =>
+                {
+                    s.diameter = 0.0035f; s.segmentLength = 0.012f; s.bendStiffness = 0.2f; s.shapeMemory = 0.5f;
+                    s.meanderStrength = 0.7f; s.meanderWavelength = 0.4f; s.loopAmount = 0.35f; s.loopRadius = 0.05f; s.curlStrength = 0.35f;
+                    s.startConnector = CableConnectorType.AcAdapter; s.endConnector = CableConnectorType.DcPlug;
+                },
             },
         };
 

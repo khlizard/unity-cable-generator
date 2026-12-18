@@ -204,6 +204,22 @@ namespace TokageWorks
             return true;
         }
 
+        /// <summary>L字の端子の「ケーブルの出る向き」が、この端で形を変えるか。床に寝かせた AC アダプターは、いつも刃を上にして寝るので変わらない</summary>
+        internal bool LRollMatters(bool isStart, bool directionUsed)
+        {
+            return directionUsed || !CableConnectorBuilder.LExitFollowsPort(working.settings.ResolvedConnector(isStart));
+        }
+
+        /// <summary>床に寝かせた（向きを決めていない）L字の端の説明</summary>
+        internal string LyingLNote(bool isStart)
+        {
+            if (CableConnectorBuilder.LExitFollowsPort(working.settings.ResolvedConnector(isStart)))
+            {
+                return L.T("床に置いた端では、本体は刃を上にして寝ます。コンセントや電源タップのつなぐ先に挿すと、本体が立ち、コードは本体の下から出ます。");
+            }
+            return L.T("床に寝かせた端では、プラグの頭の向きを回します。壁や機材の差し込み口に挿した端では、上・下・左・右で選べます。");
+        }
+
         /// <summary>
         /// L字のプラグのケーブルが出る向きを、差し込み口を正面から見た上下左右（上・下・左・右の順）で選ぶための材料。
         /// targets は、それぞれの向き。on は、いまその向きか。

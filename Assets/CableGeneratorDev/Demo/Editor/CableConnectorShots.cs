@@ -72,7 +72,8 @@ namespace TokageWorks
                 case CableConnectorType.MiniPhone:
                 case CableConnectorType.MiniPhoneL:
                 case CableConnectorType.DcPlug:
-                case CableConnectorType.DcPlugL: return 0.0018f;
+                case CableConnectorType.DcPlugL:
+                case CableConnectorType.AcAdapter: return 0.0018f;
                 case CableConnectorType.AcPlug2P:
                 case CableConnectorType.IecC13:
                 case CableConnectorType.IecC14: return 0.0035f;

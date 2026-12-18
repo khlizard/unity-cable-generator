@@ -52,7 +52,7 @@ VRC Light Volumes や Mochie のシェーダーが入っていれば、それら
 
 ### 同梱の小物
 
-電源タップ（6 口）、家庭用の電源タップ（5 口＋端に 1 口）、ケーブルリールのモデルが入っています。ウィンドウの最初の画面の「小物を置く」で置くと、差し込み口をケーブルのつなぐ先に使えます。置いた小物にはケーブル用の Collider が付くので、ケーブルが小物の上に乗ります。自分の機材にも、空のオブジェクトを子に置けば、つなぐ先にできます（名前に `[HDMI]` のように端子を書くと、違う端子をつないだときに知らせが出ます）。
+電源タップ（6 口）、家庭用の電源タップ（5 口＋端に 1 口）、ケーブルリール、AC アダプター（コードの途中の箱）のモデルが入っています。ウィンドウの最初の画面の「小物を置く」で置くと、差し込み口をケーブルのつなぐ先に使えます。置いた小物にはケーブル用の Collider が付くので、ケーブルが小物の上に乗ります。自分の機材にも、空のオブジェクトを子に置けば、つなぐ先にできます（名前に `[HDMI]` のように端子を書くと、違う端子をつないだときに知らせが出ます）。
 
 ![同梱の電源タップ、家庭用タップ、ケーブルリール](Packages/works.tokage.cable-generator/Manual/Images~/props.jpg)
 
@@ -87,13 +87,15 @@ VRC Light Volumes や Mochie のシェーダーが入っていれば、それら
 Unity.exe -batchmode -projectPath . -runTests -testPlatform EditMode -testResults results.xml
 ```
 
-`Tests/Golden` には、生成される形（プリセット・置き方・端子などの 74 場面）、fixture のケーブルを読んだ結果、公開している型とメンバーの一覧、操作ごとの Undo（名前と、1 回で戻る範囲）を記録してあり、テストはそれと比べます。わざと変えたときは、環境変数 `CABLE_GOLDEN_RECORD=1` を付けて実行すると記録し直します。
+`Tests/Golden` には、生成される形（プリセット・置き方・端子などの 76 場面）、fixture のケーブルを読んだ結果、公開している型とメンバーの一覧、操作ごとの Undo（名前と、1 回で戻る範囲）を記録してあり、テストはそれと比べます。わざと変えたときは、環境変数 `CABLE_GOLDEN_RECORD=1` を付けて実行すると記録し直します。
 
 紹介動画は、`pwsh tools/record-demo.ps1 -Cut 4`（全カットは `-All`）で、Unity を自動で操作しながら録画します。Windows と ffmpeg が要ります。カットの内容は [コンテ](promo/video/storyboard.md) にあります。 1.1.0 の動画と告知の画像は、画面を録画せずに作ります。`PromoShots.ShootAll`（写真）と `PromoShots.ShootVideo`（動画のコマ）をバッチモードで動かし、`tools/promo/` の `booth_slides.py`・`sns_images.py`・`promo_video.py` でまとめます（手順はコンテにあります）。Booth の画像のうち画面を見せる 3 枚は、Unity の画面を `tools/ux-probe.ps1` で撮り、`booth_two_clicks.py`・`booth_refit.py`・`booth_slides.py` に渡して作ります。
 
 `pwsh tools/ux-probe.ps1 shot`（ほかに `click X Y` など）は、開いている Unity の画面を画像で返し、カーソルを動かさずに操作します。使い方を知らない AI エージェントに操作させて、迷う所を調べるのに使いました。命令の一覧はスクリプトの先頭にあります。
 
 マニュアルは md を直してから、`python tools/build-manual-html.py` で HTML を作り直します。HTML だけにある図は `tools/manual/figures.html` にあり、md の `<!-- fig:名前 -->` の所に入ります。部の区切り（`<!-- part: … -->`）、折りたたみ（`<details>`）、「1.1.0 で追加」の札（見出しの末尾の `<!-- new -->`）などの書き方は、スクリプトの冒頭にあります。行き先の無いページ内リンクは、ビルドの最後に警告が出ます。 ウィンドウの写真は、UxProbe で撮った画面から `python tools/manual/shots.py <撮った画像のフォルダ>` で切り出します。 `main` に入ったマニュアルの HTML は、`.github/workflows/pages.yml` が GitHub Pages に出します（リポジトリの Settings > Pages で、Source を「GitHub Actions」にしてあるとき）。
+
+小物「AC アダプター」（`Props/AcAdapterBrick`）のメッシュとプレハブは、`Unity.exe -batchmode -quit -projectPath . -executeMethod TokageWorks.AcAdapterBrickBuilder.Build` で作り直します（形は `Assets/CableGeneratorDev/Demo/Editor/AcAdapterBrickBuilder.cs` に書いてあります。ほかの小物は Blender で作った fbx です）。
 
 マニュアルの「最初の画面」の写真は、`Unity.exe -projectPath . -executeMethod TokageWorks.ManualShots.Run` で撮ります（`recordings/manual-shots/win_home.png` にでき、Unity は自動で閉じます）。
 

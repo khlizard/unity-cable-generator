@@ -38,7 +38,7 @@ namespace TokageWorks
             new Tag { id = "xlr-female", text = L.N("XLR メス"), group = L.N("音響"), types = new[] { CableConnectorType.XlrFemale } },
             new Tag { id = "phone", text = L.N("フォーン"), group = L.N("音響"), types = new[] { CableConnectorType.Phone } },
             new Tag { id = "mini-plug", text = L.N("ミニプラグ"), group = L.N("音響"), types = new[] { CableConnectorType.MiniPhone, CableConnectorType.MiniPhoneL } },
-            new Tag { id = "ac-plug", text = L.N("電源プラグ"), group = L.N("電源"), types = new[] { CableConnectorType.AcPlug2P, CableConnectorType.AcPlug2PE } },
+            new Tag { id = "ac-plug", text = L.N("電源プラグ"), group = L.N("電源"), types = new[] { CableConnectorType.AcPlug2P, CableConnectorType.AcPlug2PE, CableConnectorType.AcAdapter } },
             new Tag { id = "iec-c13", text = "IEC C13", group = L.N("電源"), types = new[] { CableConnectorType.IecC13 } },
             new Tag { id = "iec-c14", text = "IEC C14", group = L.N("電源"), types = new[] { CableConnectorType.IecC14 } },
             new Tag { id = "c-type-30a", text = L.N("C 型 30A"), group = L.N("電源"), types = new[] { CableConnectorType.CType30A } },

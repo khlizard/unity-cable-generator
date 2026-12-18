@@ -508,7 +508,7 @@ namespace TokageWorks
                 Handles.color = Color.yellow;
             }
             // つなぐ先に従う端の回転は、つなぐ先で決まる。L字だけは丸いプラグなので、つないでも回せる
-            if (!locked || CableConnectorBuilder.IsLShaped(connector))
+            if (!locked || (CableConnectorBuilder.IsLShaped(connector) && !CableConnectorBuilder.LExitFollowsPort(connector)))
             {
                 EditorGUI.BeginChangeCheck();
                 Quaternion rotated = Handles.Disc(rotation, cp.position, axis, radius, false, 0f);

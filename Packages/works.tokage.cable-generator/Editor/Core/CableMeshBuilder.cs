@@ -792,7 +792,7 @@ namespace TokageWorks
             TrimStart(pts, trim);
             corner = endpoint;
             Vector3 cableDirection = SafeNormalize(pts[0] - corner, -outward);
-            axis = CableConnectorBuilder.LLyingAxis(cableDirection, roll);
+            axis = CableConnectorBuilder.LLyingAxis(type, cableDirection, roll);
             rollOut = CableConnectorBuilder.ComputeRoll(axis, cableDirection);
         }
 

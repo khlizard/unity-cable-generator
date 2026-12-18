@@ -44,6 +44,7 @@ namespace TokageWorks
             "neat|置き方: きれいめ（ゆるい蛇行）|",
             "casual|置き方: 無造作|",
             "gathered|置き方: 余りを束ねて置いた|",
+            "ac-adapter-wall|AC アダプター（本体をコンセントに挿す）|電源",
         };
 
         [Test]

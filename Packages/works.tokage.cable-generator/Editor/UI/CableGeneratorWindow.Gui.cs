@@ -630,16 +630,18 @@ namespace TokageWorks
 
                 // 回転。つなぐ先に従う端は、つなぐ先の上の向きで決まる。L字だけは丸いプラグなので、つないでも選べる
                 bool lShaped = CableConnectorBuilder.IsLShaped(s.ResolvedConnector(isStart));
-                if (connector != CableConnectorType.None && (!linked || lShaped))
+                // AC アダプターは刃があるので、つないだ端では、ケーブルの出る向きも差し込み口で決まる
+                bool free = lShaped && !CableConnectorBuilder.LExitFollowsPort(s.ResolvedConnector(isStart));
+                if (connector != CableConnectorType.None && (!linked || free))
                 {
                     if (lShaped)
                     {
-                        // L字は、回すとケーブルの出る向きが変わるので、形から作り直す
-                        Field(isStart ? "settings.startConnectorRoll" : "settings.endConnectorRoll", L.T("ケーブルの出る向き (度)"), Change.Shape);
                         bool directionUsed = CableShapeInitializer.DirectionUsed(working.settings, working.controlPoints, isStart);
+                        // L字は、回すとケーブルの出る向きが変わるので、形から作り直す。床に寝かせた AC アダプターは回しても変わらないので、欄を出さない
+                        if (session.LRollMatters(isStart, directionUsed)) Field(isStart ? "settings.startConnectorRoll" : "settings.endConnectorRoll", L.T("ケーブルの出る向き (度)"), Change.Shape);
                         bool buttons = directionUsed && DrawLExitButtons(isStart);
                         EditorGUILayout.LabelField(" ", !directionUsed
-                            ? L.T("床に寝かせた端では、プラグの頭の向きを回します。壁や機材の差し込み口に挿した端では、上・下・左・右で選べます。")
+                            ? session.LyingLNote(isStart)
                             : buttons
                                 ? L.T("差し込み口を正面から見た向きです。Scene ビューの黄色い矢印の向きにケーブルが出ます。")
                                 : L.T("Scene ビューの黄色い矢印の向きにケーブルが出ます。"), EditorStyles.wordWrappedMiniLabel);

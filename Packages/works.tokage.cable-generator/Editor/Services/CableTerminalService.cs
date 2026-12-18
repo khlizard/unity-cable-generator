@@ -29,11 +29,13 @@ namespace TokageWorks
             Vector3 position = terminal.position;
             Vector3 direction = terminal.forward;
             // 端子の軸は「端点へ入っていく向き」= -direction（CableMeshBuilder.AddConnector と同じ規則）
-            float roll = CableConnectorBuilder.ComputeRoll(-terminal.forward, terminal.up);
             CableConnectorType connector = s.ResolvedConnector(isStart);
+            float roll = CableConnectorBuilder.PortRoll(connector, -terminal.forward, terminal.up);
             float currentRoll = isStart ? s.startConnectorRoll : s.endConnectorRoll;
-            // L字のプラグ（DC・ミニプラグ）は丸いので、差し込み口の回転に決まりはない。回転（ケーブルの出る向き）は使う人が決める
-            bool rollChanged = connector != CableConnectorType.None && !CableConnectorBuilder.IsLShaped(connector) &&
+            // L字のプラグ（DC・ミニプラグ）は丸いので、差し込み口の回転に決まりはない。回転（ケーブルの出る向き）は使う人が決める。
+            // AC アダプターは刃があるので、差し込み口の向きで決まる
+            bool free = CableConnectorBuilder.IsLShaped(connector) && !CableConnectorBuilder.LExitFollowsPort(connector);
+            bool rollChanged = connector != CableConnectorType.None && !free &&
                                Mathf.Abs(Mathf.DeltaAngle(currentRoll, roll)) > 0.01f;
             bool changed = (cp.position - position).sqrMagnitude > 1e-10f || Vector3.Angle(cp.direction, direction) > 0.01f || rollChanged;
             if (!changed) return false;

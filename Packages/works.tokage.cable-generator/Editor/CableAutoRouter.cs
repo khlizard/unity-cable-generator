@@ -654,9 +654,9 @@ namespace TokageWorks
                 // 端子の roll。CableMeshBuilder.AddConnector は軸を「切った位置 → 端点」とするので、
                 // 始点・終点とも軸 = 端点へ入っていく向き = -direction。
                 if (s.ResolvedConnector(true) != CableConnectorType.None)
-                    s.startConnectorRoll = CableConnectorBuilder.ComputeRoll(-from.forward, from.up);
+                    s.startConnectorRoll = CableConnectorBuilder.PortRoll(s.ResolvedConnector(true), -from.forward, from.up);
                 if (s.ResolvedConnector(false) != CableConnectorType.None)
-                    s.endConnectorRoll = CableConnectorBuilder.ComputeRoll(-to.forward, to.up);
+                    s.endConnectorRoll = CableConnectorBuilder.PortRoll(s.ResolvedConnector(false), -to.forward, to.up);
 
                 // ---- 全長 ----
                 float route = CableShapeInitializer.RouteLength(data.controlPoints, s);

@@ -398,6 +398,17 @@ namespace TokageWorks
                 Assert.IsNotEmpty(CableEditSession.HoldNote(hold));
             }
         }
+
+        [Test]
+        public void AcAdapter_RollFieldOnlyWhenItMatters()
+        {
+            session.working.settings.startConnector = CableConnectorType.AcAdapter;
+            session.working.settings.endConnector = CableConnectorType.DcPlugL;
+            Assert.IsFalse(session.LRollMatters(true, false), "寝かせた AC アダプターは刃が上と決まっているので、向きの欄は出さない");
+            Assert.IsTrue(session.LRollMatters(true, true));
+            Assert.IsTrue(session.LRollMatters(false, false), "丸い L 字のプラグは、寝かせても頭の向きを回せる");
+            Assert.AreNotEqual(session.LyingLNote(true), session.LyingLNote(false));
+        }
     }
 }
 #endif
