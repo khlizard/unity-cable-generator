@@ -57,6 +57,32 @@ namespace TokageWorks
         // 省略可。0 より大きい中間点は、なじませるあいだも、その点へ引き寄せる（0〜1。1 がいちばん強い）。
         // waypointPinned が true の点と、留める点では使わない
         public float[] waypointPull;
+        // 省略可。棒（支柱やスタンドの脚）への巻きつけ。入れる位置は、巻きの中ほどにいちばん近い区間（ウィンドウで足すときと同じ）
+        public CableWrapSpec[] wraps;
+        // 0 より大きければ、まっすぐ並んだ留める点のあいだを、この間隔 (m) で留める（面が途切れる所には足さない）
+        public float fastenInterval;
+        // CableFastenerColor の名前（White、Black、Silver）。テープの色。空ならプリセットのまま
+        public string fastenTapeColor;
+        // 省略可。束ねる相手の、保存したケーブルの階層パス。相手の留める点の横に、太さぶんずらして留める（waypoints は使わない）。
+        // 作り直すたびに、相手の今の留める点に合わせ直す
+        public string bundleWithPath;
+    }
+
+    /// <summary>
+    /// 棒への巻きつけ 1 つ分の指定（CableConnection.wraps）。棒の軸の 2 点と、棒の半径を渡す。
+    /// </summary>
+    [Serializable]
+    public class CableWrapSpec
+    {
+        // 棒の軸の上の 2 点（ワールド座標）。この間に巻く。順はどちらでもよい（ケーブルが来る側から巻き始める）
+        public Vector3 axisStart;
+        public Vector3 axisEnd;
+        // 棒の半径 (m)
+        public float rodRadius;
+        // 巻き数。0 なら、巻く長さから決める。負なら、逆回りに巻く
+        public float turns;
+        // 巻きの不ぞろい（0〜1）。0 なら、等間隔にぴったり巻く
+        public float jitter = 0.3f;
     }
 }
 #endif

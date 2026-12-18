@@ -100,7 +100,7 @@ The package code (`Packages/works.tokage.cable-generator/Editor`) is split into 
 | `Data` | Saved data (`CableData`, `CableSettings`), enums, presets |
 | `Text` | The mechanism for on-screen text (`L`) |
 
-`CableAutoRouter.cs` and `CablePipeline.cs`, directly under `Editor`, are the entry points for scripts.
+`CableAutoRouter.cs` and `CablePipeline.cs`, directly under `Editor`, are the entry points for scripts. `AI/SKILL.md` in the package is a guide (in Japanese) for asking an AI agent to wire a scene by script. The test `CableAiGuideTests` checks that its lists of fields, presets and connectors match the code and that its examples compile; after editing an example, re-record `Tests/CableAiGuideExamples.cs` with `CABLE_GOLDEN_RECORD=1`.
 
 Text shown in windows and logs is written in Japanese as `L.T("text")`, or `L.F("{0}が {1} cm 動きます", name, length)` when it takes values. Japanese is the only language included today; adding `Editor/Text/<language>.tsv` (a tab-separated table of Japanese, context and translation) makes the tool show that language. A test (`CableTextGuardTests`) catches text that is not wrapped.
 

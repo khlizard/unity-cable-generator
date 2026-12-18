@@ -28,6 +28,8 @@
 
 くわしい説明は [マニュアル](Manual/CableGenerator_Manual.md) にあります。同じ内容の `Manual/CableGenerator_Manual.html` は、ブラウザで開けます。
 
+スクリプトからも作れます（マニュアルの付録 D）。AI のエージェントに配線を頼むときは、`AI/SKILL.md` を読ませます。
+
 ## ライセンス
 
 [MIT License](LICENSE.md)

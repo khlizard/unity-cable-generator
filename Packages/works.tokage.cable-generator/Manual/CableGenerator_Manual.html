@@ -591,6 +591,7 @@ svg .brace { fill: none; stroke: var(--fg); stroke-width: 1.5; }
 <ul>
   <li>中間点に「引き寄せる」が増え、「ガイド｜引き寄せる｜固定」の 3 つから選ぶ：<a href="#中間点">中間点</a></li>
   <li>AC アダプター：本体をコンセントに挿す端子とプリセット、コードの途中の箱の小物：<a href="#ac-アダプターをつなぐ">AC アダプターをつなぐ</a></li>
+  <li>スクリプトから、棒への巻きつけ・留める間隔・テープの色・束ねるを指定できる。AI に配線を頼むためのガイドも付く：<a href="#d-スクリプトから作る">付録 D</a></li>
 </ul>
 <p><strong>1.1.0 で増えたこと</strong></p>
 <p>増えた所の見出しには「1.1.0 で追加」の札が付いています。1.0.0 から更新する人は、<a href="#前の版100から更新するとき">前の版（1.0.0）から更新するとき</a> も見てください。</p>
@@ -2375,6 +2376,10 @@ Debug.Log(result);</code></pre>
 <tr><td><code>color</code></td><td>ケーブルと端子の胴の色。<code>Black</code>、<code>White</code>、<code>Gray</code>、<code>Red</code>、<code>Blue</code>、<code>Yellow</code>、<code>Green</code>。空なら黒（前に作ったケーブルを作り直すときは、その色のまま）。読めない名前は警告を出して無視する</td></tr>
 <tr><td><code>tripleCord</code></td><td><code>true</code> で 3 本並びにする。<code>false</code> のときはプリセットの値のまま</td></tr>
 <tr><td><code>tripleJackPitch</code></td><td>3 本並びの、端子の間隔 (m)。0 ならプリセットの値のまま</td></tr>
+<tr><td><code>wraps</code></td><td>省略可。棒（支柱やスタンドの脚）への巻きつけ。下の「スクリプトで棒に巻きつける」を見る</td></tr>
+<tr><td><code>fastenInterval</code></td><td>0 より大きければ、まっすぐ並んだ留める点のあいだを、この間隔 (m) で留める。面が途切れる所には足さない</td></tr>
+<tr><td><code>fastenTapeColor</code></td><td>テープの色。<code>White</code>、<code>Black</code>、<code>Silver</code>。空ならプリセットのまま</td></tr>
+<tr><td><code>bundleWithPath</code></td><td>省略可。束ねる相手の、保存したケーブルの階層パス。相手の留める点の横に、太さぶんずらして留める（<a href="#何本かを束ねて留める">何本かを束ねて留める</a>）。入れると <code>waypoints</code> は使わない。テープは相手と同じ色と幅になる</td></tr>
 <tr><td><code>useFromDirection</code>・<code>useToDirection</code></td><td>つなぐ先の向きを使うか（既定は true）</td></tr>
 <tr><td><code>diameter</code>・<code>seed</code></td><td>直径 (m) と乱数の種の上書き</td></tr>
 </tbody></table></div>
@@ -2427,8 +2432,48 @@ Debug.Log(result);</code></pre>
 <ul>
   <li>こうして作ったケーブルも、<a href="#機材を動かしたあとに合わせ直す">8 章の「機材を動かしたあとに合わせ直す」</a> で作り直せます。作り直すときは、経路（つなぐ先・中間点・たるみ・長さ）だけを決め直します。太さ・硬さ・端子・色は、作ったときの値のままです（ツールの更新でプリセットの中身が変わっても、変わりません）。</li>
   <li>ウィンドウで開いて上書き保存すると、以後はウィンドウで保存した設定と中間点から作り直すようになります。</li>
-  <li>棒への巻きつけは、スクリプトからは指定できません。ウィンドウで足します。</li>
+  <li><code>bundleWithPath</code> で束ねたケーブルは、作り直すたびに、相手の今の留める点に合わせ直します（ウィンドウで束ねたケーブルは、置いたときの形を覚えていて、相手を動かしても付いていきません）。相手のケーブルを消したり、名前や親を変えたりすると、作り直しは失敗で返ります。</li>
 </ul>
+<h4 id="スクリプトで棒に巻きつける">スクリプトで棒に巻きつける <span class="new">1.2.0 で追加</span></h4>
+<p><code>wraps</code> に、棒の軸の上の 2 点と、棒の半径を入れます。入れる位置は、ウィンドウで足すときと同じで、巻きの中ほどにいちばん近い区間です。2 点はどちらを先に書いても、ケーブルが来る側から巻き始めます。</p>
+<pre class="tree"><code>new TokageWorks.CableConnection {
+    name = "Mic_Stand",
+    fromPath = "Stage/Mixer/Port_Mic1",
+    toPath = "Stage/MicStand/Port_Mic",
+    preset = "xlr",
+    wraps = new[] {
+        new TokageWorks.CableWrapSpec {
+            axisStart = new Vector3(2f, 0.2f, 1f),   // 棒の軸の上の点（ワールド座標）
+            axisEnd = new Vector3(2f, 1.3f, 1f),
+            rodRadius = 0.012f } },                  // 棒の半径 (m)
+}</code></pre>
+<div class="table-wrap"><table>
+<thead><tr><th>項目</th><th>内容</th></tr></thead>
+<tbody>
+<tr><td><code>axisStart</code>・<code>axisEnd</code></td><td>棒の軸の上の 2 点（ワールド座標）。この間に巻く</td></tr>
+<tr><td><code>rodRadius</code></td><td>棒の半径 (m)</td></tr>
+<tr><td><code>turns</code></td><td>巻き数。0 なら、巻く長さから決める。負の数なら、逆回りに巻く</td></tr>
+<tr><td><code>jitter</code></td><td>巻きの不ぞろい（0〜1）。書かなければ 0.3。0 なら、等間隔にぴったり巻く</td></tr>
+</tbody></table></div>
+<h4 id="うまくいったかを確かめる">うまくいったかを確かめる <span class="new">1.2.0 で追加</span></h4>
+<p>うまくいったかは、返ってきた文の中の言葉ではなく、<code>…Report</code> の付いた関数が返す型で見分けます。</p>
+<pre class="tree"><code>var report = TokageWorks.CableAutoRouter.ConnectAllReport(list, "Assets/CableGenerator/Cables", parent, true);
+foreach (var r in report.results) {
+    if (r.Failed) Debug.LogError(r.line);                             // できなかった。何も作っていない
+    else if (!string.IsNullOrEmpty(r.message)) Debug.LogWarning(r.line); // 作ったが、知らせがある
+}</code></pre>
+<div class="table-wrap"><table>
+<thead><tr><th>見る所</th><th>内容</th></tr></thead>
+<tbody>
+<tr><td><code>report.Ok</code></td><td>やめておらず、失敗も無い</td></tr>
+<tr><td><code>report.results</code></td><td>ケーブル 1 本ごとの結果（渡した順）</td></tr>
+<tr><td><code>result.kind</code></td><td><code>Made</code>（作った）、<code>Rebuilt</code>（作り直した）、<code>Nudged</code>（端だけ寄せた）、<code>Rewritten</code>（パスを書き換えた）、<code>Unchanged</code>、<code>Skipped</code>、<code>Failed</code>、<code>Held</code>（確認が要るので止めた）</td></tr>
+<tr><td><code>result.cable</code></td><td>作ったケーブル。失敗したときは null</td></tr>
+<tr><td><code>result.line</code>・<code>result.message</code></td><td>1 行の文と、理由や警告（無ければ null）</td></tr>
+</tbody></table></div>
+<p>失敗で返るのは、つなぐ先・プリセット・束ねる相手が見つからないとき、棒の軸の 2 点が同じ所のときなどです。読めない色や端子の名前は、警告を出して、その項目だけ使いません。</p>
+<h4 id="ai-に配線を頼む">AI に配線を頼む <span class="new">1.2.0 で追加</span></h4>
+<p>パッケージの <code>AI/SKILL.md</code> は、AI のエージェント（Claude Code など）に読ませるためのガイドです。ここに書いた項目、プリセットと端子の名前、Unity でスクリプトを動かす方法、よくある失敗をまとめてあります。フォルダごと写すと、スキルとして使えます。</p>
 <h3 id="e-フォルダと保存先">E. フォルダと保存先</h3>
 <div class="table-wrap"><table>
 <thead><tr><th>フォルダ（パッケージ）</th><th>中身</th></tr></thead>

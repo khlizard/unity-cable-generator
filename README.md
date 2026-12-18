@@ -77,7 +77,7 @@ VRC Light Volumes や Mochie のシェーダーが入っていれば、それら
 | `Data` | 保存するデータ（`CableData`、`CableSettings`）、列挙型、プリセット |
 | `Text` | 画面に出す文の仕組み（`L`） |
 
-`Editor` の直下の `CableAutoRouter.cs` と `CablePipeline.cs` は、スクリプトから呼ぶ窓口です。
+`Editor` の直下の `CableAutoRouter.cs` と `CablePipeline.cs` は、スクリプトから呼ぶ窓口です。パッケージの `AI/SKILL.md` は、AI のエージェントにスクリプトで配線を頼むためのガイドです（項目・プリセット・端子の一覧が実装と合っていることと、例のコードがコンパイルできることを、テスト `CableAiGuideTests` が見ます。例を直したら、`CABLE_GOLDEN_RECORD=1` で `Tests/CableAiGuideExamples.cs` を写し直します）。
 
 画面とログに出す文は、日本語のまま `L.T("文")`、値を入れる文は `L.F("{0}が {1} cm 動きます", 名前, 長さ)` と書きます。いま入っている言語は日本語だけですが、`Editor/Text/<言語>.tsv`（日本語・文脈・訳をタブで区切った表）を足すと、その言語で出ます。包み忘れはテスト（`CableTextGuardTests`）が見つけます。
 

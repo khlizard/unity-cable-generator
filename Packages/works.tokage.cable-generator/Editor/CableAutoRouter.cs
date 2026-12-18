@@ -608,6 +608,20 @@ namespace TokageWorks
                     if (c.tripleCord) s.tripleCord = true;
                     if (c.tripleJackPitch > 0f) s.tripleJackPitch = c.tripleJackPitch;
                 }
+                // 束ねる相手は、先に探す（見つからなければ、何も作らずに失敗で返す）
+                GameObject partner = null;
+                CableData partnerAsset = null;
+                if (!string.IsNullOrEmpty(c.bundleWithPath))
+                {
+                    Transform found = CableTerminalService.FindByPath(c.bundleWithPath);
+                    partner = found != null ? found.gameObject : null;
+                    if (partner == null || !CableAssetBaker.TryFindAsset(partner, out partnerAsset) || partnerAsset == existing)
+                    {
+                        message = L.F("束ねる相手のケーブルが見つかりません（保存したケーブルの階層パスを入れます）: {0}", c.bundleWithPath);
+                        return null;
+                    }
+                    if (c.waypoints != null && c.waypoints.Length > 0) warnings.Add(L.T("bundleWithPath を入れたので、waypoints は使いません。"));
+                }
                 s.Validate();
 
                 // ---- 制御点 ----
@@ -628,7 +642,7 @@ namespace TokageWorks
                     direction = to.forward,
                 };
                 data.controlPoints.Add(start);
-                if (c.waypoints != null)
+                if (c.waypoints != null && partner == null)
                 {
                     for (int i = 0; i < c.waypoints.Length; i++)
                     {
@@ -650,6 +664,66 @@ namespace TokageWorks
                     }
                 }
                 data.controlPoints.Add(end);
+
+                CableFasten.SurfaceProbe probe = (Vector3 probeFrom, Vector3 direction, float distance, out Vector3 point, out Vector3 hitNormal) =>
+                    CableSceneQueries.ProbeSurface(s, probeFrom, direction, distance, out point, out hitNormal);
+                if (partner != null)
+                {
+                    Physics.SyncTransforms();
+                    // 並べる場所がふさがっているかは、シーンの保存したケーブルすべての留める点で調べる（作り直すケーブル自身は除く）
+                    var occupied = new List<CableBundle.Occupied>();
+                    foreach (MeshFilter filter in Object.FindObjectsOfType<MeshFilter>())
+                    {
+                        GameObject go = filter.gameObject;
+                        CableData other;
+                        if ((go.hideFlags & HideFlags.HideInHierarchy) != 0) continue;
+                        if (!CableAssetBaker.TryFindAsset(go, out other) || other == existing) continue;
+                        CableBundle.CollectOccupied(other.controlPoints, go.transform.localToWorldMatrix, other.settings, occupied);
+                    }
+                    List<CableControlPoint> pins;
+                    string error;
+                    if (!CableBundle.TryBuild(partnerAsset.controlPoints, partner.transform.localToWorldMatrix, partnerAsset.settings,
+                            CableFollow.HalfWidth(s), s.Radius, start.position, end.position, occupied, probe, out pins, out error))
+                    {
+                        message = error;
+                        return null;
+                    }
+                    data.controlPoints.InsertRange(1, pins);
+                    if (existing == null)
+                    {
+                        // 束をまたぐテープは、相手と同じ色と幅にする（違うと、相手のテープが下からはみ出して 2 枚に見える）
+                        s.fastenTapeColor = partnerAsset.settings.fastenTapeColor;
+                        s.fastenTapeWidth = partnerAsset.settings.fastenTapeWidth;
+                    }
+                }
+                if (c.wraps != null)
+                {
+                    for (int i = 0; i < c.wraps.Length; i++)
+                    {
+                        CableWrapSpec w = c.wraps[i];
+                        if (w == null) continue;
+                        if ((w.axisEnd - w.axisStart).sqrMagnitude < 1e-6f)
+                        {
+                            message = L.F("wraps[{0}] の棒の軸が短すぎます（axisStart と axisEnd に、棒の軸の上の離れた 2 点を入れます）。", i);
+                            return null;
+                        }
+                        int at = CableSceneEdits.InsertWrap(data, w.axisStart, w.axisEnd, Mathf.Max(w.rodRadius, 0f));
+                        CableControlPoint wrap = data.controlPoints[at];
+                        if (Mathf.Abs(w.turns) > 1e-3f) wrap.wrapTurns = Mathf.Clamp(w.turns, -30f, 30f);
+                        wrap.wrapJitter = Mathf.Clamp01(w.jitter);
+                    }
+                }
+                if (c.fastenInterval > 0f)
+                {
+                    Physics.SyncTransforms();
+                    CableFasten.Respace(data.controlPoints, s, c.fastenInterval, probe);
+                }
+                if (existing == null && !string.IsNullOrEmpty(c.fastenTapeColor))
+                {
+                    CableFastenerColor tape;
+                    if (Enum.TryParse(c.fastenTapeColor, true, out tape) && Enum.IsDefined(typeof(CableFastenerColor), tape)) s.fastenTapeColor = tape;
+                    else warnings.Add(L.F("fastenTapeColor を読めません: {0}", c.fastenTapeColor));
+                }
 
                 // 端子の roll。CableMeshBuilder.AddConnector は軸を「切った位置 → 端点」とするので、
                 // 始点・終点とも軸 = 端点へ入っていく向き = -direction。
