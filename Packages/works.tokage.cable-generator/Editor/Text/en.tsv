@@ -125,18 +125,18 @@ ON: ここで棒に巻きつける。position が巻き始め側、wrapEnd が�
 電源		Power
 接地 2P → IEC C13		Grounded 2-pin → IEC C13
 電源ケーブル（太・硬い）		Power cable (thick, stiff)
-マイク・音響ケーブル (XLR)		Mic / audio cable (XLR)
+マイク・音響ケーブル (XLR)		Mic and audio cable (XLR)
 音響		Audio
 XLR メス → フォーン		XLR female → phone
 細いケーブル (USB・RCA)		Thin cable (USB, RCA)
-映像・PC		Video & PC
+映像・PC		Video and PC
 RCA ケーブル（両端に端子）		RCA cable (connectors on both ends)
 USB ケーブル（Type-A → Type-B）		USB cable (Type-A → Type-B)
 XLR ケーブル（メス → オス）		XLR cable (female → male)
 フォーンケーブル（両端 6.3mm）		Phone cable (6.3mm both ends)
 機材の電源ケーブル（平行 2P → IEC C13）		Equipment power cable (2-pin Type A → IEC C13)
 両端に端子		Connectors on both ends
-延長コード・リール（接地 2P プラグ）		Extension cord / reel (grounded 2-pin plug)
+延長コード・リール（接地 2P プラグ）		Extension cord or reel (grounded 2-pin plug)
 片側だけ端子		Connector on one end only
 幹線（C 型 30A、太い）		Mains feeder (C-type 30A, thick)
 太い多芯ケーブル		Thick multicore cable
@@ -806,7 +806,7 @@ Scene でこのケーブルを選ぶ		Select this cable in the Scene
 ：{0}		: {0}
 ：端子なし（{0} は{1}に付きます）		: no connector ({0} goes on the {1})
 クリックで{0}を置く{1}（Esc で終了）		Click to place the {0}{1} (Esc to finish)
-クリックで中間点を追加（Esc で終了）		Click to add a waypoint (Esc to finish)
+クリックで中間点を追加（Esc で終了）　置いた点は、ウィンドウで寄せ方（ガイド・引き寄せる・固定）を選べます		Click to add a waypoint (Esc to finish)  For each point, choose Guide, Pull or Pin in the window
 クリックした所を{0}で留める。始まり・角・終わりを順にクリック{1}（前の点から、まっすぐか直角にそろう。斜めに置くときは Shift を押しながら。Esc で終了）		Click to fasten that spot with {0}. Click the start, corners and end in order{1} (each point lines up straight or at a right angle from the previous one. Hold Shift to place diagonally. Esc to finish)
 。間は {0:0.#} cm ごとに自動で留める		. In between, it is fastened automatically every {0:0.#} cm
 点をクリックしてつまみ、矢印で動かす（Esc で終了）		Click a point to grab it, then move it with the arrows (Esc to finish)

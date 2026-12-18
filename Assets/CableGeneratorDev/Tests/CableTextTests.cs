@@ -194,6 +194,22 @@ namespace TokageWorks
         }
 
         [Test]
+        public void EnglishPresetNames_DoNotSplitTheMenu()
+        {
+            // メニューでは「/」が下の階層、「&」が下線の印になる（「Mic / audio cable」が「Mic ▶」に分かれた）
+            L.SetOverride("en");
+            foreach (var type in CablePresets.TYPES)
+            {
+                foreach (string shown in new[] { L.T(type.name), L.T(type.category) })
+                {
+                    if (string.IsNullOrEmpty(shown)) continue;
+                    StringAssert.DoesNotContain("/", shown, type.id);
+                    StringAssert.DoesNotContain("&", shown, type.id);
+                }
+            }
+        }
+
+        [Test]
         public void EditorLanguageNames()
         {
             Assert.AreEqual("ja", L.NameOf(SystemLanguage.Japanese));

@@ -573,7 +573,7 @@ namespace TokageWorks
             {
                 case Mode.PlaceStart: text = PlaceHint(L.T("始点"), data.settings, true); break;
                 case Mode.PlaceEnd: text = PlaceHint(L.T("終点"), data.settings, false); break;
-                case Mode.AddPoint: text = L.T("クリックで中間点を追加（Esc で終了）"); break;
+                case Mode.AddPoint: text = L.T("クリックで中間点を追加（Esc で終了）　置いた点は、ウィンドウで寄せ方（ガイド・引き寄せる・固定）を選べます"); break;
                 case Mode.AddFastened:
                     text = L.F("クリックした所を{0}で留める。始まり・角・終わりを順にクリック{1}（前の点から、まっすぐか直角にそろう。斜めに置くときは Shift を押しながら。Esc で終了）", (fastenType == CableFastenerType.Clip ? L.T("クリップ") : L.T("テープ")), (fastenInterval > 0f ? L.F("。間は {0:0.#} cm ごとに自動で留める", fastenInterval * 100f) : ""));
                     break;
