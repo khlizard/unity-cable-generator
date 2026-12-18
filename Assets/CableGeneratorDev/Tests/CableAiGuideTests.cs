@@ -115,6 +115,43 @@ namespace TokageWorks
             foreach (string tag in tags) Assert.IsTrue(written.Contains(tag), "合う端子の名前: " + tag);
         }
 
+        private static string StripComments(string code)
+        {
+            return Regex.Replace(Regex.Replace(code, "//[^\n]*", string.Empty), "[ \t]+\n", "\n");
+        }
+
+        /// <summary>英語版（SKILL.en.md）は、例のコードが日本語版と同じ（注釈だけが違う）で、同じ名前を全部挙げている</summary>
+        [Test]
+        public void EnglishGuide_HasTheSameCodeAndNames()
+        {
+            string ja = Guide();
+            string path = GUIDE.Replace("SKILL.md", "SKILL.en.md");
+            Assert.IsTrue(File.Exists(path), path);
+            string en = File.ReadAllText(path, Encoding.UTF8).Replace("\r\n", "\n");
+            List<string> jaBlocks = CodeBlocks(ja);
+            List<string> enBlocks = CodeBlocks(en);
+            Assert.AreEqual(jaBlocks.Count, enBlocks.Count);
+            for (int i = 0; i < jaBlocks.Count; i++)
+            {
+                Assert.AreEqual(StripComments(jaBlocks[i] + "\n"), StripComments(enBlocks[i] + "\n"), "例 " + (i + 1));
+                Assert.IsFalse(CableTextCatalog.HasJapanese(enBlocks[i]), "英語版の例に日本語が残っている: 例 " + (i + 1));
+            }
+            HashSet<string> written = Ticked(en);
+            foreach (CablePresets.Preset p in CablePresets.ALL) Assert.IsTrue(written.Contains(p.id), "プリセット: " + p.id);
+            foreach (CableConnectorType type in Enum.GetValues(typeof(CableConnectorType)))
+            {
+                if (type == CableConnectorType.Custom) continue;
+                Assert.IsTrue(written.Contains(type.ToString()), "端子: " + type);
+                string tag = CablePort.TagIdOf(type);
+                if (tag != null) Assert.IsTrue(written.Contains(tag), "合う端子の名前: " + tag);
+            }
+            foreach (System.Reflection.FieldInfo field in typeof(CableWrapSpec).GetFields()) Assert.IsTrue(written.Contains(field.Name), field.Name);
+            foreach (string name in Ticked(Section(ja, "## CableConnection の項目")))
+            {
+                if (typeof(CableConnection).GetField(name) != null) Assert.IsTrue(written.Contains(name), "項目: " + name);
+            }
+        }
+
         [Test]
         public void Fields_InTheTable_Exist()
         {

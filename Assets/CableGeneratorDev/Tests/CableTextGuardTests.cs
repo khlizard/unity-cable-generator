@@ -19,6 +19,11 @@ namespace TokageWorks
             "UI/CableCustomizeWindow.cs|／",
             // 差し込み口の名前を比べる前に取り除く、全角の空白
             "Services/CablePort.cs|　",
+            // 言語の欄に出す、言語の名前。その言語の人が読めるよう、どの言語でも同じ文字で出す
+            "Services/CableEditSession.Screen.cs|Auto / 自動",
+            "Services/CableEditSession.Screen.cs|日本語",
+            "Services/CableEditSession.Screen.cs|简体中文",
+            "Services/CableEditSession.Screen.cs|繁體中文",
         };
 
         [Test]
@@ -99,6 +104,47 @@ namespace TokageWorks
                 "Bare:穴の中の裸の文",
             }, got, string.Join("\n", got));
             Assert.AreEqual(8, entries.First(e => e.text == "裸の文").line);
+        }
+
+        /// <summary>
+        /// 訳の表（Editor/Text/&lt;言語&gt;.tsv）に、コードの文が全部あり、訳が入っていて、{0} などの入れる所が同じであること。
+        /// CABLE_GOLDEN_RECORD=1 のときは、比べる代わりに表を作り直す（今ある訳は残り、新しい文が訳の空の行で足される）
+        /// </summary>
+        [Test]
+        public void TranslationTables_CoverEveryText()
+        {
+            var keys = new HashSet<string>(CableTextCatalog.Collect().Where(e => e.place != CableTextCatalog.Place.Bare).Select(e => e.text));
+            string folder = Path.Combine(CableTextCatalog.EditorFolder(), "Text");
+            foreach (string file in Directory.GetFiles(folder, "*.tsv"))
+            {
+                string name = Path.GetFileName(file);
+                if (CableGolden.Recording)
+                {
+                    File.WriteAllText(file, CableTextCatalog.BuildTable(File.ReadAllText(file)), new System.Text.UTF8Encoding(false));
+                    continue;
+                }
+                Dictionary<string, string> rows = CableTextCatalog.ReadTable(File.ReadAllText(file));
+                var problems = new List<string>();
+                foreach (string key in keys)
+                {
+                    string translated;
+                    if (!rows.TryGetValue(key, out translated) || translated.Length == 0)
+                    {
+                        problems.Add("訳が無い: " + key);
+                        continue;
+                    }
+                    if (Holes(key) != Holes(translated)) problems.Add("入れる所（{0} など）が違う: " + key + " → " + translated);
+                }
+                Assert.IsEmpty(problems, name + "（" + problems.Count + " 件。CABLE_GOLDEN_RECORD=1 で、足りない行を足せる）:\n" + string.Join("\n", problems.Take(30).ToArray()));
+            }
+        }
+
+        // 文の中の {0}、{1:0.00} などを、並べ替えて 1 つにつないだもの（訳で順が変わってもよい。同じ番号を 2 回使ってもよい）
+        private static string Holes(string text)
+        {
+            var holes = new SortedSet<string>(System.StringComparer.Ordinal);
+            foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(text, @"\{(\d+)(:[^}]*)?\}")) holes.Add(m.Value);
+            return string.Join(",", holes.ToArray());
         }
 
         [Test]

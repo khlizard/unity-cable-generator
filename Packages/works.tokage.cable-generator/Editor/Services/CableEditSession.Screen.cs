@@ -210,6 +210,23 @@ namespace TokageWorks
             return directionUsed || !CableConnectorBuilder.LExitFollowsPort(working.settings.ResolvedConnector(isStart));
         }
 
+        /// <summary>
+        /// 言語の欄に出す名前。その言語の人が読めるよう、いまの言語に関係なく、その言語の文字で出す（訳さない）
+        /// </summary>
+        internal static string LanguageName(string language)
+        {
+            switch (language)
+            {
+                case L.AUTO: return "Auto / 自動";
+                case L.JAPANESE: return "日本語";
+                case "en": return "English";
+                case "zh-CN": return "简体中文";
+                case "zh-TW": return "繁體中文";
+                case "ko": return "한국어";
+                default: return language;
+            }
+        }
+
         /// <summary>床に寝かせた（向きを決めていない）L字の端の説明</summary>
         internal string LyingLNote(bool isStart)
         {

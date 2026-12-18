@@ -1,0 +1,835 @@
+# Procedural Cable Generator: English
+# 1 行が「日本語（タブ）文脈（タブ）訳」。# で始まる行は注釈。改行・タブ・\ は \n・\t・\\ と書く。
+# 行の並びは、テストを CABLE_GOLDEN_RECORD=1 で回すと作り直される（訳は残る。新しい文は、訳の空の行で足される）。
+# --- CableAutoRouter.cs
+Bake できませんでした（フォルダを作れないか、形状がありません）。		Could not Bake (the folder could not be created, or there is no shape). 
+list が null です。		list is null. 
+{0}: 指定が null です。		{0}: the entry is null. 
+{0}: 例外 {1}: {2}		{0}: exception {1}: {2}
+{0}: 失敗 → {1}		{0}: failed → {1}
+{0}: 全長 {1:0.00} m, 頂点 {2}{3}		{0}: length {1:0.00} m, vertices {2}{3}
+{0}：{1}		{0}: {1}
+{0}：つなぐ先は動いていません		{0}: the ports have not moved
+始点		Start
+終点		End
+形は残して、端だけ寄せます		Keeps the shape and only moves the ends
+形を作り直します。手で直した形と固定は消えます		Rebuilds the shape. Hand-edited shapes and pins will be lost
+形を作り直します		Rebuilds the shape
+{0}：{1}（{2}）		{0}: {1} ({2})
+、		, 
+{0}が {1:0} cm 動きます		{0} moves {1:0} cm
+{0}が {1:0.#} mm 動きます		{0} moves {1:0.#} mm
+{0}の向きが {1:0} 度変わります		{0} direction changes by {1:0} degrees
+指定が null です。		The entry is null.
+始点のつなぐ先が見つかりません: {0}		Start port not found: {0}
+終点のつなぐ先が見つかりません: {0}		End port not found: {0}
+プリセットが見つかりません: {0}		Preset not found: {0}
+startConnector を読めません: {0}		Cannot read startConnector: {0}
+endConnector を読めません: {0}		Cannot read endConnector: {0}
+startCustomConnector が見つかりません: {0}		startCustomConnector not found: {0}
+endCustomConnector が見つかりません: {0}		endCustomConnector not found: {0}
+connectorColor を読めません: {0}		Cannot read connectorColor: {0}
+color を読めません: {0}		Cannot read color: {0}
+束ねる相手のケーブルが見つかりません（保存したケーブルの階層パスを入れます）: {0}		Cable to bundle with not found (enter the Hierarchy path of the saved cable): {0}
+bundleWithPath を入れたので、waypoints は使いません。		bundleWithPath is set, so waypoints is not used. 
+waypointFastener[{0}] の「{1}」は使えません（Tape か Clip）。留めない中間点にしました。		"{1}" in waypointFastener[{0}] cannot be used (Tape or Clip). The waypoint was left unfastened. 
+wraps[{0}] の棒の軸が短すぎます（axisStart と axisEnd に、棒の軸の上の離れた 2 点を入れます）。		The pole axis of wraps[{0}] is too short (set axisStart and axisEnd to two separate points on the pole's axis). 
+fastenTapeColor を読めません: {0}		Cannot read fastenTapeColor: {0}
+length {0:0.00} m が経路 {1:0.00} m より短いので引き上げました。		length {0:0.00} m is shorter than the route {1:0.00} m, so it was raised. 
+length {0:0.00} m は向き指定に足りないので {1:0.00} m に引き上げました。		length {0:0.00} m is too short for the specified directions, so it was raised to {1:0.00} m. 
+生成できません: {0}		Cannot generate: {0}
+制御点がありません。		There are no control points.
+つなぐ先の向きに出すため、全長を {0:0.00} m から {1:0.00} m に延ばしました。		Length extended from {0:0.00} m to {1:0.00} m so the cable leaves in the port's direction. 
+# --- Core/CableBundle.cs
+このケーブルには留める点がありません。テープやクリップで留めて保存したケーブルをクリックしてください		This cable has no fastening points. Click a cable that was saved fastened with tape or clips
+相手の「区間 {0}」（詳細では「留め {1}」）の横に、並べる場所がありません（面の幅が足りないか、面の端に近すぎます）。相手のその点を面の内側へ動かして保存し直すか、束ねずに 1 本ずつ留めてください		There is no room to line up beside the other cable's "Section {0}" ("Fastening {1}" in Detailed): the surface is too narrow, or the point is too close to its edge. Move that point of the other cable inward on the surface and save it again, or fasten the cables one by one without bundling
+横に並べる場所がありません（留めた面の幅が足りません）。束ねずに、1 本ずつ留めてください		There is no room to line up side by side (the fastened surface is too narrow). Fasten the cables one by one without bundling
+# --- Core/CableConnectorBuilder.cs
+登録した端子（未設定）		Registered connector (not set)
+なし		None
+（コンセントに挿す側）		 (outlet side)
+# --- Core/CableFloatCheck.cs
+留めた点の間で、ケーブルが面から {0:0} cm 浮いています（Scene ビューの橙の印の所）。間の面にも留めると沿います。		Between fastening points, the cable floats {0:0} cm off the surface (at the orange marks in the Scene view). Fasten it to the surface in between and it will follow the surface. 
+# --- Core/CableFollow.cs
+沿わせるケーブルが短すぎます。		The cable to run alongside is too short. 
+沿わせられる所がありません。始点と終点を、沿わせるケーブルの離れた 2 か所の近くに置いてください。		There is nowhere to run alongside. Place the start and end near two separate spots on the cable to run alongside. 
+沿わせられる所がありません。曲がりがきつすぎます。		There is nowhere to run alongside. The bends are too tight. 
+# --- Core/CablePenetrationCheck.cs
+{0} の {1}		{1} of {0}
+「{0}」		"{0}"
+「{0}」など		"{0}" and others
+ケーブルが{0}を突き抜けています（{1} か所。Scene ビューの赤い印の所で、物の名前も出ています）。		The cable passes through {0} ({1} places, at the red marks in the Scene view, which also show the object names). 
+{0}まず「重力でなじませる」を押してください。抜けないときは、赤い印の外側に中間点を足します。		{0} First press "Settle with gravity". If it still passes through, add a waypoint outside the red mark. 
+{0}赤い印の外側（突き抜けている物の外。手前や上）に中間点を足すと、よけて通ります。		{0} Add a waypoint outside the red mark (outside the object it passes through, in front of or above it) and the cable will go around. 
+# --- Core/CableShapeInitializer.cs
+始点と終点を指定してください。		Specify the start and end. 
+ケーブルが短すぎます。固定点を結ぶには {0:0.00} m 以上が必要です（今は {1:0.00} m）。		The cable is too short. Connecting the pinned points needs at least {0:0.00} m (now {1:0.00} m). 
+初期形状 ({0:0.00} m) は全長 ({1:0.00} m) より長めです。「重力でなじませる」を押すと全長に合います。		The initial shape ({0:0.00} m) is longer than the length ({1:0.00} m). Press "Settle with gravity" to fit it to the length. 
+初期形状 ({0:0.00} m) が全長 ({1:0.00} m) より短めです。「重力でなじませる」を押すと伸びます。足りないままなら「たるみ」を減らすか、詳細の「3 置き方」で「広がる範囲」を広げてください。		The initial shape ({0:0.00} m) is shorter than the length ({1:0.00} m). Press "Settle with gravity" to stretch it out. If it still falls short, reduce "Slack", or widen "Spread range" under "3 Lay style" in Detailed. 
+余長がほとんどありません。ケーブルはほぼ張った状態になります。		There is almost no excess length. The cable will be nearly taut. 
+余長が足りないので、端点の向き指定を使っていません（端子は根元のケーブルの向きに付きます）。全長をあと {0:0.00} m 以上長くしてください。		There is not enough excess length, so the end point directions are not used (connectors follow the direction of the cable at their base). Make the length at least {0:0.00} m longer. 
+# --- Data/CableConnectorDefinition.cs
+一覧や案内に出す名前。空ならアセットの名前		Name shown in lists and hints. If empty, the asset name
+端子のメッシュ		Connector mesh
+メッシュのサブメッシュごとのマテリアル。空の所は、同梱の端子のマテリアルになる		Material for each submesh of the mesh. Empty slots use the bundled connector material
+メッシュの大きさの倍率。モデルの単位が合わないときに直す（cm で作ったモデルなら 0.01）		Scale of the mesh. Fix it here when the model's units do not match (0.01 for a model made in cm)
+メッシュの中で、機材へ向かう向き（ケーブルが入る側から、挿す先へ）		Direction toward the equipment, in the mesh (from the side the cable enters, toward where it plugs in)
+メッシュの中で、端子の上になる向き。「機材へ向かう向き」と別の軸にする		Direction that is the top of the connector, in the mesh. Use a different axis from "Direction toward equipment"
+ケーブルの中心が端子に入る点（メッシュの座標。倍率を掛ける前）		Point where the cable's center enters the connector (mesh coordinates, before scaling)
+ケーブルが入る点から、機材の面に当たる面までの長さ (mm)。これより先は機材の中へ入る		Length from the point where the cable enters to the face that touches the equipment's surface (mm). Anything beyond this goes inside the equipment
+入口に通せるケーブルの太さ (mm)。これより太いケーブルでは、端子を自動で大きくする。0 なら大きくしない		Cable thickness that fits the entry (mm). For thicker cables, the connector is enlarged automatically. 0 to never enlarge
+# --- Data/CableConnectorType.cs
+XLR オス		XLR male
+XLR メス		XLR female
+フォーン 6.3mm		Phone 6.3mm
+電源プラグ 平行 2P		Power plug, 2-pin (Type A)
+電源プラグ 接地 2P		Power plug, grounded 2-pin
+IEC C13（機材の電源入口）		IEC C13 (equipment power inlet)
+C 型 30A（分電盤）		C-type 30A (distribution board)
+ミニプラグ 3.5mm		Mini plug 3.5mm
+スピコン		speakON
+DMX (XLR 5 ピン) オス		DMX (5-pin XLR) male
+DMX (XLR 5 ピン) メス		DMX (5-pin XLR) female
+IEC C14（機材から出る側）		IEC C14 (equipment output side)
+DC プラグ（AC アダプター）		DC plug (AC adapter)
+VGA（D-sub 15 ピン）		VGA (D-sub 15-pin)
+D-sub 25 ピン（パラレル）		D-sub 25-pin (parallel)
+セントロニクス 36 ピン（プリンター）		Centronics 36-pin (printer)
+DC プラグ（L字）		DC plug (right-angle)
+ミニプラグ 3.5mm（L字）		Mini plug 3.5mm (right-angle)
+AC アダプター（コンセントに挿す本体）		AC adapter (body that plugs into the outlet)
+登録した端子		Registered connector
+赤		Red
+白		White
+黄		Yellow
+黒		Black
+グレー		Gray
+青		Blue
+緑		Green
+# --- Data/CableControlPoint.cs
+テープ		Tape
+クリップ		Clip
+銀		Silver
+ON: ケーブルが必ずここを通る（固定）。OFF: 経路を寄せるだけ（ガイド）		ON: the cable always passes through here (Pin). OFF: only pulls the route closer (Guide)
+端点だけ有効。ケーブルが出ていく向きを決める（プラグの根元がまっすぐになる）		End points only. Sets the direction the cable leaves in (the base of the plug stays straight)
+端点からケーブルが伸びていく向き		Direction the cable extends from the end point
+ON: ここで棒に巻きつける。position が巻き始め側、wrapEnd が巻き終わり側の、棒の軸の上の点		ON: wrap around a pole here. position is the point on the pole's axis where the wrap starts, wrapEnd the point where it ends
+棒の半径 (m)		Pole radius (m)
+巻き数。負なら逆回り		Turns. Negative values wrap the other way
+巻きの間隔と、棒からの浮きのばらつき（0〜1）		Variation in the turn spacing and in the gap from the pole (0-1)
+なし以外なら、ここでケーブルを面に留める。留めた所は、なじませても動かない		If not None, the cable is fastened to the surface here. Fastened points do not move when settling
+0: 経路を寄せるだけ（ガイド） / 0 より大きい: なじませるあいだも、この点へ引き寄せる（1 がいちばん強い）。「固定」が ON なら使わない		0: only pulls the route closer (Guide) / above 0: keeps pulling toward this point while settling (1 is strongest). Not used when "Pin" is ON
+# --- Data/CablePresets.cs
+{0}　— {1}		{0} — {1}
+電源ケーブル（標準）		Power cable (standard)
+電源		Power
+接地 2P → IEC C13		Grounded 2-pin → IEC C13
+電源ケーブル（太・硬い）		Power cable (thick, stiff)
+マイク・音響ケーブル (XLR)		Mic / audio cable (XLR)
+音響		Audio
+XLR メス → フォーン		XLR female → phone
+細いケーブル (USB・RCA)		Thin cable (USB, RCA)
+映像・PC		Video & PC
+RCA ケーブル（両端に端子）		RCA cable (connectors on both ends)
+USB ケーブル（Type-A → Type-B）		USB cable (Type-A → Type-B)
+XLR ケーブル（メス → オス）		XLR cable (female → male)
+フォーンケーブル（両端 6.3mm）		Phone cable (6.3mm both ends)
+機材の電源ケーブル（平行 2P → IEC C13）		Equipment power cable (2-pin Type A → IEC C13)
+両端に端子		Connectors on both ends
+延長コード・リール（接地 2P プラグ）		Extension cord / reel (grounded 2-pin plug)
+片側だけ端子		Connector on one end only
+幹線（C 型 30A、太い）		Mains feeder (C-type 30A, thick)
+太い多芯ケーブル		Thick multicore cable
+両端 スピコン		speakON on both ends
+HDMI ケーブル（両端に端子）		HDMI cable (connectors on both ends)
+USB Type-C ケーブル（両端に端子）		USB Type-C cable (connectors on both ends)
+LAN ケーブル（両端 RJ45）		LAN cable (RJ45 both ends)
+ミニプラグ ケーブル（両端 3.5mm）		Mini plug cable (3.5mm both ends)
+スピーカーケーブル（両端 スピコン）		Speaker cable (speakON both ends)
+DMX ケーブル（5 ピン メス → オス）		DMX cable (5-pin female → male)
+その他		Other
+BNC ケーブル（同軸、両端に端子）		BNC cable (coaxial, connectors on both ends)
+電源の延長ケーブル（IEC C14 → C13）		Power extension cable (IEC C14 → C13)
+AC アダプターのコード（DC プラグ）		AC adapter cord (DC plug)
+VGA ケーブル（両端 D-sub 15 ピン）		VGA cable (D-sub 15-pin both ends)
+DVI ケーブル（両端 DVI-D）		DVI cable (DVI-D both ends)
+プリンターのケーブル（D-sub 25 → セントロニクス 36）		Printer cable (D-sub 25 → Centronics 36)
+ヘッドホンのカールコード（ミニプラグ）		Headphone coiled cord (mini plug)
+ギターのカールシールド（フォーン）		Guitar coiled cord (phone)
+AC アダプターのコード（DC プラグ L字）		AC adapter cord (right-angle DC plug)
+AV ケーブル（3 色の RCA）		AV cable (3-color RCA)
+置き方: きれいめ（ゆるい蛇行）		Lay style: Neat (gentle meander)
+きれいめ		Neat
+ゆるく蛇行		Gentle meander
+置き方: 無造作		Lay style: Casual
+無造作		Casual
+ばらけたループ		Scattered loops
+置き方: 余りを束ねて置いた		Lay style: excess bundled up
+輪にして置く		Coil
+たるみを 1 か所に		Slack in one place
+AC アダプター（本体をコンセントに挿す）		AC adapter (body plugs into the outlet)
+本体 → DC プラグ		Body → DC plug
+カスタム		Custom
+置き方: 余りを巻いて置いた		Lay style: excess coiled up
+# --- Data/CableSettings.cs
+ケーブルの全長 (m)		Cable length (m)
+ケーブルの直径 (m)		Cable diameter (m)
+物理シミュレーションの粒子間隔 (m)。小さいほど細かく曲がるが重くなる		Particle spacing of the physics simulation (m). Smaller values bend more finely but run slower
+形を決める乱数の種。同じ値なら同じ形になる		Random seed that decides the shape. The same value gives the same shape
+蛇行の強さの上限。小さいと余った長さがループへ回り、大きいとうねりで使う		Upper limit of the meander strength. Low values send the extra length into loops; high values use it up in waves
+蛇行の細かさ (m)。うねり 1 つぶんのおおよその長さ		Fineness of the meander (m). Roughly the length of one wave
+余った長さのうち、ループにまわす割合の目安（余った長さに合わせて本数は増減する）		Rough share of the extra length that goes into loops (the number of loops varies with the extra length)
+ループの半径 (m)		Loop radius (m)
+巻き癖の強さ。大きいほど、初期形状が同じ向きに丸まり続ける		Strength of the curl memory. Higher values keep the initial shape curling in the same direction
+ケーブルが広がる範囲の目安 (m)。基準の経路からこの距離までに収まる形を選ぶ		Rough range the cable spreads over (m). A shape that stays within this distance of the base route is chosen
+ON にすると、ループを 1 か所に同じ向きで巻いて置く（余った長さを巻いて置いた形）。OFF では、ループを全体にばらして置く		ON: the loops are coiled in one place in the same direction (extra length coiled up and set down). OFF: the loops are scattered along the whole cable
+曲げ剛性。大きいほど硬く、ゆるいカーブになる		Bending stiffness. Higher values are stiffer and give gentler curves
+なじませたあとに、初期形状の曲がり（蛇行・ループ・巻き癖）を残す強さ。0 にすると重力でほどける		How strongly the bends of the initial shape (meander, loops, curl memory) are kept after settling. At 0, gravity undoes them
+重力加速度 (m/s^2)		Gravitational acceleration (m/s^2)
+床・家具・ケーブル同士の摩擦		Friction with the floor, furniture and other cables
+減衰。大きいほど早く静まる		Damping. Higher values come to rest sooner
+ケーブル同士が貫通しないようにする		Keeps cables from passing through each other
+シーンの Collider と衝突させる		Collide with Colliders in the scene
+衝突させるレイヤー		Layers to collide with
+Collider とは別に、水平な仮の床を置く		Places a level stand-in floor, separate from Colliders
+仮の床の高さ (m)		Height of the stand-in floor (m)
+1 ステップ (1/60 秒) を何回に分けて解くか。多いほど安定する		Number of substeps used to solve one step (1/60 s). More is more stable
+シミュレーションを打ち切るステップ数		Number of steps after which the simulation is cut off
+円周方向の分割数		Segments around the circumference
+メッシュ用に中心線を取り直す間隔 (m)。「折れの上限」を使うときは、ケーブルの半径より粗くはならない（実際に使う値が横に出る）		Spacing at which the centerline is resampled for the mesh (m). When "Bend limit" is used, it never gets coarser than the cable's radius (the value actually used is shown beside it)
+頂点を間引くときに許すずれ (m)。0 で間引かない		Deviation allowed when thinning out vertices (m). 0 for no thinning
+間引いたあと、1 か所で折れてよい角度（度）。小さいほど曲がりがなめらかになり、ポリゴンが増える。0 で使わない		Angle the cable may bend at one spot after thinning (degrees). Smaller values give smoother bends and more polygons. 0 to turn off
+端子のない端の丸みの段数。0 で平ら		Number of rounding steps on an end without a connector. 0 for flat
+端子のない端の張り出し（半径に対する比）		How far an end without a connector bulges out (ratio to the radius)
+ライトマップ用の UV2 を作る（Bake したオブジェクトを Static にする場合）		Creates UV2 for lightmaps (for when the Baked object is made Static)
+始点側の端子		Start connector
+終点側の端子		End connector
+RCA・XLR・フォーンの端子に付く、色の帯の色（両端で共通。左右の区別などに使う）		Color of the color band on RCA, XLR and phone connectors (same on both ends; use it to tell left from right, for example)
+端子の倍率。ケーブルが太くて入口に通らないときは、自動で大きくなる		Connector scale. Enlarged automatically when the cable is too thick to fit the entry
+始点側の端子を軸まわりに回す角度（度）。0 のとき、端子の上がワールドの上を向く（端子が真上・真下を向くときは、ワールドの +X が基準）		Angle to rotate the start connector around its axis (degrees). At 0, the top of the connector faces world up (when the connector points straight up or down, world +X is the reference)
+終点側の端子を軸まわりに回す角度（度）		Angle to rotate the end connector around its axis (degrees)
+始点側の端子が「登録した端子」のときに使う定義（Project の Create > TokageWorks > Cable Connector で作る）		Definition used when the start connector is "Registered connector" (create one in Project with Create > TokageWorks > Cable Connector)
+終点側の端子が「登録した端子」のときに使う定義		Definition used when the end-side connector is "Registered connector"
+ケーブルと、端子の胴・ブーツの色。金属の部分と色の輪は変わらない。自分のマテリアルを入れた所には効かない		Color of the cable and of the connector body and boot. Metal parts and color rings do not change. Has no effect where you assigned your own material
+ON にすると、ケーブルをらせんに巻いた形（カールコード）にする。見た目だけで、シミュレーションは「直径」の太さで行う		When ON, the cable takes a spiral shape (coiled cord). Visual only; the simulation uses the "Diameter" thickness
+カールの線の直径 (m)。「直径」はカールの外径になる		Diameter of the coiled wire (m). "Diameter" becomes the outer diameter of the coil
+らせん 1 巻きで進む長さ（巻きの間隔）。線の直径より大きくする。広げると、伸びたカールになる		Length advanced per turn of the spiral (the pitch). Make it larger than the wire diameter. A larger value gives a stretched coil
+両端の、巻かずにまっすぐにしておく長さ (m)		Length at both ends left straight, without coiling (m)
+らせん 1 巻きを何点で作るか。少ないほど軽い		Number of points per turn of the spiral. Fewer is lighter
+カールのときの、線の円周方向の分割数		Number of segments around the wire when coiled
+3 本の線を平たく並べ、両端で黄・白・赤の端子に分かれる形（AV ケーブル）にする。線はケーブルの色。見た目だけで、シミュレーションは 1 本の「直径」で行う		Lays three wires flat side by side and splits them into yellow, white and red connectors at both ends (AV cable). The wires use the cable color. Visual only; the simulation uses a single "Diameter"
+両端から、3 本に分かれる区間の長さ (m)		Length of the section at each end where the cable splits into three (m)
+端の 3 つの端子の間隔＝差し込み口の間隔 (m)		Spacing of the three connectors at the end = spacing of the sockets (m)
+留めた点と点の間の余り。0.0003 で 0.03 %。「たるみ」は、留めていない所にだけ効く		Excess between fastened points. 0.0003 is 0.03 %. "Slack" only affects parts that are not fastened
+テープの幅 (m)。ケーブルに沿った向きの長さ		Tape width (m). The length along the cable
+テープの色		Tape color
+# --- Services/CableBackup.cs
+上書き		Overwrite
+{0}（{1}、{2} 本）		{0} ({1}, {2} cables)
+戻せる控えがありません。		There is no backup to restore.
+{0}: 控えのファイルがありません		{0}: no backup file
+{0}: 元のアセットがないので戻しません		{0}: not restored because the original asset is missing
+{0}: 戻した		{0}: restored
+# --- Services/CableEditSession.Screen.cs
+編集中：{0}		Editing: {0}
+新しいケーブル		New cable
+始点：{0}\n終点：{1}		Start: {0}\nEnd: {1}
+端子は付きません（線だけ）		No connectors (wire only)
+\n黄・白・赤の 3 本が並んだケーブル		\nA cable with three wires side by side: yellow, white and red
+\nカールしたケーブル		\nA coiled cable
+うち留めた所 {0:0.00} m		of which fastened {0:0.00} m
+たるみ +{0:0.00} m		Slack +{0:0.00} m
+留めた間 +{0:0.00} m		Between fastenings +{0:0.00} m
+（{0}）		 ({0})
+宙に突き出して保てる長さの目安: 約 {0:0} cm　／　いちばんきつい曲げ半径: {1:0.0} cm		Length it can hold out in mid-air: about {0:0} cm  /  Tightest bend radius: {1:0.0} cm
+\nこの太さと硬さでは小さく巻けないので、ループの半径は {0:0.00} m になります（設定は {1:0.00} m）。		\nThis thickness and stiffness cannot coil that tightly, so the loop radius will be {0:0.00} m (setting: {1:0.00} m). 
+\n同じ理由で、蛇行の細かさは {0:0.00} m になります（設定は {1:0.00} m）。		\nFor the same reason, the meander size will be {0:0.00} m (setting: {1:0.00} m). 
+端子なし		No connector
+{0} を、差し込み口（つなぐ先）「{1}」につないでいる		{0}, connected to socket (port) "{1}"
+{0}。差し込み口（つなぐ先）には、つないでいない		{0}. Not connected to a socket (port)
+、向き {0:0} 度		, direction {0:0} deg
+つなぐ先と {0} 離れています。		It is {0} away from the port. 
+このつなぐ先は {0} 用です。{1}		This port is for {0}. {1}
+この端には端子が付いていません。		This end has no connector. 
+いまの端子は {0} です。		The current connector is {0}. 
+端子の付いた端をつなぐなら、下の「始点と終点を入れ替える」を押します。		To connect the end that has a connector, press "Swap start and end" below. 
+右のボタンで、この端の端子が {0} になります。		The button on the right changes this end's connector to {0}. 
+床に置いた端では、本体は刃を上にして寝ます。コンセントや電源タップのつなぐ先に挿すと、本体が立ち、コードは本体の下から出ます。		At an end placed on the floor, the body lies with its blades up. When plugged into an outlet or power strip port, the body stands up and the cord comes out from under it. 
+床に寝かせた端では、プラグの頭の向きを回します。壁や機材の差し込み口に挿した端では、上・下・左・右で選べます。		At an end lying on the floor, this rotates the direction of the plug head. At an end plugged into a wall or equipment socket, you can choose up, down, left or right. 
+上の面		Top face
+下の面		Bottom face
+横の面		Side face
+先に、下の「{0}にケーブル用の Collider を付ける」を押してください（このままなじませると、すり抜けて落ちます）		First press "Add a cable collider to {0}" below (if you settle as is, the cable will slip through and fall)
+次は「重力でなじませる」を押してください（物理演算で自然な形にします。沿わせた区間は動きません）		Next, press "Settle with gravity" (physics gives it a natural shape. Sections run alongside do not move)
+次は「重力でなじませる」を押してください（物理演算で自然な形にします。留めた所は動かず、留めた間が重さで少し緩みます）		Next, press "Settle with gravity" (physics gives it a natural shape. Fastened points do not move, and the spans between them sag a little under their weight)
+次は「重力でなじませる」を押してください（物理演算で自然な形にします）		Next, press "Settle with gravity" (physics gives it a natural shape)
+同じ名前のケーブルがあるので、「{0}」として保存します（今あるケーブルは変わりません）。		A cable with the same name exists, so this will be saved as "{0}" (the existing cable is not changed). 
+頂点 {0:N0}　ポリゴン {1:N0}　全長 {2:0.00} m		Vertices {0:N0}  Polygons {1:N0}  Length {2:0.00} m
+粒子 {0:N0}　設定の全長 {1:0.000} m　最低限必要な長さ {2:0.000} m		Particles {0:N0}  Set length {1:0.000} m  Minimum required length {2:0.000} m
+「{0}」から値を変えたので、「カスタム」になりました。ケーブルはそのまま使えます。プリセットを選び直すと、プリセットの値に戻ります。		You changed values from "{0}", so the preset is now "Custom". The cable works as is. Select a preset again to return to its values. 
+留めた道筋の先に面（Collider）が無いので、{0}を動かせません。「置き直す」で置いてください。		There is no surface (Collider) further along the fastened path, so {0} cannot be moved. Place it with "Re-place". 
+その長さ（{0:0.00} m）にはできません。ずらした先に、留める面（Collider）がありません。		That length ({0:0.00} m) is not possible. There is no surface (Collider) to fasten to at the shifted position. 
+{0}は、もう面に垂直です。		{0} is already perpendicular to the surface. 
+「間隔」を {0:0.#} cm から {1:0.#} cm に変えました。		Changed "Spacing" from {0:0.#} cm to {1:0.#} cm. 
+「間隔」は {0:0.#} cm のままです。		Kept "Spacing" at {0:0.#} cm. 
+留める点を {0} か所にするため、{1}		To get {0} fastening points: {1}
+留める点は {0} か所にはできないので、いちばん近い {1} か所にしました（両端と角の留める点は残ります）。{2}		{0} fastening points is not possible, so the nearest count, {1}, was used (fastening points at both ends and corners are kept). {2}
+「間隔」を変えたので、留める点は {0} か所から {1} か所になりました（両端と角の留める点は残ります）。		Because "Spacing" changed, the fastening points went from {0} to {1} (fastening points at both ends and corners are kept). 
+近くに面が見つからなかったので、上向きの面に留めたものとして扱います。壁に留めるなら、点を消して「クリップで留める」で置き直してください。		No surface was found nearby, so this is treated as fastened to an upward-facing surface. To fasten to a wall, delete the point and place it again with "Fasten with clip". 
+なじませるあいだ、ケーブルをこの点へ引き寄せます。重さや机に負けると、点から離れます。		While settling, the cable is pulled toward this point. Weight or a desk in the way can move it off the point. 
+ケーブルは必ずこの点を通ります。		The cable always passes through this point. 
+はじめの形をこの点へ寄せるだけです。なじませると、点から離れます。		Only brings the initial shape toward this point. After settling, the cable moves away from it. 
+保存先はこのプロジェクトの Assets フォルダの中から選んでください。		Choose a save location inside this project's Assets folder. 
+# --- Services/CableEditSession.cs
+設定が変わったので、なじませる前の形に戻しました。もう一度「重力でなじませる」を押してください		Settings changed, so the shape was restored to before settling. Press "Settle with gravity" again
+。机や機材を突き抜けている所はありません		. Nothing passes through a desk or equipment
+。突き抜けている所があります（下のお知らせ）		. Some parts pass through (see the notice below)
+端がつなぐ先と離れています。「2 両端と経路」で、どちらを寄せるか選んでから保存してください。		An end is away from its port. In "2 Ends and route", choose which one to move, then save. 
+つなぐ先が動いていたので、形を合わせ直しました。確かめてから、もう一度保存してください。		The port had moved, so the shape was re-fitted. Check it, then save again. 
+つなぐ先には、シーンの中のオブジェクトを指定してください。		For a port, specify an object in the scene. 
+編集中のケーブル自身には沿わせられません。ほかのケーブルをクリックしてください		Cannot run alongside the cable being edited. Click another cable
+ほかのケーブルに沿わせる		Run alongside another cable
+今ある中間点・留める点・巻きつけ・沿わせた経路（あわせて {0} 個）を消して、「{1}」に沿う経路に置き換えます。		This deletes the current waypoints, fastening points, wraps and run-alongside routes ({0} in total) and replaces them with a route alongside "{1}". 
+置き換える		Replace
+やめる		Cancel
+「{0}」の横に {1:0.00} m 沿わせました。始点と終点の近くは沿わずに、それぞれの端へ向かいます。		Ran {1:0.00} m alongside "{0}". Near the start and end it leaves the other cable and heads to each end. 
+ほかのケーブルと束ねる		Bundle with a cable
+今ある中間点・留める点・巻きつけ（あわせて {0} 個）を消して、「{1}」の留めた所の横に留め直します。		This deletes the current waypoints, fastening points and wraps ({0} in total) and fastens again beside the fastenings of "{1}". 
+「{0}」の留めた所の横に、{1} か所で留めました。束ねるのは置くときだけで、あとで「{2}」を直しても、ついて来ません。要らない所は、その点を選んで消せます。		Fastened at {1} points beside the fastenings of "{0}". Bundling happens only when placing; if you edit "{2}" later, this cable does not follow. Select and delete any points you do not need. 
+{0}を「{1}」につなぎました。機材を動かしても、最初の画面で合わせ直せます（つながないときは「外す」）。		Connected {0} to "{1}". If you move the equipment, you can re-fit it from the first screen (use "Detach" if you do not want it connected). 
+{0}は、差し込み口（Scene\\u00A0ビューの水色の丸）から外れた所に置いたので、つないでいません。機材を動かすと、この端は離れます。つなぐときは、「{1}」の枠の「置き直す」を押して、丸の中をクリックします。		{0} was placed outside the socket (the light blue circle in the Scene\\u00A0view), so it is not connected. If you move the equipment, this end will come apart. To connect it, press "Re-place" in the "{1}" box and click inside the circle. 
+Collider がありません		No Collider
+クリックした所ではなく、奥の{0}に置きました。		Placed on {0} behind, not where you clicked. 
+ここには留められません。		Cannot fasten here.
+「{0}」には、ケーブルが当たる {1}。{2}このお知らせの上のボタンでケーブル用の Collider を付けると、この上に置けて、ケーブルも乗ります（アップロードしたワールドには入りません）。		Object "{0}" has nothing for the cable to hit: {1}. {2} Use the button above this notice to add a cable collider; then you can place points on it and the cable will rest on it (it is not included in the uploaded world). 
+{0}など {1} 個		{0} and others ({1} in total)
+{0}には、ケーブル用の Collider を付けられませんでした（メッシュがありません）。		Could not add a cable collider to {0} (it has no mesh). 
+形を作り直しました。「重力でなじませる」を押してください。		The shape was rebuilt. Press "Settle with gravity". 
+もう一度クリックして、置き直してください。		Click again to re-place it. 
+{0}にケーブル用の Collider を付けました（子の「{1}」。アップロードしたワールドには入りません）。{2}外すときは、「Ports and Custom Connectors」のウィンドウの「ケーブル用の Collider」を使います。		Added a cable collider to {0} (child "{1}"; it is not included in the uploaded world). {2} To remove it, use "Cable collider" in the "Ports and Custom Connectors" window. 
+キャンセル		Cancel
+変更を保存していません。保存せずに最初の画面へ戻りますか？		Your changes are not saved. Return to the first screen without saving?
+保存せずに戻る		Return without saving
+編集を続ける		Keep editing
+始点と終点を入れ替えました。始点：{0}、終点：{1}。		Swapped start and end. Start: {0}, end: {1}. 
+始点と終点を入れ替えました。		Swapped start and end. 
+端がつなぐ先と離れています。「2 両端と経路」で、どちらを寄せるか選んでください。		An end is away from its port. In "2 Ends and route", choose which one to move. 
+全長を {0:0.00} m から {1:0.00} m に延ばしました（つなぐ先の向きに出すため）。		Length extended from {0:0.00} m to {1:0.00} m (to come out in the port's direction). 
+（Collider の無い「{0}」{1}は調べていません）		 ("{0}"{1} has no Collider and was not checked)
+など		, etc.
+{0}ケーブルが乗るのは、Collider のある物だけです。このお知らせの上のボタンでケーブル用の Collider を付けると、その上に乗ります（アップロードしたワールドには入りません）。		{0} Cables only rest on objects that have a Collider. Use the button above this notice to add a cable collider, and the cable will rest on it (it is not included in the uploaded world). 
+ケーブルが、Collider の無い{0}をすり抜けています。		The cable is slipping through {0}, which has no Collider. 
+いまの形は、Collider の無い{0}を通り抜けています。このままなじませても、すり抜けます。		The current shape passes through {0}, which has no Collider. Settling as is will still slip through. 
+。ただし、Collider の無い{0}をすり抜けています		. However, it is slipping through {0}, which has no Collider
+なじませています…（{0} / {1}）		Settling... ({0} / {1})
+落ち着きました		Settled
+終わりました（計算の上限まで回しました。形はこのまま使えます）		Finished (ran to the calculation limit. The shape can be used as is)
+止めました		Stopped
+物		objects
+突き抜けたまま保存しますか		Save with the cable passing through?
+ケーブルが{0}を突き抜けています（{1} か所。Scene ビューの赤い印）。\n直すときは「やめる」を押し、赤い印の外側に中間点を足して、「重力でなじませる」を押します。		The cable passes through {0} ({1} places; red marks in the Scene view).\nTo fix it, press "Cancel", add waypoints outside the red marks, then press "Settle with gravity". 
+このまま保存する		Save anyway
+保存できませんでした。保存先フォルダ（Assets 以下）を確かめてください。		Could not save. Check the save folder (under Assets). 
+「{0}」を保存しました（メッシュのアセットと、シーンのオブジェクト）。シーンのファイルは、いつもどおり Ctrl + S で保存してください。		Saved "{0}" (a mesh asset and a scene object). Save the scene file as usual with Ctrl + S. 
+上書き保存		Overwrite save
+「{0}」を上書きします。		This overwrites "{0}". 
+上書きする		Overwrite
+上書き保存: {0}		Overwrite save: {0}
+「{0}」を上書き保存しました。		Overwrote and saved "{0}". 
+保存できませんでした。		Could not save.
+# --- Services/CableLegacyFolder.cs
+{0} を {1} へ移せませんでした：{2}		Could not move {0} to {1}: {2}
+前の版の保存先 {0} のケーブルを、{1} へ移しました（{2} 個）。		Moved the cables in the previous version's save folder {0} to {1} ({2} items). 
+ 同じ名前があったので移していないもの：{0}（{1} に残しています）。		 Not moved because the same name existed: {0} (left in {1}). 
+# --- Services/CableMaterialLibrary.cs
+自動		Auto
+マテリアルを {0} に切り替えました（{1} 個）		Switched materials to {0} ({1} items)
+# --- Services/CablePort.cs
+フォーン		Phone
+ミニプラグ		Mini plug
+電源プラグ		Power plug
+C 型 30A		C-type 30A
+DC プラグ		DC plug
+DMX オス		DMX male
+照明		Lighting
+DMX メス		DMX female
+セントロニクス		Centronics
+・		, 
+{0}、ほか {1} 本		{0} and {1} more
+合う端子を「決めない」にしました。		Matching connector set to "Not set". 
+合う端子を「{0}」にしました。		Matching connector set to "{0}". 
+つないであるケーブル {0} 本は、つながったままです。		The {0} connected cables stay connected. 
+端子の違うケーブルが {0} 本あります（上の枠の知らせ）。		{0} cables have a different connector (see the notice in the box above). 
+どのケーブルの端子も合っています。		All cables have matching connectors. 
+# --- Services/CableProps.cs
+電源タップ		Power strip
+6 口の電源タップを置く。差し込み口（Port_Outlet1〜6）とコードの根元（Port_Cord）を、ケーブルのつなぐ先に使える		Places a 6-outlet power strip. Its sockets (Port_Outlet1 to 6) and cord base (Port_Cord) can be used as cable ports
+家庭用タップ		Home strip
+家庭用の黒い電源タップ（上面 5 口＋端 1 口）を置く。差し込み口（Port_Outlet1〜6）とコードの根元（Port_Cord）を、ケーブルのつなぐ先に使える		Places a black home power strip (5 outlets on top + 1 on the end). Its sockets (Port_Outlet1 to 6) and cord base (Port_Cord) can be used as cable ports
+ケーブルリール		Reel
+ケーブルリールを置く。差し込み口（Port_Outlet1〜4）とコードの先（Port_Cord）を、ケーブルのつなぐ先に使える		Places a cable reel. Its sockets (Port_Outlet1 to 4) and cord tip (Port_Cord) can be used as cable ports
+AC アダプター		AC adapter
+コードの途中に箱がある AC アダプターの、箱を置く。電源ケーブルを挿す口（Port_AC）と、DC のコードが出る所（Port_DC）を、ケーブルのつなぐ先に使える		Places the box of an AC adapter that has a box partway along its cord. The inlet for the power cable (Port_AC) and the point where the DC cord comes out (Port_DC) can be used as cable ports
+# --- Services/CableProxyCollider.cs
+Collider のレイヤー（{0}）が、衝突レイヤーに入っていません		The Collider's layer ({0}) is not in the collision layers
+Collider が Trigger です		The Collider is a Trigger
+# --- Services/CableRegenerator.cs
+Bake 済みのケーブルではありません。		Not a baked cable. 
+つなぐ先の記録がありません。		No port record. 
+記録を読めませんでした。		Could not read the record.
+{0}: 止めた → {1}		{0}: stopped -> {1}
+確認が要る変更なので、何も変えていません。		This change needs confirmation, so nothing was changed. 
+作り直し: {0}		Rebuild: {0}
+{0}: スキップ → {1}		{0}: skipped -> {1}
+{0}: 変更なし（つなぐ先は動いていません）		{0}: no change (the ports have not moved)
+つなぐ先は動いていません。		The ports have not moved. 
+端をつなぐ先に合わせられませんでした。		Could not fit the end to the port. 
+BakeUpdate に失敗しました。		BakeUpdate failed. 
+端だけ寄せた		Moved ends only
+作り直した		Rebuilt
+{0}: {1} 全長 {2:0.00} m{3}		{0}: {1}, length {2:0.00} m{3}
+{0}: スキップ → Bake 済みのケーブルではありません。		{0}: skipped -> Not a baked cable. 
+{0}: スキップ → つなぐ先の記録がありません。		{0}: skipped -> No port record. 
+{0}: スキップ → 記録を読めませんでした。		{0}: skipped -> Could not read the record. 
+{0}: 変更なし		{0}: no change
+ | 始点が見つかりません		 | Start not found
+ | 終点が見つかりません		 | End not found
+parent が null です。		parent is null. 
+{0}: つなぐ先を記録したケーブルがありません。		{0}: no cables with recorded ports. 
+やめました。何も変えていません。\n{0}		Cancelled. Nothing was changed.\n{0}
+作り直し {0} 本		Rebuild {0} cables
+ケーブルを作り直しています		Rebuilding cables
+離れているケーブルを合わせ直す		Re-fit detached cables
+保存済みのケーブルを、次のように上書きします。\n\n{0}		Saved cables will be overwritten as follows.\n\n{0}
+ケーブルの点検: {0}		Cable check: {0}
+つなぐ先を記録したケーブル {0} 本のうち、つなぐ先とずれているのは {1} 本です。		Of the {0} cables with recorded ports, {1} are out of line with their ports. 
+# --- Services/CableSceneEdits.cs
+ほかの留める点に近すぎます。{0} cm 以上離してクリックしてください。		Too close to another fastening point. Click at least {0} cm away. 
+角なので、手前と先の 2 か所で留めました（間は自然に曲がります）。		This is a corner, so it was fastened at two points, before and after it (the cable bends naturally in between). 
+面が変わる所は、間を自動では留めません。手前と先を、それぞれクリックしてください。		Where the surface changes, the span is not fastened automatically. Click before and after it separately. 
+# --- Services/CableSceneInventory.cs
+端が {0:0} cm 離れている		End is {0:0} cm away
+端が {0:0.#} mm 離れている		End is {0:0.#} mm away
+向きが {0:0} 度ずれている		Direction is off by {0:0} deg
+「{0}」が「{1}」		"{0}" is "{1}"
+合わせ直しました。ただし、{0}を突き抜けています。一覧の「編集して直す」で開くと赤い印が出るので、その外側に中間点を足して、「重力でなじませる」を押してください。		Re-fitted. However, it passes through {0}. Open it with "Edit to fix" in the list to see red marks, add waypoints outside them, then press "Settle with gravity". 
+# --- Services/CableSceneQueries.cs
+仮の床		Stand-in floor
+高さ 0 の平面		Plane at height 0
+# --- Text/L.cs
+【		[
+】		]
+# --- UI/CableConnectorDefinitionEditor.cs
+名前		Name
+メッシュ		Mesh
+マテリアル		Material
+メッシュの大きさの倍率		Mesh scale
+機材へ向かう向き		Direction toward equipment
+上になる向き		Up direction
+ケーブルが入る位置		Cable entry position
+差し込みの長さ (mm)		Insertion length (mm)
+通せるケーブルの太さ (mm)		Cable thickness that fits (mm)
+プレビュー		Preview
+灰色の棒：ケーブル　　青い板：機材の面（ここより先は機材の中）　　緑の棒：上		Gray rod: cable    Blue plate: equipment surface (beyond it is inside the equipment)    Green rod: up
+ドラッグで回せます。ケーブルが端子の入口に入り、青い板が機材に当たる位置に来るように数値を合わせます。		Drag to rotate. Adjust the values so the cable enters the connector's opening and the blue plate sits where it meets the equipment. 
+メッシュを入れてください。入れるまで、この端子は付きません。		Assign a mesh. Until you do, this connector is not attached. 
+このメッシュには頂点がありません。		This mesh has no vertices. 
+メッシュのサブメッシュは {0} つ、マテリアルは {1} つです。足りない所は、同梱の端子のマテリアルになります。		The mesh has {0} submeshes and {1} materials. Missing slots use the bundled connector material. 
+メッシュのサブメッシュは {0} つ、マテリアルは {1} つです。余ったマテリアルは使いません。		The mesh has {0} submeshes and {1} materials. The extra materials are not used. 
+サブメッシュ {0} は三角形ではないので、合成されません。		Submesh {0} is not made of triangles, so it is not merged. 
+「機材へ向かう向き」と「上になる向き」に同じ軸が選ばれています。上になる向きを別の軸にしてください（今は、仮の向きで表示しています）。		"Direction toward equipment" and "Up direction" use the same axis. Choose a different axis for the up direction (a temporary direction is shown for now). 
+差し込みの長さが 0 です。ケーブルの端点に、端子の入口が来ます。		Insertion length is 0. The connector's opening sits at the cable's end point. 
+この設定での大きさ		Size with these settings
+幅 {0:0.#} × 高さ {1:0.#} × 長さ {2:0.#} mm		Width {0:0.#} × height {1:0.#} × length {2:0.#} mm
+端子にしては大きさが極端です。「メッシュの大きさの倍率」を確かめてください（cm で作ったモデルなら 0.01）。		This size is extreme for a connector. Check "Mesh scale" (0.01 for a model made in cm). 
+# --- UI/CableCustomizeWindow.cs
+決めない		Not set
+つなぐ先（差し込み口）		Port (socket)
+ケーブル用の Collider		Cable collider
+ケーブルを置けるのも、ケーブルが乗るのも、Collider のある物だけです。Collider を付けていない机や機材には、ここでケーブル用の Collider を付けます。物そのものは変えず、子に「{0}」（同じ形の Mesh Collider）を作ります。タグが EditorOnly なのでアップロードしたワールドには入らず、レイヤーが Walkthrough なのでプレイヤーは乗り上げません。		Cables can only be placed on, and rest on, objects that have a Collider. For desks and equipment without a Collider, add a cable collider here. The object itself is not changed; a child "{0}" (a Mesh Collider of the same shape) is created. Its tag is EditorOnly, so it is not included in the uploaded world, and its layer is Walkthrough, so players do not step up onto it. 
+選んだ物に付ける・外す		Add to / remove from selection
+ヒエラルキーか Scene ビューで、机や機材を選んでください（親を選ぶと、子のメッシュにもまとめて付きます）。		Select a desk or equipment in the Hierarchy or the Scene view (selecting a parent also adds to its child meshes). 
+選んでいる物：{0} 個（メッシュ {1} 個、うち {2} 個に付いています）		Selected: {0} objects ({1} meshes, {2} of them have one)
+ケーブル用の Collider を付ける		Add cable collider
+選んでいる物と、その子のメッシュに付ける。すでに Collider のあるメッシュと、ケーブルには付けない		Add to the selected objects and their child meshes. Skips cables and meshes that already have a Collider
+ケーブル用の Collider を {0} 個付けました。		Added {0} cable colliders. 
+付ける所がありませんでした（すでに Collider があるか、メッシュがありません）。		Nothing to add to (there is already a Collider, or there is no mesh). 
+外す		Detach
+選んでいる物と、その子に付いているケーブル用の Collider を外す		Remove the cable colliders on the selected objects and their children
+ケーブル用の Collider を {0} 個外しました。		Removed {0} cable colliders. 
+シーンのケーブル用の Collider（{0}）		Cable colliders in the scene ({0})
+まだありません。		None yet.
+ヒエラルキーで、この物を選ぶ		Select this object in the Hierarchy
+このケーブル用の Collider を外す		Remove this cable collider
+すべて外す		Remove all
+シーンにあるケーブル用の Collider を、すべて外す		Remove all cable colliders in the scene
+ケーブル用の Collider をすべて外す		Remove all cable colliders
+シーンにあるケーブル用の Collider（{0} 個）を、すべて外します。		This removes all cable colliders in the scene ({0}). 
+機材の差し込み口に「つなぐ先」を作っておくと、ケーブルの端を置くときにクリックでつながり、機材を動かしたあとも合わせ直せます。		If you create a "Port" at an equipment socket, a cable end connects with one click when you place it, and you can re-fit the cable after moving the equipment. 
+つなぐ先が無くても、ケーブルは作れます。		You can make cables without ports. 
+新しく作る		Create new
+合う端子		Matching connector
+これから作るつなぐ先に挿す端子。決めておくと、違う端子のケーブルをつないだときに知らせる。決めなくても作れて、あとから変えられる		The connector that plugs into the ports you create next. If set, you get a notice when a cable with a different connector is connected. Optional; you can change it later
+ここに挿す端子。決めなくても作れて、あとから変えられます。		The connector that plugs in here. Optional; you can change it later. 
+ここに挿す端子。ほかの端子のケーブルをつなぐと、違うと知らせます。		The connector that plugs in here. You get a notice when a cable with a different connector is connected. 
+Scene でクリックして作る		Click in Scene to create
+押してから、Scene ビューで機材の差し込み口の所をクリックする。クリックした物の子に、つなぐ先ができる		Press, then click an equipment socket in the Scene view. A port is created as a child of the object you clicked
+Scene\\u00A0ビューで、機材の差し込み口の所をクリックします。続けていくつでも作れます。終えるときは、上のボタンをもう一度押すか、Esc\\u00A0を押します。		In the Scene view, click an equipment socket. You can keep creating as many as you like. To finish, press the button above again or press Esc. 
+シーンのつなぐ先（{0}）		Ports in the scene ({0})
+更新		Refresh
+一覧を作り直す		Rebuild the list
+まだありません。上の「Scene でクリックして作る」で作れます。		None yet. Create one with "Click in Scene to create" above. 
+{0} の 		{0}: 
+選んだつなぐ先		Selected port
+何の口か分かる名前（例：Port_Power）。入力して Enter で決まる。Port で始める		A name that tells which socket it is (e.g. Port_Power). Type it and press Enter to apply. Start it with Port
+名前の頭に「{0}_」を付けました（この一覧は、名前が Port で始まるものを出します）。		Added "{0}_" to the start of the name (this list shows names that start with Port). 
+このつなぐ先に挿す端子。違う端子のケーブルをつないだときに知らせる。名前の [ ] に入る		The connector that plugs into this port. You get a notice when a cable with a different connector is connected. Shown in the [ ] of the name
+同梱の小物のつなぐ先です。名前と合う端子（電源プラグ）は変えられません。		This port belongs to a bundled prop. Its name and matching connector (power plug) cannot be changed. 
+名前は、入力して Enter で決まります。ここで変えれば、つないであるケーブルはつながったままです。		Type the name and press Enter to apply. If you rename it here, connected cables stay connected. 
+つないであるケーブル		Connected cables
+ここに挿す端子が、合う端子と違うケーブルがあります。ケーブルの端子の形は、ここを変えても変わりません。		Some cables plug in here with a connector that differs from the matching connector. Changing this setting does not change the shape of the cable's connector. 
+ケーブルを開いて端子を選び直し、上書き保存すると、この知らせは消えます。		Open the cable, choose the connector again and save over it to clear this notice. 
+「{0}」を編集する		Edit "{0}"
+Cable Generator のウィンドウで、このケーブルを開く。端の枠に、合う端子に変えるボタンが出る		Open this cable in the Cable Generator window. The end's box shows a button to switch to the matching connector
+水色の矢印が出ている側が、端子を挿す側です。Scene\\u00A0ビューの黄色い輪を回すと、端子の上の向き（黄色い線）を変えられます。HDMI や USB のように、上下のある端子のときに合わせます。{0}		The side with the light blue arrow is where the connector plugs in. Turn the yellow ring in the Scene view to change the connector's up direction (yellow line). Set it for connectors that have a top and bottom, such as HDMI or USB. {0}
+位置は、Unity の移動ツールで動かせます（いまはケーブルの編集中なので、移動ツールは隠れています。編集を閉じると出ます）。		Move it with Unity's Move tool (the Move tool is hidden now because a cable is being edited; it appears when you close the edit). 
+位置は、Unity の移動ツールで動かせます。		Move it with Unity's Move tool. 
+Scene で見る		View in Scene
+Scene ビューで、このつなぐ先に寄る		Frame this port in the Scene view
+消す		Delete
+このつなぐ先を消す（Undo で戻せる）		Delete this port (Undo restores it)
+つなぐ先を消す		Delete port
+「{0}」には、ケーブルが {1} 本つないであります（{2}）。\n消すと、そのケーブルは形を保ったまま残りますが、機材を動かしたあとに合わせ直せなくなります。		"{0}" has {1} cables connected ({2}).\nIf you delete it, those cables keep their shape, but can no longer be re-fitted after you move the equipment. 
+「{0}」を消しました。Unity の Undo（Ctrl+Z）で戻せます。		Deleted "{0}". Unity's Undo (Ctrl+Z) restores it. 
+名前を「{0}」にしました。		Renamed to "{0}". 
+上		Up
+挿す側		Plug side
+Port: 機材の差し込み口の所をクリックして、つなぐ先を作る（続けて作れる。Esc で終了）		Port: Click an equipment socket to create a port (keep clicking for more; Esc to finish)
+ここには何もありません。機材の面をクリックしてください。		Nothing here. Click the surface of the equipment. 
+「{0}」に「{1}」を作りました。水色の線が出ている側が、端子を挿す側です。続けてクリックすると、もう 1 つ作ります。終えるときは「Scene でクリックして作る」をもう一度押します。\nケーブルは、Cable Generator のウィンドウで端を置くときに、ここをクリックするとつながります。違う物に付いたときは、Undo（Ctrl+Z）で消せます。		Created "{1}" on "{0}". The side with the light blue line is where the connector plugs in. Click again to create another. To finish, press "Click in Scene to create" again.\nWhen you place a cable end in the Cable Generator window, click here to connect it. If it was attached to the wrong object, remove it with Undo (Ctrl+Z). 
+{0} に作る		Create on {0}
+一覧に無い端子は、自分で用意したメッシュを登録して使えます。登録したものは、ケーブル生成ウィンドウの「端子」で「登録した端子」を選び、		For a connector that is not in the list, you can register your own mesh. To use a registered one, choose "Registered connector" under "Connector" in the Cable Generator window, and 
+すぐ下の「端子の定義」に入れます。		set it in "Connector definition" just below. 
+新しく登録する		Register new
+＋ 新しい端子を登録する		+ Register a new connector
+端子の定義を {0} に作る		Create connector definition in {0}
+定義を作れませんでした（{0}）。		Could not create the definition ({0}). 
+「{0}」を作りました。下の「メッシュ」に端子のメッシュを入れ、プレビューを見ながら向きと位置を合わせます。		Created "{0}". Assign the connector's mesh to "Mesh" below, then adjust the direction and position while watching the preview. 
+プロジェクトの登録した端子（{0}）		Registered connectors in the project ({0})
+まだありません。上の「＋ 新しい端子を登録する」で作れます。		None yet. Create one with "+ Register a new connector" above. 
+（メッシュがまだ無い）		 (no mesh yet)
+Project で見る		View in Project
+Project ウィンドウで、このアセットを示す		Show this asset in the Project window
+選んだ端子：{0}		Selected connector: {0}
+# --- UI/CableGeneratorWindow.Gui.cs
+かんたん		Simple
+詳細		Detailed
+「Ports and Custom Connectors」のウィンドウで、つなぐ先を作っている最中です。終えるまで、Scene ビューのクリックはつなぐ先を作ります。		You are creating ports in the "Ports and Custom Connectors" window. Until you finish, clicks in the Scene view create ports. 
+{0}が留めた所より手前にあり、ケーブルが行き過ぎて戻ります。		The {0} is short of the fastened part, so the cable overshoots and comes back. 
+{0}を、留めた道筋の先（30 cm）へ動かせる		You can move the {0} 30 cm beyond the fastened path
+{0}を先へ動かす		Move {0} ahead
+{0}を、留めた道筋をそのまま延ばした先（30 cm）へ動かす		Move the {0} 30 cm ahead, straight along the extension of the fastened path
+保存せずに、最初の画面へ戻る		Return to the first screen without saving
+閉じる		Close
+最初の画面へ戻る（変えたものはありません）		Return to the first screen (nothing was changed)
+1　プリセット		1  Preset
+プリセット		Preset
+用途（音響・映像・PC・電源・その他）から選ぶ。選ぶと、太さ・硬さ・端子・曲がり方がまとめて入る		Choose by use (Audio, Video, PC, Power, Other). Choosing one sets thickness, stiffness, connectors and bending all at once
+ほかの種類のケーブルを作るときは、始点を置く前に上で選びます（置いたあとでも変えられます）。		To make another kind of cable, choose it above before placing the start (you can also change it afterwards). 
+長さを自動で決める		Auto length
+たるみ (%)		Slack (%)
+点を順に結んだ長さに、この割合の長さを足して全長にする（たるませる長さ）。大きいほど、うねりやループが増える。棒に巻きつけた所と、留めた点と点の間には足さない		Adds this percentage to the point-to-point length to get the cable length (the amount of slack). Larger values give more waves and loops. Not added to pole wraps or between fastening points
+全長		Length
+{0}\n「たるみ」は、たるみ (%) で足した長さ。「留めた間」は、留めた点と点の間で足した長さ（面をまたぐ所の曲がりと、留めた間の余り）		{0}\n"Slack" is the length added by Slack (%). "Between fastenings" is the length added between fastening points (bends where the cable crosses surfaces, and the excess between fastenings)
+全長 (m)		Length (m)
+直径 (mm)		Diameter (mm)
+硬さ（曲がりにくさ）		Stiffness
+粒子の間隔 (m)		Particle spacing (m)
+ケーブルは自分のマテリアルのままです（色は端子にだけ付きます）		The cable keeps its own material (color applies only to the connectors)
+カール		Coiled
+線の直径 (mm)		Wire diameter (mm)
+巻きの間隔 (mm)		Coil pitch (mm)
+「直径」がカールの外側の太さになります。間隔を広げると、伸びたカールになります。		"Diameter" becomes the outer thickness of the coil. A wider pitch gives a stretched coil. 
+3 本並び		Triple cord
+3 本並びは、カールと、L字・登録した端子とは一緒に使えません		Triple cord cannot be combined with Coiled, or with right-angle or registered connectors
+色		Color
+2　両端と経路		2  Ends and route
+始点と終点を入れ替える		Swap start and end
+両端を入れ替える。端子は始点・終点の設定のままなので、端子の付く端が反対になる。中間点・巻きつけ・つなぐ先は残す		Swap the two ends. Connectors stay with the start/end settings, so they end up on the opposite ends. Waypoints, wraps and ports are kept
+端子の色		Connector color
+黄・白・赤（3 本並び）		Yellow, white, red (triple cord)
+端子の帯の色		Connector band color
+赤と白の 2 本は、色を変えて 1 本ずつ作ります		For a red and white pair, make the two cables one at a time with different colors
+端子の倍率		Connector scale
+端子のマテリアル		Connector material
+Scene ビューでこの点を選ぶ		Select this point in the Scene view
+つなぐ先・端子を変える		Change port / connector
+この端の、つなぐ先（差し込み口）と端子の欄を開く・たたむ		Open or collapse the port (socket) and connector fields for this end
+クリック待ち（Esc でやめる）		Click in Scene (Esc: stop)
+Scene ビューで、置きたい所をクリックする。このボタンをもう一度押すか Esc で、置くのをやめる		Click where you want it in the Scene view. Press this button again or Esc to stop placing
+置き直す		Re-place
+Scene ビューでクリックして、この端を置き直す		Click in the Scene view to re-place this end
+Scene でクリックして置く		Click in Scene to place
+押してから、Scene ビューで置きたい所をクリックする		Press, then click where you want it in the Scene view
+つなぐ先		Port
+機材の差し込み口に置く目印（空のオブジェクト）。Scene ビューでは水色の丸で出て、丸の中をクリックするとここに入る。入れると、この端が目印と一緒に動く。機材を動かしても、最初の画面で合わせ直せる。使わなくてもよい。+Z がケーブルの出る向き、+Y が端子の上		A marker (empty object) placed at an equipment socket. It shows as a light blue circle in the Scene view; click inside the circle to assign it here. Once assigned, this end moves with the marker. Even after moving the equipment, you can re-fit from the first screen. Optional. +Z is the direction the cable leaves, +Y is the connector's up
+つなぎ替える		Reconnect
+この端を、ほかのつなぐ先へつなぎ替える。押してから、Scene ビューで新しいつなぐ先（水色の丸）か、置きたい所をクリックする。いまのつなぐ先からは外れる（つなぐ先そのものは動かない）		Reconnect this end to another port. Press, then in the Scene view click the new port (light blue circle) or the place you want. It is disconnected from the current port (the port itself does not move)
+この端をつなぐ先から切り離す（形は今のまま残る）		Detach this end from the port (the shape stays as it is)
+つなぐ先と一緒に動きます。機材を動かしても、あとで合わせ直せます		Moves with the port. You can re-fit it later even after moving the equipment
+つなぐ先が見つかりません: {0}		Port not found: {0}
+この端のつなぐ先の記録を消す		Clear this end's port record
+つなぐ先を寄せる		Move port to cable
+ケーブルは今のまま。つなぐ先を、ケーブルの端へ動かす		The cable stays as it is. Moves the port to the cable's end
+ケーブルを寄せる		Move cable to port
+つなぐ先は今のまま。ケーブルの形を残して、端だけ寄せる		The port stays as it is. Keeps the cable's shape and moves only the end
+つなぐ先は今のまま。ケーブルの形を作り直す（つまんで直した形は残らない）		The port stays as it is. Rebuilds the cable's shape (shapes adjusted by hand are not kept)
+つなぐ先の位置		Port position
+つなぐ先（差し込み口）の位置（ワールド座標）。変えると、つなぐ先が動き、ケーブルが付いてくる		Position of the port (socket) in world coordinates. Changing it moves the port, and the cable follows
+位置		Position
+端子		Connector
+端子の定義		Connector definition
+端子の定義を入れてください。入れるまでは端子なしになります。定義は、カスタマイズのウィンドウで作れます。		Assign a connector definition. Until you do, there is no connector. You can create definitions in the Customize window. 
+端子を登録する（カスタマイズを開く）		Register a connector (open Customize)
+Tools > TokageWorks > Ports and Custom Connectors の「登録した端子」を開く		Open "Registered connector" in Tools > TokageWorks > Ports and Custom Connectors
+この定義にはメッシュが入っていません。入れるまでは端子なしになります。		This definition has no mesh. Until one is assigned, there is no connector. 
+向きを指定		Set direction
+ケーブルがこの端から出ていく向きを決める。根元がまっすぐになり、端子が機材にまっすぐ挿さる。Scene ビューで点を選ぶと矢印が出る		Sets the direction the cable leaves this end. The base goes straight and the connector plugs straight into the equipment. Select the point in the Scene view to show an arrow
+面に垂直		Perpendicular to surface
+クリックして置いた面から、まっすぐ出る向きにする。端子の付いた端は、端子が面に挿さる位置に置く		Leaves straight out from the surface you clicked. An end with a connector is placed where the connector plugs into the surface
+向き		Direction
+ケーブルが出ていく向き（ワールド座標）		Direction the cable leaves (world coordinates)
+ケーブルの出る向き (度)		Cable exit direction (deg)
+差し込み口を正面から見た向きです。Scene ビューの黄色い矢印の向きにケーブルが出ます。		The direction as seen facing the socket. The cable leaves along the yellow arrow in the Scene view. 
+Scene ビューの黄色い矢印の向きにケーブルが出ます。		The cable leaves along the yellow arrow in the Scene view. 
+端子の回転 (度)		Connector rotation (deg)
+端子を\n変える		Change\nconnector
+この端の端子を {0} にする		Set this end's connector to {0}
+下		Down
+左		Left
+右		Right
+床や壁に這わせる		Along floor / wall
+床や壁に、テープやクリップでケーブルを留めていく。留めた所は動かず、留めた間はほぼ張る。留めていない所は、たるみのぶんだけ緩む		Fasten the cable to the floor or wall with tape or clips as you go. Fastened points do not move, and the cable is nearly taut between them. Unfastened parts loosen by the amount of slack
+留めるのを終える		Finish fastening
+留める点を置くのをやめる（Esc でもやめられる）		Stop placing fastening points (Esc also stops)
+押してから、Scene ビューで、這わせる所の始まり・角・終わりを順にクリックする。離れた 2 点の間は、「間隔」ごとに自動で留める		Press, then in the Scene view click the beginning, corners and end of the run in order. Between two distant points, it fastens automatically at every "Spacing"
+テープで留める		Fasten with tape
+床に貼るテープで留める。{0}		Fasten with tape stuck to the floor. {0}
+クリップで留める		Fasten with clip
+壁に打つ金具（ケーブルクリップ）で留める。{0}		Fasten with wall-mounted hardware (cable clips). {0}
+テープやクリップで留めて保存したケーブルの、留めた所の横に並べて留める（何本かをまとめて机の脚や床に這わせるとき）。両端を置いてから使う。束ねるのは置くときだけで、あとで元のケーブルを直しても、ついて来ない		Fastens beside the fastened parts of a saved cable that was fastened with tape or clips (for running several cables together along a desk leg or the floor). Use it after placing both ends. Bundling happens only at placement; if you edit the original cable later, this one does not follow
+Scene でケーブルをクリック		Click a cable in Scene
+押してから、Scene ビューで、束ねたい相手（留めて保存したケーブル）をクリックする。相手の留める点の横に、太さぶんずらして留める点を置く		Press, then in the Scene view click the cable to bundle with (a saved, fastened cable). Fastening points are placed beside its fastening points, offset by the thickness
+留め具		Fastener
+これから足す留める点の留め具。置いたあとは、行の「留め具」で変える		Fastener for the fastening points you add from now on. After placing, change it with "Fastener" on the row
+留める点の留め具。置いたあとに変えると、このケーブルの留める点がすべて変わる		Fastener for the fastening points. Changing it after placing changes all fastening points of this cable
+間隔 (cm)		Spacing (cm)
+留める点と点の間隔。離れた 2 点をクリックすると、間をこの間隔で自動的に留める。置いたあとに変えると、まっすぐ留めた所を、この間隔で留め直す。0 にすると、クリックした所だけを留める		Spacing between fastening points. Click two distant points to fasten automatically at this spacing in between. Changing it after placing re-fastens the straight fastened parts at this spacing. Set 0 to fasten only where you click
+数		Count
+留める点の数。入れた数にいちばん近くなるように、間隔を決め直す（両端と角の留める点は残るので、それより少なくはならない）		Number of fastening points. The spacing is re-set so the count comes as close as possible to the number you enter (fastening points at both ends and at corners always stay, so it cannot go below that)
+「間隔」と「数」は連動します。片方を変えると、もう片方も変わります。		"Spacing" and "Count" are linked. Changing one changes the other. 
+留め {0}〜{1} の長さ (m)		Length of fastenings {0}-{1} (m)
+まっすぐ留めた所の長さ。数字を入れると、始まりの点は動かさずに、終わりの点とその先の留める点を同じだけずらす		Length of the part fastened in a straight line. Enter a number to shift the end point and the fastening points after it by the same amount, without moving the start point
+テープの幅 (cm)		Tape width (cm)
+留めた間の余り (%)		Excess between fastenings (%)
+留めた点と点の間の長さに、この割合の長さを足す。0 でぴんと張り、大きいほど留めた間が緩む（壁では垂れる）		Adds this percentage to the length between fastening points. 0 pulls it taut; larger values loosen the cable between fastenings (it sags on walls)
+中間点		Waypoints
+経路を寄せたい所に置く。「固定」を ON にすると、ケーブルが必ずそこを通る		Place these where you want to pull the route. Turn "Pin" ON to make the cable always pass through that point
+追加を終える		Finish adding
+Scene でクリックして追加		Click in Scene to add
+ほかの通し方		Other routing options
+棒に巻きつける		Wrap around a pole
+スタンドの支柱のような棒に、ケーブルを巻きつける。棒の、巻き始めと巻き終わりの 2 か所をクリックする		Wraps the cable around a pole, such as the post of a stand. Click two spots on the pole: where the wrap starts and where it ends
+棒を 2 か所クリックして追加		Click 2 spots on a pole to add
+押してから、Scene ビューで棒（スタンドの支柱など）の、巻き始めと巻き終わりをクリックする。順番はどちらが先でもよい。壁のような広い面は受け付けない		Press this, then in the Scene view click where the wrap starts and where it ends on a pole (such as the post of a stand). Either one can be first. Wide surfaces such as walls are not accepted
+区間 {0}		Section {0}
+まっすぐ留めたひとまとまり（角と、面の変わり目で分かれる）。押すと、Scene ビューでこの区間の終わりの留める点を選ぶ		One group fastened in a straight line (split at corners and where the surface changes). Press to select this section's last fastening point in the Scene view
+この区間を留めた物：{0}（{1}）		This section is fastened to: {0} ({1})
+この区間を留めた面の向き。上の面は床や天板の上、横の面は壁や机の脚、縁		Direction of the surface this section is fastened to. A top surface is the top of a floor or tabletop; a side surface is a wall, a desk leg or an edge
+{0} か所		{0} points
+この区間の留める点の数。上の「数」か「間隔」で変える		Number of fastening points in this section. Change it with "Count" or "Spacing" above
+長さ (m)		Length (m)
+この区間の長さ。数字を入れると、始まりは動かさずに、終わりの留める点とその先の留める点を同じだけずらす		Length of this section. Enter a number to shift the last fastening point and the fastening points after it by the same amount, without moving the start
+この区間の留める点を消す		Delete this section's fastening points
+選んだ留める点を消す		Delete selected fastening point
+Scene ビューで選んでいる留める点（矢印が出ている点）を、1 つだけ消す。ほかの点を消すときは、Scene ビューでその点（橙）をクリックして選ぶ		Deletes only the fastening point selected in the Scene view (the one showing arrows). To delete another point, click that point (orange) in the Scene view to select it
+沿う 		Along 
+巻き 		Wrap 
+留め 		Fasten 
+中間 		Point 
+「{0}」に沿う {1:0.00} m		Alongside "{0}": {1:0.00} m
+巻き始めの位置		Wrap start position
+棒の軸の上の、巻き始めの位置		Position along the pole's axis where the wrap starts
+向きを自動に		Auto direction
+Scene ビューで回した向きをやめて、前後の点から決める向きに戻す		Discards the direction you rotated in the Scene view and goes back to the direction decided from the neighboring points
+沿わせるのをやめる		Stop running alongside
+この巻きつけを消す		Delete this wrap
+この中間点を消す		Delete this waypoint
+巻き数		Turns
+棒のまわりを回る回数。巻く範囲は、Scene ビューで点を選んで動かす		Number of times the cable goes around the pole. To change the wrapped range, select and move the points in the Scene view
+逆回り		Reverse
+巻く向きを逆にする		Reverses the wrap direction
+ガイド		Guide
+はじめの形を寄せるだけ。なじませると、点から離れる		Only pulls the initial shape closer. The cable moves away from the point when settled
+引き寄せる		Pull
+なじませるあいだも、この点へ引き寄せる。重さや机に負けると離れる		Keeps pulling toward this point while settling. The cable moves away if weight or a desk wins
+固定		Pin
+必ずこの点を通る		Always passes through this point
+強さ (%)		Strength (%)
+引き寄せる強さ。大きいほど、点の近くを通る。100 でも、重さや机に負ければ少し離れる		How strongly to pull. Larger values pass closer to the point. Even at 100, the cable moves away a little if weight or a desk wins
+巻き終わりの位置		Wrap end position
+棒の軸の上の、巻き終わりの位置		Position along the pole's axis where the wrap ends
+棒のまわりを回る回数		Number of times the cable goes around the pole
+巻きの不ぞろい		Wrap irregularity
+0: 等間隔のきれいな螺旋 / 大きいほど、巻きの間隔が不ぞろいになり、ところどころ棒から少し浮く		0: a neat, evenly spaced spiral / Larger values make the spacing between turns uneven and lift the cable slightly off the pole in places
+棒の半径 (mm)		Pole radius (mm)
+クリックした所から測った値。巻きが棒にめり込む・浮くときに直す		Measured from where you clicked. Adjust it when the wrap sinks into the pole or floats off it
+巻き始めの角度 (度)		Wrap start angle (deg)
+棒のまわりの、どの角度から巻き始めるか		The angle around the pole where the wrap starts
+3　置き方		3  Lay style
+{0}。蛇行・ループ・巻き癖・広がる範囲をまとめて変える		{0}. Changes meander, loops, curl and spread range together
+別の形にする		Try another shape
+乱数の種を変えて、同じ設定で別の形を作る		Changes the random seed to make a different shape with the same settings
+　		   
+乱数の種		Random seed
+蛇行の強さ		Meander strength
+蛇行の細かさ (m)		Meander scale (m)
+ループの量		Loop amount
+ループを 1 か所に巻く		Coil loops in one place
+巻き癖の強さ		Curl strength
+広がる範囲 (m)		Spread range (m)
+4　物理・衝突		4  Physics & collision
+形を保つ強さ		Shape retention
+重力 (m/s²)		Gravity (m/s²)
+摩擦		Friction
+減衰		Damping
+ケーブル同士の衝突		Cable-to-cable collision
+シーンとの衝突		Collision with scene
+衝突レイヤー		Collision layers
+仮の床を使う		Use stand-in floor
+サブステップ数		Substeps
+最大ステップ数		Max steps
+5　メッシュ		5  Mesh
+両端のまっすぐな長さ (m)		Straight length at ends (m)
+1 巻きの点の数		Points per turn
+線の円周の分割数		Wire radial segments
+円周の分割数		Radial segments
+間引きの許容ずれ (m)		Simplify tolerance (m)
+折れの上限 (度)		Max bend (deg)
+サンプル間隔 (m)		Sample spacing (m)
+実際に使う間隔は {0:0.0} mm です（折れの上限を使うため）。		The spacing actually used is {0:0.0} mm (because the max bend is applied). 
+分かれる長さ (m)		Split length (m)
+差し込み口の間隔 (m)		Socket spacing (m)
+端の丸みの段数		End rounding steps
+端の丸みの高さ		End rounding height
+ライトマップ UV を作る		Generate lightmap UVs
+6　仕上げ		6  Finish
+4　仕上げ		4  Finish
+止める		Stop
+重力でなじませるのを止める（形は残る）		Stops settling with gravity (the shape stays)
+重力でなじませる		Settle with gravity
+今の形から、重力と衝突を計算して、床や机に沿わせる。両端を置いたら、まずこれを押す		Calculates gravity and collisions from the current shape so the cable rests on the floor and desks. Press this first after placing both ends
+点をつまんで直す		Grab a point to adjust
+押してから、Scene ビューでケーブルの気になる所をクリックしてつまみ、矢印で動かす。形の一部だけを直したいときに使う		Press this, then in the Scene view click and grab the part of the cable you want to fix, and move it with the arrows. Use it to adjust only part of the shape
+点を隠して仕上がりを見る		Hide points to preview
+Scene ビューの点・名札・ハンドルを消して、ケーブルと留め具の仕上がりだけを見る。もう一度押すか、何かを置き始めると戻る		Hides the points, labels and handles in the Scene view so you see only the finished cable and fasteners. Press again or start placing something to bring them back
+形を作り直す		Rebuild shape
+初期形状を作り直す（重力でなじませる前の形になる）		Rebuilds the initial shape (the shape before settling with gravity)
+初期形状に戻す		Reset to initial shape
+重力でなじませる前・つまむ前の形に戻す		Goes back to the shape before settling with gravity or grabbing
+設定や点を変えたら、自動で形を作り直す		Rebuild the shape automatically when settings or points change
+OFF にすると「形を作り直す」を押すまで形を作り直さない		When OFF, the shape is not rebuilt until you press "Rebuild shape"
+アセットとオブジェクトの名前。同じ名前があれば連番を付ける		Name of the asset and object. A number is appended if the name already exists
+再編集中のケーブルを今の形で更新する		Updates the cable being re-edited with the current shape
+別名で保存		Save as
+元のケーブルは残して、新しいケーブルとして保存する		Keeps the original cable and saves this as a new cable
+保存		Save
+今の形をメッシュにして、シーンに置く		Turns the current shape into a mesh and places it in the scene
+保存先フォルダ		Save folder
+動かす範囲 (m)		Move range (m)
+つまんだ点と一緒に動く、ケーブルに沿った長さ		Length along the cable that moves together with the grabbed point
+つまんだ点の固定を解除		Unpin grabbed point
+つまんだ点を固定		Pin grabbed point
+固定をすべて解除		Unpin all
+{0}にケーブル用の Collider を付ける		Add a cable collider to {0}
+この物の子に「Cable Collider」を作り、同じ形の Mesh Collider を付ける。この物そのものは変えない。タグが EditorOnly なので、アップロードしたワールドには入らない。Ctrl+Z で戻せる		Creates "Cable Collider" as a child of this object and adds a Mesh Collider of the same shape. The object itself is not changed. Its tag is EditorOnly, so it is not included in the uploaded world. Ctrl+Z reverts it
+中間点の追加を終える		Finish adding waypoints
+中間点を足す		Add a waypoint
+押してから、Scene ビューで、赤い印の外側（突き抜けている物の外。手前や上）をクリックする		Press this, then in the Scene view click outside the red mark (outside the object the cable passes through, in front of or above it)
+# --- UI/CableGeneratorWindow.Home.cs
+（シェーダーが無いので Standard）		 (no shader found, using Standard)
+新しく作るケーブルに使うマテリアルの種類（シェーダー）。自動は、プロジェクトにあるシェーダーで決める		Material type (shader) used for newly created cables. Auto picks from the shaders in the project
+ケーブル {0} 本		{0} cable(s)
+小物 {0} 個		{0} prop(s)
+ケーブル {0} 本と小物 {1} 個		{0} cable(s) and {1} prop(s)
+シーンのケーブルのマテリアルを切り替える（{0} 本）		Switch materials of cables in scene ({0})
+シーンのケーブルと小物のマテリアルを切り替える（{0} 本・{1} 個）		Switch materials of cables and props in scene ({0} / {1})
+保存済みのケーブルと、同梱の小物（電源タップ、ケーブルリール）のマテリアルを、上で選んだ種類に差し替える。独自のマテリアルを付けたものは変えない		Replaces the materials of saved cables and the bundled props (power strip, cable reel) with the type selected above. Items with your own materials are not changed
+マテリアルを切り替える		Switch materials
+シーンの{0}のマテリアルを {1} に切り替えます。\n形は変わりません。Undo で戻せます。		Switches the materials of {0} in the scene to {1}.\nShapes do not change. You can revert with Undo. 
+切り替える		Switch
+小物を置く		Place props
+差し込み口に「つなぐ先」の目印が付いた小物を、Scene ビューの中心に置く。マテリアルは上で選んだ種類になる		Places a prop whose sockets have "Port" markers at the center of the Scene view. Its material is the type selected above
+{0}のプレハブが見つかりません（{1}）		Prefab for {0} not found ({1})
+言語 / Language		Language / 言語
+ウィンドウとログの言語。「自動」は、Unity の言語が日本語なら日本語、ほかは英語。マニュアルは日本語		Language of the window and log lines. "Auto" is Japanese when Unity is in Japanese, English otherwise. The manual is in Japanese
+カスタマイズ		Customize
+自分の機材につなぐ先（差し込み口）を作る、自分のメッシュを端子として登録する。別のウィンドウで行う		Create ports (sockets) on your own equipment, or register your own mesh as a connector. This is done in a separate window
+つなぐ先・登録した端子を作る		Create ports / registered connectors
+カスタマイズのウィンドウを開く（Tools > TokageWorks > Ports and Custom Connectors）		Opens the customization window (Tools > TokageWorks > Ports and Custom Connectors)
+＋ 新しいケーブルを作る		+ New cable
+シーンのケーブル（{0}）		Cables in scene ({0})
+Scene でこのケーブルを選ぶ		Select this cable in the Scene
+突き抜けている		Passing through
+合わせ直した形が、机や機材を突き抜けている。右のボタンで開いて直す		The re-fitted shape passes through a desk or equipment. Open it with the button on the right and fix it
+編集して直す		Edit to fix
+編集		Edit
+離れているケーブルを合わせ直す（{0} 本）		Re-fit detached cables ({0})
+つなぐ先（機材）を動かしたあとに使う。ケーブルの端をつなぐ先へ合わせて、上書き保存する		Use after moving a port (equipment). Fits the cable ends to their ports and overwrites the saved cables
+直前の保存：{0}		Last save: {0}
+元に戻す		Revert
+この保存の前の状態に、ケーブルを戻す		Reverts the cables to the state before this save
+{0}\n\nこの保存の前の状態に、ケーブルを戻します。		{0}\n\nThis reverts the cables to the state before this save. 
+戻す		Revert
+# --- UI/CableLinkGizmos.cs
+　ケーブルの端と {0:0} cm		　{0:0} cm from the cable end
+　ケーブルの端と {0:0.#} mm		　{0:0.#} mm from the cable end
+# --- UI/CableSceneHandles.cs
+面から浮いている		Floating off the surface
+「{0}」を突き抜け		Passes through "{0}"
+突き抜け		Passes through
+巻き終わり		Wrap end
+巻きつけ 		Wrap 
+固定 		Pin 
+引寄 		Pull 
+（つなぐ先）		 (port)
+：{0}		: {0}
+：端子なし（{0} は{1}に付きます）		: no connector ({0} goes on the {1})
+クリックで{0}を置く{1}（Esc で終了）		Click to place the {0}{1} (Esc to finish)
+クリックで中間点を追加（Esc で終了）		Click to add a waypoint (Esc to finish)
+クリックした所を{0}で留める。始まり・角・終わりを順にクリック{1}（前の点から、まっすぐか直角にそろう。斜めに置くときは Shift を押しながら。Esc で終了）		Click to fasten that spot with {0}. Click the start, corners and end in order{1} (each point lines up straight or at a right angle from the previous one. Hold Shift to place diagonally. Esc to finish)
+。間は {0:0.#} cm ごとに自動で留める		. In between, it is fastened automatically every {0:0.#} cm
+点をクリックしてつまみ、矢印で動かす（Esc で終了）		Click a point to grab it, then move it with the arrows (Esc to finish)
+束ねる相手のケーブル（テープやクリップで留めて保存したケーブル）をクリック。留めた所の横に並べて留めます（Esc で終了）		Click the cable to bundle with (a cable saved with tape or clip fastenings). This cable is fastened side by side next to its fastenings (Esc to finish)
+沿わせるケーブル（保存したケーブル）をクリック。作っている途中のケーブルは白い線で出しています（Esc で終了）		Click the cable to run alongside (a saved cable). The cable you are making is shown as a white line (Esc to finish)
+棒の、巻く範囲のもう一方の端をクリック（巻いた所の先は棒を離れる。床へ下ろすなら根元の近くまで。Esc で終了）		Click the other end of the range to wrap on the pole (past the wrap, the cable leaves the pole. To bring it down to the floor, go close to the base. Esc to finish)
+棒の、巻く範囲の端をクリック（上下どちらからでもよい。Esc で終了）		Click one end of the range to wrap on the pole (top or bottom first, either is fine. Esc to finish)
+　水色の丸は差し込み口。丸の中をクリックすると、つながります		　Light blue circles are sockets. Click inside a circle to connect
+　そろえた		　Aligned
+　高さ {0:0} cm		　Height {0:0} cm
+始点から {0:0.00} m		{0:0.00} m from start
+終点から {0:0.00} m		{0:0.00} m from end
+{0}高さ {1:0} cm		{0}height {1:0} cm
+ここには Collider がありません。留める点は、Collider のある面（床・壁・机など）の上に置きます。		There is no Collider here. Place fastening points on a surface with a Collider (floor, wall, desk, etc.). 
+ここに見えている物には Collider がありません。留める点は、Collider のある面の上に置きます。		The object you see here has no Collider. Place fastening points on a surface with a Collider. 
+クリックでつなぐ：{0}		Click to connect: {0}
+（「{0}」が使用中）		 (in use by "{0}")
+（{0} 用。いまの端子と違います）		 (for {0}; differs from the current connector)
+ここは棒として測れません。棒の上をクリックしてください（細い棒は、寄ると当てやすい）		This cannot be measured as a pole. Click on a pole (thin poles are easier to hit when you move closer)
+巻き始めと同じ所です。棒の、離れた所をクリックしてください		This is the same spot as the wrap start. Click a spot farther along the pole
+巻き始めと太さが大きく違います。同じ棒の上をクリックしてください		The thickness differs greatly from the wrap start. Click on the same pole
+留めていないケーブルとは束ねられません。束ねる相手は、テープやクリップで留めて保存したケーブルです		Cannot bundle with a cable that is not fastened. Bundle with a cable saved with tape or clip fastenings
+束ねられるケーブルがありません。先に、1 本目をテープやクリップで留めて保存してください		There are no cables to bundle with. First fasten the first cable with tape or clips and save it
+ここにはケーブルがありません。留めて保存したケーブルにマウスを近づけ、緑の線が出たらクリックしてください		There is no cable here. Move the mouse near a cable saved with fastenings and click when a green line appears
+沿わせられるケーブルがありません。先に、ほかのケーブルを保存してください		There are no cables to run alongside. Save another cable first
+ここには沿わせられるケーブルがありません。ケーブルにマウスを近づけ、緑の線が出たらクリックしてください		There is no cable to run alongside here. Move the mouse near a cable and click when a green line appears

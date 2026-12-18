@@ -126,13 +126,17 @@ namespace TokageWorks
             Assert.AreSame(CablePresets.Find("置き方: 余りを束ねて置いた"), CablePresets.Find("置き方: 余りを巻いて置いた"), "前の版の名前でも引ける");
             foreach (CablePresets.Preset style in CablePresets.STYLES) Assert.AreEqual("【" + style.shortName + "】", style.ShortLabel);
 
-            // 差し込み口：書く名前と、[ ] の読み方は同じ。メニューに出す名前だけが変わる
-            Assert.AreEqual("Port [フォーン]", CablePort.NameFor(CableConnectorType.Phone));
-            Assert.AreEqual("フォーン", CablePort.TagOf(CableConnectorType.Phone));
+            // 差し込み口：[ ] の読み方は同じ。日本語でないときは、[ ] に英数字の名前を書く（日本語が読めなくても分かるように）
+            Assert.AreEqual("Port [phone]", CablePort.NameFor(CableConnectorType.Phone));
+            Assert.AreEqual("phone", CablePort.TagOf(CableConnectorType.Phone));
+            Assert.AreEqual("phone", CablePort.CanonicalTag("フォーン"), "日本語で書いてある名前も、メニューでは同じ項目として選ばれる");
+            Assert.AreEqual("RCA, フォーン", CablePort.CanonicalTag("RCA, フォーン"), "手で書いた組み合わせは、そのまま");
+            Assert.AreEqual("【フォーン】", CablePort.TagLabel("phone"));
             var items = new System.Collections.Generic.List<string>();
             var tags = new System.Collections.Generic.List<string>();
             CablePort.TagMenu(items, tags);
-            CollectionAssert.AreEqual(tagsJa, tags);
+            Assert.AreEqual(tagsJa.Count, tags.Count);
+            for (int i = 0; i < tags.Count; i++) Assert.AreEqual(CablePort.TypeOfTag(tagsJa[i]), CablePort.TypeOfTag(tags[i]), "同じ並びで、同じ端子を指す: " + tags[i]);
             Assert.AreEqual(itemsJa.Count, items.Count);
             Assert.AreEqual(23, tags.Count);
             Assert.AreEqual("【フォーン】", CablePort.TagLabel("フォーン"));
@@ -178,10 +182,15 @@ namespace TokageWorks
         }
 
         [Test]
-        public void Shipped_OnlyJapanese_SoNoLanguageSwitchIsShown()
+        public void Shipped_JapaneseAndEnglish()
         {
-            // 2 つ目の言語の表を入れるまで、切り替えの欄は出さない。表を足したら、欄と一緒にこのテストを直す
-            CollectionAssert.AreEqual(new[] { "ja" }, L.Available);
+            // 言語が 2 つ以上あるので、最初の画面に言語の欄が出る
+            CollectionAssert.AreEqual(new[] { "ja", "en" }, L.Available);
+            L.SetOverride("en");
+            Assert.AreEqual("en", L.Current);
+            Assert.AreEqual("Save", L.T("保存"));
+            Assert.AreEqual("日本語", CableEditSession.LanguageName(L.JAPANESE), "言語の名前は、どの言語でも同じ文字で出す");
+            Assert.AreEqual("English", CableEditSession.LanguageName("en"));
         }
 
         [Test]
@@ -195,10 +204,13 @@ namespace TokageWorks
         }
 
         [Test]
-        public void Auto_FollowsTheEditorLanguage_AndFallsBackToJapanese()
+        public void TestsRunInJapanese_WhateverThisPcIsSetTo()
         {
-            // 設定が自動で、表がまだ無いので、Unity が何語でも日本語になる
-            if (EditorPrefs.GetString(L.PREF_KEY, L.AUTO) != L.AUTO) Assert.Ignore("この PC では言語を選んである");
+            // テストの始めに日本語にしてある（CableTestLanguage）。SetOverride(null) で戻しても、設定や Unity の言語にはならない
+            Assert.AreEqual("ja", L.Current);
+            L.SetOverride("en");
+            Assert.AreEqual("en", L.Current);
+            L.SetOverride(null);
             Assert.AreEqual("ja", L.Current);
         }
 

@@ -60,9 +60,30 @@ namespace TokageWorks
         {
             foreach (Tag tag in TAGS)
             {
-                if (System.Array.IndexOf(tag.types, type) >= 0) return tag.text;
+                if (System.Array.IndexOf(tag.types, type) >= 0) return Written(tag);
             }
             return null;
+        }
+
+        // ツールがつなぐ先の名前の [ ] に書く名前。日本語のときは今までどおり日本語、ほかの言語では英数字の名前（読む側は、どちらでも合う）
+        private static string Written(Tag tag)
+        {
+            return L.Current == L.JAPANESE ? tag.text : tag.id;
+        }
+
+        /// <summary>
+        /// [ ] の中の名前が、ツールの知っている名前 1 つ（日本語でも英数字でも）なら、いまの言語で書く名前にして返す。
+        /// 手で書いたもの（「RCA, フォーン」など）は、そのまま返す。メニューで、いま選ばれている項目を見つけるのに使う
+        /// </summary>
+        internal static string CanonicalTag(string tag)
+        {
+            if (string.IsNullOrEmpty(tag)) return tag;
+            string text = Normalize(tag);
+            foreach (Tag known in TAGS)
+            {
+                if (Matches(known, text)) return Written(known);
+            }
+            return tag;
         }
 
         /// <summary>TagOf の、英数字の名前（"hdmi"、"xlr-male" など）。無ければ null</summary>
@@ -226,7 +247,7 @@ namespace TokageWorks
             if (string.IsNullOrEmpty(tag)) return tag;
             foreach (Tag known in TAGS)
             {
-                if (known.text == tag) return L.T(tag);
+                if (known.text == tag || known.id == tag) return L.T(known.text);
             }
             return tag;
         }
@@ -242,7 +263,7 @@ namespace TokageWorks
                 {
                     if (tag.group != group) continue;
                     items.Add(L.T(group) + "/" + L.T(tag.text));
-                    tags.Add(tag.text);
+                    tags.Add(Written(tag));
                 }
             }
         }

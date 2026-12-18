@@ -67,6 +67,86 @@ namespace TokageWorks
             return entries;
         }
 
+        /// <summary>訳の表の 1 つの欄に書く形にする（改行・タブ・\ を \n・\t・\\ にする）</summary>
+        public static string Escape(string text)
+        {
+            return text.Replace("\\", "\\\\").Replace("\n", "\\n").Replace("\t", "\\t").Replace("\r", string.Empty);
+        }
+
+        /// <summary>訳の表の 1 つの欄を、元の文に戻す</summary>
+        public static string Unescape(string cell)
+        {
+            var sb = new StringBuilder(cell.Length);
+            for (int i = 0; i < cell.Length; i++)
+            {
+                char c = cell[i];
+                if (c != '\\' || i + 1 >= cell.Length) { sb.Append(c); continue; }
+                char next = cell[++i];
+                if (next == 'n') sb.Append('\n');
+                else if (next == 't') sb.Append('\t');
+                else if (next == '\\') sb.Append('\\');
+                else sb.Append('\\').Append(next);
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>訳の表（「日本語 タブ 文脈 タブ 訳」の行）を読む。訳が空の行も入る。文脈つきの行は「日本語 \u0001 文脈」がキー</summary>
+        public static Dictionary<string, string> ReadTable(string table)
+        {
+            var rows = new Dictionary<string, string>();
+            foreach (string raw in table.Split('\n'))
+            {
+                string line = raw.TrimEnd('\r');
+                if (line.Length == 0 || line[0] == '#') continue;
+                string[] cells = line.Split('\t');
+                string source = Unescape(cells[0]);
+                string context = cells.Length > 1 ? Unescape(cells[1]) : string.Empty;
+                rows[context.Length == 0 ? source : source + "\u0001" + context] = cells.Length > 2 ? Unescape(cells[2]) : string.Empty;
+            }
+            return rows;
+        }
+
+        /// <summary>
+        /// 訳の表を作り直す：コードにある文（L を通すもの）を、ファイルごとに、出てくる順に並べる。
+        /// existing（今の表）にある訳は残し、コードから消えた文の行は落とす。新しい文は、訳を空にして足す
+        /// </summary>
+        public static string BuildTable(string existing)
+        {
+            Dictionary<string, string> old = ReadTable(existing ?? string.Empty);
+            var sb = new StringBuilder();
+            foreach (string raw in (existing ?? string.Empty).Split('\n'))
+            {
+                // 先頭の注釈（表の説明）は残す
+                string line = raw.TrimEnd('\r');
+                if (line.Length == 0 || line[0] != '#' || line.StartsWith("# ---")) break;
+                sb.Append(line).Append('\n');
+            }
+            var seen = new HashSet<string>();
+            string file = null;
+            foreach (Entry entry in Collect())
+            {
+                if (entry.place == Place.Bare || !seen.Add(entry.text)) continue;
+                if (entry.file != file)
+                {
+                    file = entry.file;
+                    sb.Append("# --- ").Append(file).Append('\n');
+                }
+                string translated;
+                old.TryGetValue(entry.text, out translated);
+                sb.Append(Escape(entry.text)).Append("\t\t").Append(Escape(translated ?? string.Empty)).Append('\n');
+            }
+            // 文脈つきの行（同じ文で意味が違うもの）は、手で足したものなので残す
+            bool header = false;
+            foreach (var pair in old)
+            {
+                int at = pair.Key.IndexOf('\u0001');
+                if (at < 0 || !seen.Contains(pair.Key.Substring(0, at))) continue;
+                if (!header) { sb.Append("# --- 文脈つき\n"); header = true; }
+                sb.Append(Escape(pair.Key.Substring(0, at))).Append('\t').Append(Escape(pair.Key.Substring(at + 1))).Append('\t').Append(Escape(pair.Value)).Append('\n');
+            }
+            return sb.ToString();
+        }
+
         /// <summary>C# の文字（ファイルの全体でも、式の一部でもよい）から、日本語の文字列を拾って entries に足す</summary>
         public static void Scan(string source, string file, List<Entry> entries)
         {

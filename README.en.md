@@ -8,7 +8,7 @@ A Unity editor tool that creates cables which sag naturally over floors and desk
 
 After saving, only a MeshFilter and a MeshRenderer stay in the scene. No custom components or scripts are left behind, so the cables work in VRChat worlds as they are.
 
-The window and the manual are in Japanese. This page gives the Japanese button labels next to their English meaning.
+The window and its log lines are in Japanese or English: choose with "言語 / Language" at the bottom of the window's first screen ("Auto" is English unless Unity itself is set to Japanese). The manual is in Japanese, so this page gives the Japanese button labels next to the English ones.
 
 ## Requirements
 
@@ -36,7 +36,7 @@ On 2026-12-13 the repository and the VCC listing moved from khlizard to tokage-w
 ## Usage
 
 1. Open `Tools > TokageWorks > Cable Generator` from the Unity menu
-2. Press "＋ 新しいケーブルを作る" (Create a new cable) and choose a preset from "プリセット" (Preset)
+2. Press "＋ 新しいケーブルを作る" (+ New cable) and choose a preset from "プリセット" (Preset)
 3. Click the start point and the end point in the Scene view
 4. Press "重力でなじませる" (Settle with gravity), and when the shape has settled, press "保存" (Save)
 
@@ -46,7 +46,7 @@ Other buttons you will use often:
 
 | Label | Meaning |
 |---|---|
-| きれいめ / 無造作 / 輪にして置く | Layout style: Tidy / Casual / Coiled |
+| きれいめ / 無造作 / 輪にして置く | Lay style: Neat / Casual / Coil |
 | 別の形にする | Try another shape |
 | 離れているケーブルを合わせ直す | Re-fit cables whose equipment has been moved |
 | 床や壁に這わせる / テープで留める・クリップで留める | Run straight along a floor or wall: click where the run starts, turns and ends. The cable is fastened there with tape or clips (also every 50 cm in between) and sags only slightly between them |
@@ -75,7 +75,7 @@ Details are in the [manual](Packages/works.tokage.cable-generator/Manual/CableGe
 
 ### Bundled props
 
-The package includes four models: a 6-outlet power strip, a black household power strip (5 outlets on top and 1 on the end), a cable reel, and an AC adapter brick (the box in the middle of a laptop-style power cord). Place them with "小物を置く" (Place a prop) on the first screen of the window: "電源タップ" is the power strip, "家庭用タップ" is the household power strip, "ケーブルリール" is the cable reel, and "AC アダプター" is the adapter brick (plug a power cable into `Port_AC`, and start the DC cord from `Port_DC`). Their outlets carry markers (`Port_Outlet1` and so on) that you can set as the "つなぐ先" (Connect to) of a cable end. For your own equipment, add an empty child object where the socket is (+Z pointing out) and it works as a marker too. Put the expected connector in its name, such as `Port_In [HDMI]`, and the window warns you when a cable with a different connector is connected. Props placed this way get a "Cable Collider" (EditorOnly), so cables rest on them.
+The package includes four models: a 6-outlet power strip, a black household power strip (5 outlets on top and 1 on the end), a cable reel, and an AC adapter brick (the box in the middle of a laptop-style power cord). Place them with "小物を置く" (Place props) on the first screen of the window: "電源タップ" is the power strip, "家庭用タップ" is the household power strip, "ケーブルリール" is the cable reel, and "AC アダプター" is the adapter brick (plug a power cable into `Port_AC`, and start the DC cord from `Port_DC`). Their outlets carry markers (`Port_Outlet1` and so on) that you can set as the "つなぐ先" (Connect to) of a cable end. For your own equipment, add an empty child object where the socket is (+Z pointing out) and it works as a marker too. Put the expected connector in its name, such as `Port_In [HDMI]`, and the window warns you when a cable with a different connector is connected. Props placed this way get a "Cable Collider" (EditorOnly), so cables rest on them.
 
 ![The bundled power strip, household power strip, and cable reel](Packages/works.tokage.cable-generator/Manual/Images~/props.jpg)
 
@@ -102,7 +102,7 @@ The package code (`Packages/works.tokage.cable-generator/Editor`) is split into 
 
 `CableAutoRouter.cs` and `CablePipeline.cs`, directly under `Editor`, are the entry points for scripts. `AI/SKILL.md` in the package is a guide (in Japanese) for asking an AI agent to wire a scene by script. The test `CableAiGuideTests` checks that its lists of fields, presets and connectors match the code and that its examples compile; after editing an example, re-record `Tests/CableAiGuideExamples.cs` with `CABLE_GOLDEN_RECORD=1`.
 
-Text shown in windows and logs is written in Japanese as `L.T("text")`, or `L.F("{0}が {1} cm 動きます", name, length)` when it takes values. Japanese is the only language included today; adding `Editor/Text/<language>.tsv` (a tab-separated table of Japanese, context and translation) makes the tool show that language. A test (`CableTextGuardTests`) catches text that is not wrapped.
+Text shown in windows and logs is written in Japanese as `L.T("text")`, or `L.F("{0}が {1} cm 動きます", name, length)` when it takes values. Translations live in `Editor/Text/<language>.tsv` (a tab-separated table of Japanese, context and translation); English (`en.tsv`) is included, and adding another table makes the tool show that language. Tests (`CableTextGuardTests`) catch text that is not wrapped and text that has no translation; after adding text, run the tests with `CABLE_GOLDEN_RECORD=1` to add the new rows to the tables, then fill in the translations. Tests always run in Japanese, whatever the language setting of the PC.
 
 Run the tests in the Test Runner (EditMode). From the command line:
 

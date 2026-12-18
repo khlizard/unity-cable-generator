@@ -28,6 +28,8 @@
 
 くわしい説明は [マニュアル](Manual/CableGenerator_Manual.md) にあります。同じ内容の `Manual/CableGenerator_Manual.html` は、ブラウザで開けます。
 
+画面とログは、日本語と英語で出せます（最初の画面のいちばん下の「言語 / Language」。マニュアルは日本語です）。
+
 スクリプトからも作れます（マニュアルの付録 D）。AI のエージェントに配線を頼むときは、`AI/SKILL.md` を読ませます。
 
 ## ライセンス

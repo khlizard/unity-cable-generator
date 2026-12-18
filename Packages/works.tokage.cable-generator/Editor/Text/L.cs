@@ -45,6 +45,7 @@ namespace TokageWorks
         private static readonly Dictionary<string, Dictionary<string, string>> tables = new Dictionary<string, Dictionary<string, string>>();
         private static readonly HashSet<string> triedFiles = new HashSet<string>();
         private static string overrideLanguage;
+        private static string testLanguage;
         private static bool resolved;
         private static string current = JAPANESE;
         private static Dictionary<string, string> currentTable;
@@ -139,6 +140,17 @@ namespace TokageWorks
         }
 
         /// <summary>
+        /// ボタンや短いラベルの幅。日本語のときは、決めてある幅 japaneseWidth のまま（画面は変わらない）。
+        /// ほかの言語では、出す文 shown が切れないよう、文の幅まで広げる
+        /// </summary>
+        internal static GUILayoutOption Width(float japaneseWidth, string shown)
+        {
+            if (Current == JAPANESE || string.IsNullOrEmpty(shown)) return GUILayout.Width(japaneseWidth);
+            float needed = EditorStyles.miniButton.CalcSize(new GUIContent(shown)).x + 4f;
+            return GUILayout.Width(Mathf.Max(japaneseWidth, needed));
+        }
+
+        /// <summary>
         /// 訳す文だという印だけを付けて、そのまま返す（訳さない）。作り置きの名前や一覧（フィールドの初期値）に使い、
         /// 画面に出す所で <see cref="T(string)"/> を通す。保存するデータに入る名前も、これで印を付ける
         /// </summary>
@@ -151,6 +163,16 @@ namespace TokageWorks
         public static void SetOverride(string language)
         {
             overrideLanguage = string.IsNullOrEmpty(language) ? null : language;
+            Invalidate();
+        }
+
+        /// <summary>
+        /// テストを回すあいだの言語（null で元に戻す）。テストは日本語の文で結果を確かめるので、この PC の設定や Unity の言語に
+        /// 左右されないよう、テストの始めに "ja" にする。<see cref="SetOverride"/> のほうが優先し、SetOverride(null) では消えない
+        /// </summary>
+        internal static void SetTestLanguage(string language)
+        {
+            testLanguage = string.IsNullOrEmpty(language) ? null : language;
             Invalidate();
         }
 
@@ -207,7 +229,7 @@ namespace TokageWorks
         private static void Resolve()
         {
             resolved = true;
-            string want = overrideLanguage ?? Setting;
+            string want = overrideLanguage ?? testLanguage ?? Setting;
             if (want == AUTO) want = NameOf(EditorLanguage());
 
             pseudo = want == PSEUDO;

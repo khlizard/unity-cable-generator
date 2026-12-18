@@ -171,6 +171,34 @@ namespace TokageWorks
             }
         }
 
+        /// <summary>
+        /// 画面とログの言語を選ぶ行。訳の表がある言語が 2 つ以上のときだけ出す。
+        /// 見出しと言語の名前は、いまの言語が読めない人にも分かるよう、どの言語でも同じ文字で出す
+        /// </summary>
+        private void DrawLanguage()
+        {
+            IReadOnlyList<string> available = L.Available;
+            if (available.Count < 2) return;
+            var values = new List<string> { L.AUTO };
+            values.AddRange(available);
+            var names = new string[values.Count];
+            for (int i = 0; i < values.Count; i++) names[i] = CableEditSession.LanguageName(values[i]);
+            int now = Mathf.Max(values.IndexOf(L.Setting), 0);
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                EditorGUILayout.PrefixLabel(new GUIContent(L.T("言語 / Language"), L.T("ウィンドウとログの言語。「自動」は、Unity の言語が日本語なら日本語、ほかは英語。マニュアルは日本語")));
+                int picked = EditorGUILayout.Popup(now, names);
+                CableGuiProbe.Mark("language");
+                if (picked != now)
+                {
+                    L.Setting = values[picked];
+                    MarkHomeDirty();
+                    Repaint();
+                    GUIUtility.ExitGUI();
+                }
+            }
+        }
+
         /// <summary>自分で用意するもの（差し込み口、登録した端子）のウィンドウを開く行。ケーブルを作るのに要るものではないので、小さく置く</summary>
         private void DrawCustomizeLink()
         {
@@ -201,7 +229,7 @@ namespace TokageWorks
             {
                 EditorGUILayout.LabelField(L.F("シーンのケーブル（{0}）", homeRows.Count), EditorStyles.boldLabel);
                 CableGuiProbe.Mark("list");
-                if (GUILayout.Button(new GUIContent(L.T("更新"), L.T("一覧を作り直す")), EditorStyles.miniButton, GUILayout.Width(44f)))
+                if (GUILayout.Button(new GUIContent(L.T("更新"), L.T("一覧を作り直す")), EditorStyles.miniButton, L.Width(44f, L.T("更新"))))
                 {
                     MarkHomeDirty();
                     GUIUtility.ExitGUI();
@@ -237,7 +265,7 @@ namespace TokageWorks
                         GUILayout.Label(new GUIContent(L.T("突き抜けている"), L.T("合わせ直した形が、机や機材を突き抜けている。右のボタンで開いて直す")), EditorStyles.miniLabel, GUILayout.ExpandWidth(false));
                         GUI.contentColor = old;
                     }
-                    if (GUILayout.Button(penetrating ? L.T("編集して直す") : L.T("編集"), EditorStyles.miniButtonRight, GUILayout.Width(penetrating ? 84f : 44f)))
+                    if (GUILayout.Button(penetrating ? L.T("編集して直す") : L.T("編集"), EditorStyles.miniButtonRight, L.Width(penetrating ? 84f : 44f, penetrating ? L.T("編集して直す") : L.T("編集"))))
                     {
                         Selection.activeGameObject = row.cable;
                         session.LoadSelected(row.cable);
@@ -269,6 +297,7 @@ namespace TokageWorks
             DrawMaterialKind();
             DrawProps();
             DrawCustomizeLink();
+            DrawLanguage();
 
             if (homeBackup != null)
             {
@@ -276,7 +305,7 @@ namespace TokageWorks
                 using (new EditorGUILayout.HorizontalScope(EditorStyles.helpBox))
                 {
                     EditorGUILayout.LabelField(L.F("直前の保存：{0}", homeBackup), EditorStyles.wordWrappedMiniLabel);
-                    if (GUILayout.Button(new GUIContent(L.T("元に戻す"), L.T("この保存の前の状態に、ケーブルを戻す")), GUILayout.Width(70f)))
+                    if (GUILayout.Button(new GUIContent(L.T("元に戻す"), L.T("この保存の前の状態に、ケーブルを戻す")), L.Width(70f, L.T("元に戻す"))))
                     {
                         // 既定のボタン（Enter）は「やめる」
                         if (!EditorUtility.DisplayDialog(L.T("元に戻す"), L.F("{0}\n\nこの保存の前の状態に、ケーブルを戻します。", homeBackup), L.T("やめる"), L.T("戻す")))

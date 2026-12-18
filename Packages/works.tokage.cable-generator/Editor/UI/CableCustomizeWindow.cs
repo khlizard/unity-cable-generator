@@ -214,7 +214,7 @@ namespace TokageWorks
                 }
                 using (new EditorGUI.DisabledScope(attached == 0))
                 {
-                    if (GUILayout.Button(new GUIContent(L.T("外す"), L.T("選んでいる物と、その子に付いているケーブル用の Collider を外す")), GUILayout.Height(24f), GUILayout.Width(60f)))
+                    if (GUILayout.Button(new GUIContent(L.T("外す"), L.T("選んでいる物と、その子に付いているケーブル用の Collider を外す")), GUILayout.Height(24f), L.Width(60f, L.T("外す"))))
                     {
                         int removed = 0;
                         foreach (GameObject go in selected) removed += CableProxyCollider.Remove(go);
@@ -254,7 +254,7 @@ namespace TokageWorks
             using (new EditorGUILayout.HorizontalScope())
             {
                 GUILayout.FlexibleSpace();
-                if (GUILayout.Button(new GUIContent(L.T("すべて外す"), L.T("シーンにあるケーブル用の Collider を、すべて外す")), GUILayout.Width(90f)) &&
+                if (GUILayout.Button(new GUIContent(L.T("すべて外す"), L.T("シーンにあるケーブル用の Collider を、すべて外す")), L.Width(90f, L.T("すべて外す"))) &&
                     EditorUtility.DisplayDialog(L.T("ケーブル用の Collider をすべて外す"), L.F("シーンにあるケーブル用の Collider（{0} 個）を、すべて外します。", proxies.Count), L.T("外す"), L.T("やめる")))
                 {
                     foreach (GameObject proxy in proxies) Undo.DestroyObjectImmediate(proxy);
@@ -325,7 +325,7 @@ namespace TokageWorks
                 using (new EditorGUILayout.VerticalScope(GUILayout.Width(44f)))
                 {
                     EditorGUILayout.Space(6f);
-                    if (GUILayout.Button(new GUIContent(L.T("更新"), L.T("一覧を作り直す")), EditorStyles.miniButton, GUILayout.Width(44f)))
+                    if (GUILayout.Button(new GUIContent(L.T("更新"), L.T("一覧を作り直す")), EditorStyles.miniButton, L.Width(44f, L.T("更新"))))
                     {
                         MarkPortsDirty();
                         GUIUtility.ExitGUI();
@@ -473,7 +473,7 @@ namespace TokageWorks
                     CableGuiProbe.Mark("customize:frame");
                     using (new EditorGUI.DisabledScope(nameFixed))
                     {
-                        if (GUILayout.Button(new GUIContent(L.T("消す"), L.T("このつなぐ先を消す（Undo で戻せる）")), EditorStyles.miniButtonRight, GUILayout.Width(60f)))
+                        if (GUILayout.Button(new GUIContent(L.T("消す"), L.T("このつなぐ先を消す（Undo で戻せる）")), EditorStyles.miniButtonRight, L.Width(60f, L.T("消す"))))
                         {
                             // 既定のボタン（Enter）は「やめる」
                             bool go = users.Count == 0 || !EditorUtility.DisplayDialog(L.T("つなぐ先を消す"),
@@ -518,7 +518,7 @@ namespace TokageWorks
         {
             Rect row = EditorGUILayout.GetControlRect();
             Rect field = EditorGUI.PrefixLabel(row, label);
-            current = current ?? string.Empty;
+            current = CablePort.CanonicalTag(current ?? string.Empty);
             if (EditorGUI.DropdownButton(field, new GUIContent(current.Length > 0 ? CablePort.TagLabel(current) : L.T(NO_TAG)), FocusType.Keyboard, EditorStyles.popup))
             {
                 CablePort.TagMenu(menuItems, menuTags);
@@ -796,7 +796,7 @@ namespace TokageWorks
                         ShowMessage(null, MessageType.None);
                     }
                     else if (!pressed && selected) selectedDefinition = null;
-                    if (GUILayout.Button(new GUIContent(L.T("Project で見る"), L.T("Project ウィンドウで、このアセットを示す")), EditorStyles.miniButtonRight, GUILayout.Width(96f)))
+                    if (GUILayout.Button(new GUIContent(L.T("Project で見る"), L.T("Project ウィンドウで、このアセットを示す")), EditorStyles.miniButtonRight, L.Width(96f, L.T("Project で見る"))))
                     {
                         EditorGUIUtility.PingObject(definition);
                     }
