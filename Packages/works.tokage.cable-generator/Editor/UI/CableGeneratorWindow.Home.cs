@@ -192,11 +192,40 @@ namespace TokageWorks
                 if (picked != now)
                 {
                     L.Setting = values[picked];
+                    // 入れてある AI 用ガイドも、選んだ言語のガイドを指すようにする
+                    CableAiGuide.RefreshInstalled();
                     MarkHomeDirty();
                     Repaint();
                     GUIUtility.ExitGUI();
                 }
             }
+        }
+
+        /// <summary>AI のエージェントに配線を頼む人のための行。ガイドを入れる先を、一覧から選ぶ（メインメニューの AI Guide と同じ操作）</summary>
+        private void DrawAiGuide()
+        {
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                EditorGUILayout.PrefixLabel(new GUIContent(L.T("AI 用ガイド"), L.T("AI のエージェント（Claude Code など）にスクリプトで配線を頼むとき用。AI が読む場所に、ガイドの場所を書いた短いファイルを入れる。入れるのはこのプロジェクトの中だけ")));
+                // メインメニューから入れた・外したときにも合うよう、1 秒ごとに見直す（ファイルを 2 つ読むだけ）
+                if (aiGuideSummary == null || Event.current.type == EventType.Layout
+                    && (aiGuideStamp != L.Version || EditorApplication.timeSinceStartup - aiGuideChecked > 1.0)) RefreshAiGuideSummary();
+                Rect button = GUILayoutUtility.GetRect(new GUIContent(aiGuideSummary), EditorStyles.popup);
+                if (EditorGUI.DropdownButton(button, new GUIContent(aiGuideSummary), FocusType.Keyboard, EditorStyles.popup))
+                    CableAiGuideMenu.DropDown(button, () => { RefreshAiGuideSummary(); Repaint(); });
+                CableGuiProbe.Mark("ai-guide");
+            }
+        }
+
+        private string aiGuideSummary;
+        private int aiGuideStamp = -1;
+        private double aiGuideChecked;
+
+        private void RefreshAiGuideSummary()
+        {
+            aiGuideSummary = CableEditSession.AiGuideSummary(CableAiGuide.InstalledFolders());
+            aiGuideStamp = L.Version;
+            aiGuideChecked = EditorApplication.timeSinceStartup;
         }
 
         /// <summary>自分で用意するもの（差し込み口、登録した端子）のウィンドウを開く行。ケーブルを作るのに要るものではないので、小さく置く</summary>
@@ -297,6 +326,7 @@ namespace TokageWorks
             DrawMaterialKind();
             DrawProps();
             DrawCustomizeLink();
+            DrawAiGuide();
             DrawLanguage();
 
             if (homeBackup != null)

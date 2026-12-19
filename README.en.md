@@ -8,7 +8,7 @@ A Unity editor tool that creates cables which sag naturally over floors and desk
 
 After saving, only a MeshFilter and a MeshRenderer stay in the scene. No custom components or scripts are left behind, so the cables work in VRChat worlds as they are.
 
-The window and its log lines are in Japanese or English: choose with "言語 / Language" at the bottom of the window's first screen ("Auto" is English unless Unity itself is set to Japanese). The manual is in Japanese, so this page gives the Japanese button labels next to the English ones.
+The window and its log lines are in Japanese or English: choose with "言語 / Language" at the bottom of the window's first screen ("Auto" is English unless Unity itself is set to Japanese). The manual is in Japanese, so this page gives the Japanese button labels next to the English ones. To let an AI agent wire a scene by script, choose your agent (Claude Code; Codex, Antigravity, Cursor) under "AI guide" on the same screen or in `Tools > TokageWorks > AI Guide`: it puts a short pointer file where the agent reads skills, inside this project only.
 
 ## Requirements
 
@@ -100,7 +100,7 @@ The package code (`Packages/works.tokage.cable-generator/Editor`) is split into 
 | `Data` | Saved data (`CableData`, `CableSettings`), enums, presets |
 | `Text` | The mechanism for on-screen text (`L`) |
 
-`CableAutoRouter.cs` and `CablePipeline.cs`, directly under `Editor`, are the entry points for scripts. `AI/SKILL.md` in the package is a guide (in Japanese) for asking an AI agent to wire a scene by script. The test `CableAiGuideTests` checks that its lists of fields, presets and connectors match the code and that its examples compile; after editing an example, re-record `Tests/CableAiGuideExamples.cs` with `CABLE_GOLDEN_RECORD=1`.
+`CableAutoRouter.cs` and `CablePipeline.cs`, directly under `Editor`, are the entry points for scripts. `AI/SKILL.md` in the package is a guide (Japanese; `SKILL.en.md` is the English one) for asking an AI agent to wire a scene by script. The test `CableAiGuideTests` checks that its lists of fields, presets and connectors match the code and that its examples compile; after editing an example, re-record `Tests/CableAiGuideExamples.cs` with `CABLE_GOLDEN_RECORD=1`. Users can install a short file that points to this guide into the folder their agent reads (`.claude/skills`, `.agents/skills` in the project) from "AI guide" on the window's first screen or `Tools > TokageWorks > AI Guide` (`CableAiGuide`).
 
 Text shown in windows and logs is written in Japanese as `L.T("text")`, or `L.F("{0}が {1} cm 動きます", name, length)` when it takes values. Translations live in `Editor/Text/<language>.tsv` (a tab-separated table of Japanese, context and translation); English (`en.tsv`) is included, and adding another table makes the tool show that language. Tests (`CableTextGuardTests`) catch text that is not wrapped and text that has no translation; after adding text, run the tests with `CABLE_GOLDEN_RECORD=1` to add the new rows to the tables, then fill in the translations. Tests always run in Japanese, whatever the language setting of the PC.
 

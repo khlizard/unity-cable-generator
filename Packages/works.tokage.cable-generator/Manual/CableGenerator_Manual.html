@@ -2474,7 +2474,21 @@ foreach (var r in report.results) {
 </tbody></table></div>
 <p>失敗で返るのは、つなぐ先・プリセット・束ねる相手が見つからないとき、棒の軸の 2 点が同じ所のときなどです。読めない色や端子の名前は、警告を出して、その項目だけ使いません。</p>
 <h4 id="ai-に配線を頼む">AI に配線を頼む <span class="new">1.2.0 で追加</span></h4>
-<p>パッケージの <code>AI/SKILL.md</code> は、AI のエージェント（Claude Code など）に読ませるためのガイドです。ここに書いた項目、プリセットと端子の名前、Unity でスクリプトを動かす方法、よくある失敗をまとめてあります。フォルダごと写すと、スキルとして使えます。</p>
+<p>パッケージの <code>AI/SKILL.md</code> は、AI のエージェント（Claude Code など）に読ませるためのガイドです。ここに書いた項目、プリセットと端子の名前、Unity でスクリプトを動かす方法、よくある失敗をまとめてあります。</p>
+<p>AI がこのガイドを自分で見つけられるようにするには、ウィンドウの最初の画面の「AI 用ガイド」（またはメニューの <code>Tools &gt; TokageWorks &gt; AI Guide</code>）で、使っている AI を選びます。選ぶと、書く場所を確かめたうえで、AI が読む場所に短いファイルを 1 つ作ります。</p>
+<div class="table-wrap"><table>
+<thead><tr><th>一覧の項目</th><th>作るファイル（プロジェクトのフォルダから）</th></tr></thead>
+<tbody>
+<tr><td>Claude Code</td><td><code>.claude/skills/procedural-cable-generator/SKILL.md</code></td></tr>
+<tr><td>Codex・Antigravity・Cursor</td><td><code>.agents/skills/procedural-cable-generator/SKILL.md</code></td></tr>
+<tr><td>そのほかの場所…</td><td>選んだフォルダの <code>procedural-cable-generator/SKILL.md</code></td></tr>
+</tbody></table></div>
+<ul>
+  <li>作るのは、ガイドの場所を書いた短いファイルです。本文はパッケージの中のものを読むので、ツールを更新しても古くなりません。</li>
+  <li>入れた所にはチェックが付きます。もう一度クリックすると外れます。外すのは、このツールが作ったファイルだけです。</li>
+  <li>入れるのは、このプロジェクトの中だけです。ほかのプロジェクトや PC 全体には書きません。</li>
+  <li>一覧にない AI には、「AI に渡す文をコピー」でコピーした文を、そのまま AI に渡します。</li>
+</ul>
 <h3 id="e-フォルダと保存先">E. フォルダと保存先</h3>
 <div class="table-wrap"><table>
 <thead><tr><th>フォルダ（パッケージ）</th><th>中身</th></tr></thead>

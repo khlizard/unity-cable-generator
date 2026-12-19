@@ -223,6 +223,14 @@ ON にすると、ケーブルをらせんに巻いた形（カールコード�
 留めた点と点の間の余り。0.0003 で 0.03 %。「たるみ」は、留めていない所にだけ効く		Excess between fastened points. 0.0003 is 0.03 %. "Slack" only affects parts that are not fastened
 テープの幅 (m)。ケーブルに沿った向きの長さ		Tape width (m). The length along the cable
 テープの色		Tape color
+# --- Services/CableAiGuide.cs
+Codex・Antigravity・Cursor		Codex, Antigravity, Cursor
+このプロジェクトには、ケーブルのメッシュを作る Unity のエディター拡張「Procedural Cable Generator」が入っています。スクリプトから使う方法は {0} に書いてあります。先に全部読んでから、作業してください。		This project has "Procedural Cable Generator", a Unity editor extension that makes cable meshes. How to use it from scripts is written in {0}. Read all of it before you start.
+このファイルは、Cable Generator のウィンドウの「AI 用ガイド」が作りました。同じ所から外せます。		This file was made by "AI guide" in the Cable Generator window. Remove it from the same place.
+ここには場所だけを書いてあります。使い方の本文は次のファイルです。作業の前に、全部読んでください。		This file only says where the guide is. The guide itself is the file below. Read all of it before you start.
+見つからないときは、Unity のパッケージ works.tokage.cable-generator のフォルダ（Packages か Library/PackageCache の中）の AI/SKILL.md を探してください。		If it is not there, look for AI/SKILL.en.md in the folder of the Unity package works.tokage.cable-generator (under Packages or Library/PackageCache).
+AI 用ガイドを入れられませんでした: {0}		Could not install the AI guide: {0}
+AI 用ガイドを外せませんでした: {0}		Could not remove the AI guide: {0}
 # --- Services/CableBackup.cs
 上書き		Overwrite
 {0}（{1}、{2} 本）		{0} ({1}, {2} cables)
@@ -254,6 +262,9 @@ ON にすると、ケーブルをらせんに巻いた形（カールコード�
 いまの端子は {0} です。		The current connector is {0}. 
 端子の付いた端をつなぐなら、下の「始点と終点を入れ替える」を押します。		To connect the end that has a connector, press "Swap start and end" below. 
 右のボタンで、この端の端子が {0} になります。		The button on the right changes this end's connector to {0}. 
+入れていない（入れる先を選ぶ）		Not installed (choose where)
+{0} に入れてある		Installed for {0}
+{0} か所に入れてある		Installed in {0} places
 床に置いた端では、本体は刃を上にして寝ます。コンセントや電源タップのつなぐ先に挿すと、本体が立ち、コードは本体の下から出ます。		At an end placed on the floor, the body lies with its blades up. When plugged into an outlet or power strip port, the body stands up and the cord comes out from under it. 
 床に寝かせた端では、プラグの頭の向きを回します。壁や機材の差し込み口に挿した端では、上・下・左・右で選べます。		At an end lying on the floor, this rotates the direction of the plug head. At an end plugged into a wall or equipment socket, you can choose up, down, left or right. 
 上の面		Top face
@@ -419,6 +430,22 @@ parent が null です。		parent is null.
 # --- Text/L.cs
 【		[
 】		]
+# --- UI/CableAiGuideMenu.cs
+このプロジェクトに入れる先（クリックで入れる・外す）		Install in this project for (click to install or remove)
+そのほかの場所…		Other folder…
+AI に渡す文をコピー		Copy prompt for AI
+AI 用ガイドを入れる		Install AI guide
+このプロジェクトに、次のファイルを作ります。\n\n{0}\n\n中身は、AI 向けのガイドの場所を書いた短いファイルです（本文はパッケージの中にあり、更新しても古くなりません）。\n外すときは、同じ一覧でもう一度クリックします。		This file will be created in this project:\n\n{0}\n\nIt is a short file that says where the guide for AI agents is (the guide itself stays in the package, so it never goes out of date).\nTo remove it, click the same item again.
+入れる		Install
+AI がスキルを読むフォルダを選ぶ（プロジェクトの中）		Choose the folder your AI reads skills from (inside the project)
+AI に渡す文をコピーしました：{0}		Copied the prompt for AI: {0}
+AI 用ガイドを入れました：{0}		Installed the AI guide: {0}
+AI 用ガイドを外しました：{0}		Removed the AI guide: {0}
+AI 用ガイド		AI guide
+{0} は、このツールが作ったファイルではないので、そのままにしました。		{0} was not made by this tool, so it was left as it is.
+プロジェクトのフォルダの中を選んでください（ほかのプロジェクトや PC 全体には入れません）。		Choose a folder inside this project (the guide is not installed in other projects or for the whole PC).
+パッケージの中に AI 向けのガイド（AI/SKILL.md）が見つかりません。		The guide for AI agents (AI/SKILL.md) was not found in the package.
+できませんでした。理由は Console に出ています。		That did not work. The reason is in the Console.
 # --- UI/CableConnectorDefinitionEditor.cs
 名前		Name
 メッシュ		Mesh
@@ -773,6 +800,7 @@ OFF にすると「形を作り直す」を押すまで形を作り直さない	
 {0}のプレハブが見つかりません（{1}）		Prefab for {0} not found ({1})
 言語 / Language		Language / 言語
 ウィンドウとログの言語。「自動」は、Unity の言語が日本語なら日本語、ほかは英語。マニュアルは日本語		Language of the window and log lines. "Auto" is Japanese when Unity is in Japanese, English otherwise. The manual is in Japanese
+AI のエージェント（Claude Code など）にスクリプトで配線を頼むとき用。AI が読む場所に、ガイドの場所を書いた短いファイルを入れる。入れるのはこのプロジェクトの中だけ		For asking an AI agent (Claude Code and others) to wire the scene by script. Puts a short file that says where the guide is into the folder the AI reads. Only inside this project
 カスタマイズ		Customize
 自分の機材につなぐ先（差し込み口）を作る、自分のメッシュを端子として登録する。別のウィンドウで行う		Create ports (sockets) on your own equipment, or register your own mesh as a connector. This is done in a separate window
 つなぐ先・登録した端子を作る		Create ports / registered connectors

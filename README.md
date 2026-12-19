@@ -77,7 +77,7 @@ VRC Light Volumes や Mochie のシェーダーが入っていれば、それら
 | `Data` | 保存するデータ（`CableData`、`CableSettings`）、列挙型、プリセット |
 | `Text` | 画面に出す文の仕組み（`L`） |
 
-`Editor` の直下の `CableAutoRouter.cs` と `CablePipeline.cs` は、スクリプトから呼ぶ窓口です。パッケージの `AI/SKILL.md` は、AI のエージェントにスクリプトで配線を頼むためのガイドです（項目・プリセット・端子の一覧が実装と合っていることと、例のコードがコンパイルできることを、テスト `CableAiGuideTests` が見ます。例を直したら、`CABLE_GOLDEN_RECORD=1` で `Tests/CableAiGuideExamples.cs` を写し直します）。
+`Editor` の直下の `CableAutoRouter.cs` と `CablePipeline.cs` は、スクリプトから呼ぶ窓口です。パッケージの `AI/SKILL.md` は、AI のエージェントにスクリプトで配線を頼むためのガイドです（項目・プリセット・端子の一覧が実装と合っていることと、例のコードがコンパイルできることを、テスト `CableAiGuideTests` が見ます。例を直したら、`CABLE_GOLDEN_RECORD=1` で `Tests/CableAiGuideExamples.cs` を写し直します）。利用者は、ウィンドウの最初の画面の「AI 用ガイド」（メニューは `Tools > TokageWorks > AI Guide`）から、このガイドを指す短いファイルを、AI が読む場所（プロジェクトの `.claude/skills`・`.agents/skills`）に入れられます（`CableAiGuide`）。
 
 画面とログに出す文は、日本語のまま `L.T("文")`、値を入れる文は `L.F("{0}が {1} cm 動きます", 名前, 長さ)` と書きます。訳は `Editor/Text/<言語>.tsv`（日本語・文脈・訳をタブで区切った表）にあり、英語（`en.tsv`）が入っています。表を足すと、その言語でも出ます。包み忘れと訳の抜けは、テスト（`CableTextGuardTests`）が見つけます。文を足したら、`CABLE_GOLDEN_RECORD=1` を付けてテストを回すと表に行が足されるので、訳を入れます。テストは、PC の言語の設定に関係なく日本語で回ります。
 

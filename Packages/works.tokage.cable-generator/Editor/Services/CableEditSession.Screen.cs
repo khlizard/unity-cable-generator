@@ -210,6 +210,19 @@ namespace TokageWorks
             return directionUsed || !CableConnectorBuilder.LExitFollowsPort(working.settings.ResolvedConnector(isStart));
         }
 
+        /// <summary>最初の画面の「AI 用ガイド」のボタンに出す文。入っている所（プロジェクトからの場所）から作る</summary>
+        internal static string AiGuideSummary(IReadOnlyList<string> installedFolders)
+        {
+            if (installedFolders == null || installedFolders.Count == 0) return L.T("入れていない（入れる先を選ぶ）");
+            if (installedFolders.Count == 1)
+            {
+                foreach (CableAiGuide.Target target in CableAiGuide.TARGETS)
+                    if (target.folder == installedFolders[0]) return L.F("{0} に入れてある", L.T(target.label));
+                return L.F("{0} に入れてある", installedFolders[0]);
+            }
+            return L.F("{0} か所に入れてある", installedFolders.Count);
+        }
+
         /// <summary>
         /// 言語の欄に出す名前。その言語の人が読めるよう、いまの言語に関係なく、その言語の文字で出す（訳さない）
         /// </summary>
